@@ -1,6 +1,6 @@
 ---
 name: communikey
-description: Communikey protocol for Nostr communities. Use when implementing community creation, membership (join/leave), targeted publications, or working with kinds 10222, 30382, 30222. Covers community definition events, relationship events, and cross-community content sharing.
+description: Communikey protocol for Nostr communities. Use when implementing community creation, following (join/leave via the kind 30000 follow set), h-tagged content and reposts, legacy targeted publications, or working with kinds 10222, 30000, 30223, 30222. Covers community definition events, community types (open / moderated / closed), and cross-community content sharing.
 ---
 
 # Communikey Protocol
@@ -19,8 +19,13 @@ A standard for creating, managing, and publishing to communities on Nostr using 
 | Kind | Type | Purpose |
 |------|------|---------|
 | 10222 | Replaceable | Community definition |
-| 30382 | Addressable | Community relationship (join/leave) |
-| 30222 | Addressable | Targeted publication |
+| 30000 | Addressable | Follow set `d=communities` — the user's joined communities (NIP-51) |
+| 30223 | Addressable | Section override by root-group moderators (moderated communities) |
+| 30222 | Addressable | Targeted publication — **legacy, read-only** |
+
+Kind 30382 (the original "community relationship" event) is retired: the app migrated to the kind 30000 follow set in commit 71283dba and neither writes nor reads 30382.
+
+Community **type** is derived from the 10222, never declared: `["concord", id, relay]` → closed, `["membership", groupId, relay]` → moderated (NIP-29 root group roster), neither → open. Normative spec: `docs/nips/communikey-groups.md`; implementer walkthrough: `docs/wiki-drafts/community-content-sharing.md`.
 
 ---
 
@@ -91,35 +96,18 @@ Rationale: legacy definitions were written by clients that displayed all content
 
 ---
 
-## Kind 30382: Community Membership
+## Kind 30000: Following a Community
 
-Membership uses addressable replaceable events with the community pubkey as the `d` tag.
-
-### Join Community
+A user's communities are ONE NIP-51 follow set: kind 30000, `d` = `communities`, one `p` tag per community pubkey, published to the user's own write relays. Join = append a `p` tag, leave = remove it; every change replaces the whole event with a strictly newer `created_at` (same-second replacements lose the NIP-01 tiebreak half the time — see the follow-set wipe incident).
 
 ```json
 {
-  "kind": 30382,
+  "kind": 30000,
   "pubkey": "<user-pubkey>",
   "tags": [
-    ["d", "<community-pubkey>"],
-    ["n", "follow"],
-    ["p", "<community-pubkey>"]
-  ],
-  "content": ""
-}
-```
-
-### Leave Community
-
-Publish a replacement without the `n` tag:
-
-```json
-{
-  "kind": 30382,
-  "pubkey": "<user-pubkey>",
-  "tags": [
-    ["d", "<community-pubkey>"]
+    ["d", "communities"],
+    ["p", "<community-pubkey>"],
+    ["p", "<another-community-pubkey>"]
   ],
   "content": ""
 }
@@ -128,25 +116,14 @@ Publish a replacement without the `n` tag:
 ### Query User's Communities
 
 ```javascript
-// Filter for user's memberships
-{
-  kinds: [30382],
-  authors: [userPubkey]
-}
-
-// Then filter events where n tag = "follow"
-events.filter(e => e.tags.find(t => t[0] === 'n' && t[1] === 'follow'))
+{ kinds: [30000], authors: [userPubkey], '#d': ['communities'] }
 ```
 
-### Query Community Members
+Use `src/lib/helpers/community.js` (`joinCommunity` / `leaveCommunity`, actionRunner-backed) and `src/lib/stores/joined-communities-list.svelte.js`; never build the event by hand.
 
-```javascript
-{
-  kinds: [30382],
-  '#d': [communityPubkey],
-  '#n': ['follow']
-}
-```
+### Following ≠ membership
+
+Following is open to anyone for every community type. **Membership** exists only for moderated communities (the NIP-29 root group's kind 39002 ∪ 39001, pointed at by the 10222's `membership` tag; join = kind 9021 + optional invite `code`, see `src/lib/groups/`) and closed communities (encrypted Concord roster). There is no public "members of an open community" query — open communities have followers only.
 
 ---
 
@@ -222,10 +199,11 @@ For content types marked `exclusive: true` (chat, forum), use direct `h` tag ins
 
 ## Combining Direct + Targeted Content
 
-To get all content for a community, query both:
+To get all content for a community, query three sources (`src/lib/loaders/community-content-loader.js` does this):
 
-1. **Direct content** with `h` tag
-2. **Targeted publications** with `p` tag, then resolve references
+1. **Direct content** with `h` tag — on the community's `r` relays + app relays for the kind
+2. **NIP-18 reposts** (kind 6/16) with `h` tag — on the broad lookup relay set (they live on the sharer's outbox), then resolve their `e`/`a` references
+3. **Legacy targeted publications** (kind 30222) with `p` tag, then resolve references — read-only, nothing writes them anymore
 
 ```javascript
 // Direct content
@@ -234,29 +212,40 @@ const directFilter = {
   '#h': [communityPubkey]
 };
 
-// Targeted publications
+// Reposts (createCommunityReposts in helpers/communityRepost.js writes one
+// kind 6/16 with one h-tag per target community)
+const repostFilter = { kinds: [6, 16], '#h': [communityPubkey] };
+
+// Legacy targeted publications
 const targetedFilter = {
   kinds: [30222],
   '#p': [communityPubkey],
   '#k': ['31922', '31923']
 };
-
-// Resolve: extract e/a tags from targeted pubs, fetch those events
 ```
+
+Never add an `authors:` restriction to these filters — the h-tag IS the scoping. Access gating is applied AFTER loading, per section, against the current roster (`useCommunityAccess` → `getAllowedAuthors(section)`; an item passes when its author OR its sharer is allowed).
 
 ---
 
-## Badge-Based Permissions
+## Publishing Permissions (per section)
 
-Communities can require badges for publishing certain content:
+Current spec (moderated communities only — needs a `membership` pointer, otherwise the tag is ignored and the section is open):
 
 ```json
-["content", "Article"],
-["k", "30023"],
-["a", "30009:<community-pubkey>:writer"]
+["content", "Learning"],
+["k", "30142"],
+["access", "role", "publisher"]     // or ["access", "members"]
 ```
 
-Only users with the `writer` badge awarded by the community can publish articles.
+- no `access` tag → everyone may publish
+- `members` → root group 39002 ∪ 39001
+- `role` → 39001 entries carrying that role (`publisher` = publish-only convention; `admin`/`king`/`moderator` are the moderation roles — never infer moderation from 39001 membership alone)
+- the community key always passes; first `access` tag wins; malformed → open
+
+Gating is WRITE gating enforced by the reader: relays accept anything, clients drop non-passing authors at render time, retroactively. Helpers: `src/lib/groups/roster-access.js`, `src/lib/helpers/share-permission.js`.
+
+**Legacy, read-only** (still parsed, never written by new flows): profile lists `["a", "30000:<pubkey>:<d>", relay]` and badges `["a", "30009:<community-pubkey>:writer"]`. The one sanctioned profile-list write is the Concord publisher window (`30000:<community>:publishers`, `src/lib/concord/publisher-window.js`).
 
 ---
 

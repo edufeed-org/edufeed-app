@@ -2,28 +2,18 @@
 
 `draft` `optional`
 
-**Status:** implemented end-to-end by edufeed-app across five implementation
-plans (plans 1–5, 2026-08-12/2026-08-13, branch `feat/community-group-pointer`),
-covered by unit and component test suites plus a moderated-lifecycle browser
-E2E run against an in-process NIP-29 mock relay. Ready for external review
-and publication. This document was edited alongside the implementation and
-now describes the shipped data model; drift found during the final
-read-through is called out inline below where it applies.
+**Status:** implemented and shipped by edufeed-app (community types, roster
+gating, the `publisher` role, the `kind:30223` section override and the
+publisher window). This document describes the shipped data model and is
+open for external review.
 
-The `publisher` role and the `kind:30223` content-section override were added
-2026-08-21, from the same branch: together they let a community's root-group
-admins run its public surface — which content types it offers, and who may
-publish into each — without holding the community key.
+It extends the Communikey community specification (kind `10222`). A
+step-by-step implementer's walkthrough of the read and write paths is the
+companion article "Sharing and reading community content in edufeed".
 
-Note on the E2E fixture: the in-process mock relay used for the
-moderated-lifecycle test retains a stale admin-only kind `39001` entry on
-`remove-user` (kind `9001`) rather than clearing the departed member from
-the admin list. That retention behavior is the mock's own policy, not part
-of this spec — conforming relays may retain or clear the entry at their
-discretion, and clients MUST NOT assume either behavior when computing the
-current roster/roles.
-
-It extends the Communikey community specification (kind `10222`).
+Relays differ in whether a `remove-user` (kind `9001`) clears the departed
+member's `kind:39001` entry or retains a stale one; clients MUST NOT assume
+either behavior when computing the current roster and roles.
 
 ## Abstract
 
@@ -63,8 +53,8 @@ Channels are additional NIP-29 groups (see `group` below). Their rosters are
 mirrored from the root group by admin fan-out; that mirroring is an
 implementation detail, not semantics.
 
-The root group MAY be `closed`; joining then happens via invite or application
-approval (put-user).
+The root group MAY be `closed`; joining then happens via invite code or a
+join request (kind `9021`) that an admin accepts with `put-user`.
 
 ### `access` (section-level, moderated only)
 
@@ -76,7 +66,9 @@ Placed inside a `content` section (after the `content` tag, like `k` tags):
 ```
 
 - absent → any Nostr user may publish this content type to the community
-- `members` → only pubkeys on the root group's current roster (39002)
+- `members` → only pubkeys on the root group's current roster: `39002`
+  unioned with every pubkey listed in `39001` (NIP-29 counts role holders as
+  members, and some relays answer with a `39001` but no `39002`)
 - `role` → only roster members holding `<role-name>` per the root group's 39001
 
 `<role-name>` references a role defined in the root group.
@@ -104,22 +96,20 @@ A `kind:9000` (`put-user`) replaces the target's entire role set, so clients
 granting or revoking one role MUST rebuild the set from the roles that member
 already holds.
 
-### `application` (top-level, moderated only, optional)
+### `application` (top-level, moderated only) — deprecated
 
 ```json
 ["application", "30168:<pubkey>:<d-tag>", "<wss://relay-hint>"]
 ```
 
-Points at a form template (kind `30168`). When present, clients present the form
-as the join flow; the encrypted response (kind `1069`) is addressed (p-tags) to
-the **reviewers**: admins in `39001` whose role carries the `put-user`
-capability, falling back to all admins when roles carry no capability info.
-Capability-based reviewer selection is a future refinement — NIP-29 roles as
-implemented today carry no machine-readable capability metadata, so
-edufeed-app's current implementation resolves reviewers as **all** `39001`
-admins, unconditionally. Approval is executed as a NIP-29 `put-user`
-(kind `9000`), optionally with a role. Without an `application` tag, joining
-is a bare NIP-29 join request (kind `9021`) or an invite code.
+An earlier revision used this tag to point at a form template (kind `30168`)
+that served as a structured join flow, with the encrypted response (kind
+`1069`) addressed to the root group's admins. The flow was withdrawn: joining
+a moderated community is a bare NIP-29 join request (kind `9021`), with an
+invite `code` tag when the group is `closed`; approval is a `put-user` (kind
+`9000`), optionally with a role. Clients MUST NOT write the tag. They MAY
+preserve one that an existing 10222 already carries and MUST strip it when
+the community flips to open.
 
 ### `group` (top-level, channels; moderated only)
 
@@ -173,7 +163,10 @@ parser serves both.
 
 **Validity.** An override counts only if its `d` tag equals the community
 pubkey AND its author is, _at read time_, either the community pubkey itself
-or listed in the root group's current `kind:39001`. Judging against the
+or listed in the root group's current `kind:39001` **with a moderation
+role** (`admin`, `king` or `moderator`). Being listed is not enough: `39001`
+also carries publisher-only and custom-role holders, and a publisher must
+not be able to reshape the community's sections. Judging against the
 current roster rather than the roster at signing time makes the rule
 retroactive in the same way `access` already is: demoting an admin revokes
 their override with nothing to delete. Communities with no `membership`
@@ -214,6 +207,13 @@ Enforcement is layered:
    `access` rule against the **current** roster/roles. Removal from the roster
    retroactively removes that author's content from the community view (the
    events remain on relays and in global/discovery contexts).
+
+   Content also reaches a community as a NIP-18 repost (kind `6` or `16`)
+   that carries the community's `h` tag; the repost is discovered by the same
+   `#h` filter. For a repost the rule is applied to the **sharer**: it
+   renders when the sharer satisfies the section's `access` rule, whether or
+   not the original author does. The referenced event is displayed
+   attributed to its author, with the sharer shown alongside.
 2. **Relay enforcement (optional):** a community relay MAY enforce the same rule
    at write time by resolving the `membership` pointer and checking `39002`/
    `39001` on the group relay. Client behavior is identical either way.
