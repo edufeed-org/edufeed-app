@@ -20,6 +20,18 @@ vi.mock('$app/paths', () => ({
 }));
 
 describe('EventTags', () => {
+  it('links a calendar tag to the calendar tag filter', () => {
+    const { getByRole } = render(EventTags, { props: { tags: ['Kita'] } });
+    expect(getByRole('link').getAttribute('href')).toBe('/calendar?tags=Kita');
+  });
+
+  it('appends the tag to a target route that already carries a query (a discover tab)', () => {
+    const { getByRole } = render(EventTags, {
+      props: { tags: ['Klimawandel'], targetRoute: '/discover?type=learning' }
+    });
+    expect(getByRole('link').getAttribute('href')).toBe('/discover?type=learning&tags=Klimawandel');
+  });
+
   it('renders nothing for empty tags array', () => {
     const { container } = render(EventTags, { props: { tags: [] } });
     expect(container.querySelector('.flex')).toBeNull();
