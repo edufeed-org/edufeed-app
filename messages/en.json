@@ -3965,6 +3965,8 @@
   "groups_leave_sent": "Leave request sent",
   "groups_more_menu": "More actions",
   "groups_copy_link": "Copy channel link",
+  "groups_mute_channel": "Mute channel",
+  "groups_unmute_channel": "Unmute channel",
   "groups_link_copied": "Channel link copied",
   "groups_breadcrumb_channels": "Channels",
   "groups_breadcrumb_channels_aria": "Back to the channel list",

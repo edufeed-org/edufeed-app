@@ -1,0 +1,168 @@
+// @ts-nocheck
+/** @vitest-environment jsdom */
+// App-wide unread state for the channels and community chats the user is in:
+// one stream per relay, wherever the user is in the app.
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { flushSync } from 'svelte';
+
+const ME = 'f'.repeat(64);
+const OTHER = 'a'.repeat(64);
+const COMMUNITY = 'c'.repeat(64);
+const RELAY = 'wss://groups.example/';
+
+const holders = vi.hoisted(() => ({
+  live: /** @type {any[]} */ ([]),
+  groups: /** @type {any[]} */ ([]),
+  communities: /** @type {string[]} */ ([])
+}));
+
+vi.mock('$lib/stores/nostr-infrastructure.svelte', async () => {
+  const { EventStore } = await import('applesauce-core');
+  const eventStore = new EventStore();
+  eventStore.verifyEvent = () => true;
+  return { eventStore, pool: {} };
+});
+vi.mock('$lib/services/live-subscription.js', () => ({
+  openLive: (relays, filters, onValue) => {
+    const call = { relays, filters, onValue, stopped: false };
+    holders.live.push(call);
+    return () => (call.stopped = true);
+  }
+}));
+vi.mock('$lib/groups/unlinked-groups.svelte.js', () => ({
+  useMyGroups: () => () => holders.groups
+}));
+vi.mock('$lib/stores/joined-communities-list.svelte.js', () => ({
+  useJoinedCommunitiesList: () => () => holders.communities
+}));
+vi.mock('$lib/services/app-relay-service.svelte.js', () => ({
+  getAppRelaysForCategory: () => ['wss://communikey.example/']
+}));
+vi.mock('$lib/stores/accounts.svelte', () => ({ manager: { active: null } }));
+vi.mock('$lib/helpers/relay-helper.js', () => ({ getGroupsRelays: () => [] }));
+vi.mock('$lib/stores/config.svelte.js', () => ({
+  runtimeConfig: { fallbackRelays: ['wss://fallback.example/'] }
+}));
+
+import { eventStore } from '$lib/stores/nostr-infrastructure.svelte';
+import {
+  startJoinedUnread,
+  stopJoinedUnread,
+  channelUnread,
+  chatUnread,
+  unreadGroupIds,
+  markChannelRead,
+  markChatRead,
+  isChannelMuted,
+  setChannelMuted
+} from '$lib/groups/joined-unread.svelte.js';
+
+const settle = () => new Promise((resolve) => setTimeout(resolve, 400));
+const NOW = Math.floor(Date.now() / 1000);
+let n = 0;
+const message = (h, pubkey, at = NOW) => ({
+  id: String(++n).padStart(64, '0'),
+  kind: 9,
+  pubkey,
+  created_at: at,
+  tags: [['h', h]],
+  content: 'hi',
+  sig: 'x'
+});
+const pointer = { id: 'allgemein', relay: RELAY };
+
+beforeEach(() => {
+  for (const event of eventStore.getTimeline({ kinds: [9] })) eventStore.remove(event);
+  localStorage.clear();
+  holders.live = [];
+  holders.groups = [pointer, { id: 'redesign', relay: RELAY }];
+  holders.communities = [COMMUNITY];
+});
+afterEach(() => stopJoinedUnread());
+
+async function start() {
+  startJoinedUnread(ME);
+  flushSync();
+  await settle();
+}
+const groupsLeg = () => holders.live.find((c) => c.relays[0] === RELAY && !c.stopped);
+const chatLeg = () => holders.live.find((c) => c.relays.includes('wss://communikey.example/'));
+
+describe('joined unread', () => {
+  it('opens one stream per groups relay for the listed channels and one for the community chats', async () => {
+    await start();
+    expect(holders.live).toHaveLength(2);
+    expect([...groupsLeg().filters[0]['#h']].sort()).toEqual(['allgemein', 'redesign']);
+    expect(groupsLeg().filters[0].kinds).toEqual([9]);
+    expect(chatLeg().relays).toEqual(['wss://communikey.example/', 'wss://fallback.example/']);
+    expect(chatLeg().filters[0]).toMatchObject({ kinds: [9], '#h': [COMMUNITY] });
+  });
+
+  it("someone else's message makes its channel unread, and only that one", async () => {
+    await start();
+    expect(channelUnread(pointer)).toBe(false);
+    groupsLeg().onValue(message('allgemein', OTHER));
+    flushSync();
+    expect(channelUnread(pointer)).toBe(true);
+    expect(channelUnread({ id: 'redesign', relay: RELAY })).toBe(false);
+    expect([...unreadGroupIds()]).toEqual(['allgemein']);
+  });
+
+  it('my own message never makes a channel unread', async () => {
+    await start();
+    groupsLeg().onValue(message('allgemein', ME));
+    flushSync();
+    expect(channelUnread(pointer)).toBe(false);
+  });
+
+  it('reading a channel clears it until the next message from someone else', async () => {
+    await start();
+    groupsLeg().onValue(message('allgemein', OTHER, NOW));
+    flushSync();
+    markChannelRead(pointer);
+    flushSync();
+    expect(channelUnread(pointer)).toBe(false);
+    groupsLeg().onValue(message('allgemein', OTHER, NOW + 5));
+    flushSync();
+    expect(channelUnread(pointer)).toBe(true);
+  });
+
+  it('a muted channel stays dark and is left out of the rollup', async () => {
+    await start();
+    setChannelMuted(pointer, true);
+    groupsLeg().onValue(message('allgemein', OTHER));
+    flushSync();
+    expect(isChannelMuted(pointer)).toBe(true);
+    expect(channelUnread(pointer)).toBe(false);
+    expect([...unreadGroupIds()]).toEqual([]);
+    setChannelMuted(pointer, false);
+    flushSync();
+    expect(channelUnread(pointer)).toBe(true);
+  });
+
+  it('a community chat message makes that chat unread until it is read', async () => {
+    await start();
+    chatLeg().onValue(message(COMMUNITY, OTHER));
+    flushSync();
+    expect(chatUnread(COMMUNITY)).toBe(true);
+    markChatRead(COMMUNITY);
+    flushSync();
+    expect(chatUnread(COMMUNITY)).toBe(false);
+  });
+
+  it('stop closes the streams and forgets the state', async () => {
+    await start();
+    groupsLeg().onValue(message('allgemein', OTHER));
+    flushSync();
+    const legs = [...holders.live];
+    stopJoinedUnread();
+    expect(legs.every((c) => c.stopped)).toBe(true);
+    expect(channelUnread(pointer)).toBe(false);
+  });
+
+  it('keeps what the store already holds: a message loaded elsewhere counts too', async () => {
+    eventStore.add(message('redesign', OTHER));
+    await start();
+    expect(channelUnread({ id: 'redesign', relay: RELAY })).toBe(true);
+  });
+});

@@ -3965,6 +3965,8 @@
   "groups_leave_sent": "Austrittsanfrage gesendet",
   "groups_more_menu": "Weitere Aktionen",
   "groups_copy_link": "Kanal-Link kopieren",
+  "groups_mute_channel": "Kanal stummschalten",
+  "groups_unmute_channel": "Stummschaltung aufheben",
   "groups_link_copied": "Kanal-Link kopiert",
   "groups_breadcrumb_channels": "Kanäle",
   "groups_breadcrumb_channels_aria": "Zurück zur Kanalliste",

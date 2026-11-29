@@ -25,6 +25,7 @@
   import { splitFavouriteRows } from '$lib/groups/channel-sections.js';
   import { readFavouriteChannels } from '$lib/groups/favourite-channels.svelte.js';
   import { hasUnreadChannelMention } from '$lib/groups/channel-mentions.svelte.js';
+  import { channelUnread, chatUnread } from '$lib/groups/joined-unread.svelte.js';
   import { areaUnreadState, channelUnreadState } from '$lib/concord/notifications.svelte.js';
   import { isCommunityOwner } from '$lib/helpers/community-signer.js';
   import { useActiveUser } from '$lib/stores/accounts.svelte';
@@ -203,6 +204,11 @@
             {/if}
           </span>
         {/if}
+        {#if section.id === 'chat' && !isActive}
+          <span class="absolute top-1.5 left-2">
+            <ConcordUnreadDot unread={chatUnread(communityEvent?.pubkey)} />
+          </span>
+        {/if}
         {#if section.id === 'channels'}
           <span class="absolute top-1.5 left-2">
             <ConcordUnreadDot
@@ -251,7 +257,10 @@
             onclick={() => selectGroupRow(row.pointer)}
           >
             {#snippet trailing()}
-              <ConcordUnreadDot mentioned={hasUnreadChannelMention(row.pointer?.id)} />
+              <ConcordUnreadDot
+                unread={channelUnread(row.pointer)}
+                mentioned={hasUnreadChannelMention(row.pointer?.id)}
+              />
             {/snippet}
           </ChannelRailRow>
         {/if}

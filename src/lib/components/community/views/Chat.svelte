@@ -1,4 +1,5 @@
 <script>
+  import { useMarkJoinedRead } from '$lib/groups/joined-unread.svelte.js';
   import { getContext } from 'svelte';
   import { eventStore, pool } from '$lib/stores/nostr-infrastructure.svelte';
   import { useActiveUser } from '$lib/stores/accounts.svelte';
@@ -102,6 +103,9 @@
 
   // Derive community pubkey from communikey event if not provided as prop
   let derivedCommunityPubkey = $derived(communityPubkey || communikeyEvent?.pubkey || '');
+
+  // The chat on screen is read: its dot on the tab and the rail icon clears.
+  useMarkJoinedRead(() => ({ chat: derivedCommunityPubkey }));
 
   // Track chat relays and base filter for reuse in loadMore
   let chatRelays = $derived([
