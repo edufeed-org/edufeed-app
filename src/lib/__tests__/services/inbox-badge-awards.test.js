@@ -26,6 +26,7 @@ const loadProfileBadgeLists = vi.hoisted(() =>
 );
 vi.mock('$lib/loaders/profile-badges.js', () => ({ loadProfileBadgeLists }));
 
+vi.mock('$lib/services/live-subscription.js', () => import('../__mocks__/live-subscription.js'));
 vi.mock('$lib/stores/nostr-infrastructure.svelte', () => ({ eventStore, pool }));
 vi.mock('$lib/loaders/base.js', () => ({
   timedPool: vi.fn(),

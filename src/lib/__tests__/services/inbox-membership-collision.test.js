@@ -49,6 +49,7 @@ vi.mock('$lib/stores/config.svelte.js', () => ({
 // calendar events, polls); only the call with an ARRAY filter (the main
 // notification model) matters here — mirrors the same distinction the
 // "event store model subscription" test in inbox-service.test.js relies on.
+vi.mock('$lib/services/live-subscription.js', () => import('../__mocks__/live-subscription.js'));
 vi.mock('$lib/stores/nostr-infrastructure.svelte', () => ({
   eventStore: {
     add: vi.fn(),

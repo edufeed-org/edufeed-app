@@ -32,6 +32,7 @@ vi.mock('$lib/stores/config.svelte.js', () => ({
 }));
 
 // Only the model call with an ARRAY filter is the main notification model.
+vi.mock('$lib/services/live-subscription.js', () => import('../__mocks__/live-subscription.js'));
 vi.mock('$lib/stores/nostr-infrastructure.svelte', () => ({
   eventStore: {
     add: vi.fn(),

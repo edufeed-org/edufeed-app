@@ -25,6 +25,7 @@ const models = {
   polls: new BehaviorSubject([poll])
 };
 
+vi.mock('$lib/services/live-subscription.js', () => import('../__mocks__/live-subscription.js'));
 vi.mock('$lib/stores/nostr-infrastructure.svelte', () => ({
   eventStore: {
     add: vi.fn(),
@@ -120,5 +121,23 @@ describe('inbox RSVP / poll-response chain', () => {
     expect(voteCalls()).toHaveLength(1);
     expect(voteCalls()[0][1]).toMatchObject({ kinds: [1018], '#e': ['poll1'], limit: 100 });
     expect(uncaught).toEqual([]);
+  });
+
+  it('keeps a live leg open for RSVPs and poll responses that come in later', async () => {
+    const { liveCalls } = await import('$lib/services/live-subscription.js');
+    liveCalls.length = 0;
+    const before = Math.floor(Date.now() / 1000);
+    service.initializeInbox(PUBKEY);
+    models.calendar.next([calendarEvent]);
+    models.polls.next([poll]);
+    await new Promise((r) => setTimeout(r, 10));
+
+    const asked = liveCalls.flatMap((c) => c.filters);
+    const rsvp = asked.find((f) => f.kinds?.includes(31925));
+    const votes = asked.find((f) => f.kinds?.includes(1018));
+    expect(rsvp).toMatchObject({ kinds: [31925], '#a': [`31923:${PUBKEY}:meet`] });
+    expect(votes).toMatchObject({ kinds: [1018], '#e': ['poll1'] });
+    expect(rsvp.since).toBeGreaterThanOrEqual(before);
+    expect(votes.since).toBeGreaterThanOrEqual(before);
   });
 });

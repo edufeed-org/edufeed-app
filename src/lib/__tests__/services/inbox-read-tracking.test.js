@@ -6,6 +6,7 @@ const noopSub = { unsubscribe: vi.fn() };
 const noopObservable = { subscribe: vi.fn(() => noopSub) };
 
 // Mock dependencies before import
+vi.mock('$lib/services/live-subscription.js', () => import('../__mocks__/live-subscription.js'));
 vi.mock('$lib/stores/nostr-infrastructure.svelte', () => ({
   eventStore: {
     add: vi.fn(),

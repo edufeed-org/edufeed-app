@@ -25,6 +25,7 @@ const fetchEvents = vi.hoisted(() =>
 const authenticateOnce = vi.hoisted(() => vi.fn(async () => ({ ok: true })));
 const manager = vi.hoisted(() => ({ active: /** @type {any} */ ({ signer: { sign: () => {} } }) }));
 
+vi.mock('$lib/services/live-subscription.js', () => import('../__mocks__/live-subscription.js'));
 vi.mock('$lib/stores/nostr-infrastructure.svelte', () => ({ eventStore, pool }));
 vi.mock('$lib/loaders/base.js', () => ({
   timedPool: vi.fn(),
@@ -127,6 +128,19 @@ describe('inbox: channel mentions from the groups relay', () => {
     await flush();
     expect(groupsFetches()).toHaveLength(2);
     expect(groupsLive()).toHaveLength(2);
+  });
+
+  it('the authenticated live leg authenticates again before it is reopened; the anonymous one does not wait', async () => {
+    const { liveCalls } = await import('$lib/services/live-subscription.js');
+    liveCalls.length = 0;
+    mod.initializeInbox(PUBKEY);
+    await flush();
+    const legs = liveCalls.filter((c) => c.relays[0] === GROUPS[0]);
+    expect(legs).toHaveLength(2);
+    expect(legs[0].opts).toBeUndefined();
+    authenticateOnce.mockClear();
+    await legs[1].opts.beforeReopen(GROUPS[0]);
+    expect(authenticateOnce).toHaveBeenCalledWith(relayObject, manager.active.signer);
   });
 
   it('does not re-read after a refused or missing authentication', async () => {

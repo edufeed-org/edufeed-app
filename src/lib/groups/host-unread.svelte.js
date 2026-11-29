@@ -21,8 +21,8 @@
 // app guessing that nothing is unread.
 import { untrack } from 'svelte';
 import { TimelineModel } from 'applesauce-core/models';
-import { storeEvents } from 'applesauce-relay/operators';
-import { eventStore, pool } from '$lib/stores/nostr-infrastructure.svelte';
+import { eventStore } from '$lib/stores/nostr-infrastructure.svelte';
+import { openLive } from '$lib/services/live-subscription.js';
 import { useActiveUser } from '$lib/stores/accounts.svelte';
 import { channelKey } from './community-pointer.js';
 import { readUnreadMarkers, writeUnreadMarkers } from './unread-markers.svelte.js';
@@ -107,7 +107,7 @@ export function useHostUnread(getRelay, getChannelIds, getActiveChannelId) {
     if (!relay || !me || key === '') return;
     const ids = key.split('');
 
-    /** @type {import('rxjs').Subscription | undefined} */ let streamSub;
+    /** @type {{unsubscribe: () => void} | undefined} */ let streamSub;
     /** @type {import('rxjs').Subscription | undefined} */ let modelSub;
     // Debounce: while the directory is still streaming, the channel set grows
     // many times in a burst; one REQ at the end covers them all.
@@ -117,22 +117,20 @@ export function useHostUnread(getRelay, getChannelIds, getActiveChannelId) {
       );
       const filter = { kinds: [GROUP_MESSAGE], '#h': [...ids], since };
 
-      streamSub = pool
-        .relay(relay)
-        .subscription([filter])
-        .pipe(storeEvents(eventStore))
-        .subscribe({
-          next: (/** @type {any} */ value) => {
-            // The relay has told us it has sent everything it stored. Only now
-            // is an empty channel an empty channel.
-            if (value === 'EOSE') {
-              loaded = true;
-              eosedThisSession.add(`${me}|${relay}`);
-            }
-          },
-          // A refusal leaves `loaded` false on purpose: see the note above.
-          error: () => {}
-        });
+      // Reopened after an outage or a sleep (live-subscription.js): the marks
+      // would otherwise stay as they were until a reload.
+      const stop = openLive([relay], [filter], (/** @type {any} */ value) => {
+        // The relay has told us it has sent everything it stored. Only now
+        // is an empty channel an empty channel. A refusal never gets here,
+        // which leaves `loaded` false on purpose: see the note above.
+        if (value === 'EOSE') {
+          loaded = true;
+          eosedThisSession.add(`${me}|${relay}`);
+        } else if (value && typeof value === 'object') {
+          eventStore.add(value);
+        }
+      });
+      streamSub = { unsubscribe: stop };
 
       modelSub = eventStore.model(TimelineModel, filter).subscribe((events) => {
         summaries = foldHostSummaries(events, me, relay);
