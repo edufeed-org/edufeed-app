@@ -43,7 +43,10 @@ COPY package.json pnpm-lock.yaml ./
 COPY patches/ ./patches/
 
 # Install production dependencies only (--ignore-scripts skips husky prepare hook)
-RUN pnpm install --frozen-lockfile --prod --ignore-scripts
+# The runtime runs plain `node`: drop npm and pnpm afterwards -- their bundled deps
+# (tar, pacote, sigstore, ...) were most of this image's CVE findings.
+RUN pnpm install --frozen-lockfile --prod --ignore-scripts \
+    && rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx /root/.cache/node/corepack
 
 # Copy built application from builder
 COPY --from=builder /app/build ./build
