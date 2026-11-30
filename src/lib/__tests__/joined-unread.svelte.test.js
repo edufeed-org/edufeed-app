@@ -13,14 +13,24 @@ const RELAY = 'wss://groups.example/';
 const holders = vi.hoisted(() => ({
   live: /** @type {any[]} */ ([]),
   groups: /** @type {any[]} */ ([]),
-  communities: /** @type {string[]} */ ([])
+  communities: /** @type {string[]} */ ([]),
+  groupsRelays: /** @type {string[]} */ ([]),
+  rosters: /** @type {any[]} */ ([]),
+  rosterAsked: /** @type {any[]} */ ([])
 }));
 
 vi.mock('$lib/stores/nostr-infrastructure.svelte', async () => {
   const { EventStore } = await import('applesauce-core');
   const eventStore = new EventStore();
   eventStore.verifyEvent = () => true;
-  return { eventStore, pool: {} };
+  const { of } = await import('rxjs');
+  const pool = {
+    request: (relays, filter) => {
+      holders.rosterAsked.push({ relays, filter });
+      return of(...holders.rosters);
+    }
+  };
+  return { eventStore, pool };
 });
 vi.mock('$lib/services/live-subscription.js', () => ({
   openLive: (relays, filters, onValue) => {
@@ -39,7 +49,9 @@ vi.mock('$lib/services/app-relay-service.svelte.js', () => ({
   getAppRelaysForCategory: () => ['wss://communikey.example/']
 }));
 vi.mock('$lib/stores/accounts.svelte', () => ({ manager: { active: null } }));
-vi.mock('$lib/helpers/relay-helper.js', () => ({ getGroupsRelays: () => [] }));
+vi.mock('$lib/helpers/relay-helper.js', () => ({
+  getGroupsRelays: () => holders.groupsRelays
+}));
 vi.mock('$lib/stores/config.svelte.js', () => ({
   runtimeConfig: { fallbackRelays: ['wss://fallback.example/'] }
 }));
@@ -77,6 +89,9 @@ beforeEach(() => {
   holders.live = [];
   holders.groups = [pointer, { id: 'redesign', relay: RELAY }];
   holders.communities = [COMMUNITY];
+  holders.groupsRelays = [];
+  holders.rosters = [];
+  holders.rosterAsked = [];
 });
 afterEach(() => stopJoinedUnread());
 
@@ -164,5 +179,38 @@ describe('joined unread', () => {
     eventStore.add(message('redesign', OTHER));
     await start();
     expect(channelUnread({ id: 'redesign', relay: RELAY })).toBe(true);
+  });
+
+  it('watches channels the relay lists me as a member of, even off my groups list', async () => {
+    // A community's own channel comes with the community: nobody adds it to
+    // the kind 10009 list, the relay's member list is the only record.
+    holders.groupsRelays = [RELAY];
+    holders.rosters = [
+      {
+        kind: 39002,
+        tags: [
+          ['d', 'general'],
+          ['p', ME]
+        ]
+      },
+      {
+        kind: 39002,
+        tags: [
+          ['d', 'allgemein'],
+          ['p', ME]
+        ]
+      }
+    ];
+    await start();
+    expect(holders.rosterAsked[0]).toEqual({
+      relays: [RELAY],
+      filter: { kinds: [39002], '#p': [ME] }
+    });
+    expect([...groupsLeg().filters[0]['#h']].sort()).toEqual(['allgemein', 'general', 'redesign']);
+    // Addressed through the community's own endpoint, as the channel rows do.
+    const general = { id: 'general', relay: 'wss://groups.example/c/general' };
+    groupsLeg().onValue(message('general', OTHER));
+    flushSync();
+    expect(channelUnread(general)).toBe(true);
   });
 });

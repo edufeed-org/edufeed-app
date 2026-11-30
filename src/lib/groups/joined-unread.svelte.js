@@ -36,6 +36,7 @@ import { foldHostSummaries, unreadWindowSince, markRead } from './channel-unread
 /** @typedef {import('$lib/concord/notification-helpers.js').ChannelSummary} ChannelSummary */
 
 const MESSAGE = 9;
+const GROUP_MEMBERS = 39002;
 const MUTED_PREFIX = 'groups-muted:';
 /** @param {string} pubkey community */
 const chatKey = (pubkey) => `chat:${pubkey}`;
@@ -97,10 +98,55 @@ export function startJoinedUnread(pubkey) {
     const getGroups = useMyGroups();
     const getCommunities = useJoinedCommunitiesList();
 
+    // Channels the deployment's groups relays list this account as a member
+    // of. The kind 10009 list alone misses most of them: a community's own
+    // channel comes with the community and nobody adds it to the list.
+    // Asked once per start; a channel joined later goes onto the list.
+    let rosterGroups = $state.raw(/** @type {Pointer[]} */ ([]));
+    $effect(() => {
+      let alive = true;
+      /** @type {Array<import('rxjs').Subscription>} */
+      const subs = [];
+      const signer = manager.active?.signer;
+      for (const relay of unique(getGroupsRelays().map(flatGroupsRelay))) {
+        // Closed channels' member lists are served to authenticated connections only.
+        const ready = signer
+          ? authenticateOnce(pool.relay(relay), /** @type {any} */ (signer)).catch(() => null)
+          : Promise.resolve(null);
+        ready.then(() => {
+          if (!alive) return;
+          /** @type {Pointer[]} */
+          const found = [];
+          subs.push(
+            pool.request([relay], { kinds: [GROUP_MEMBERS], '#p': [pubkey] }).subscribe({
+              next: (/** @type {any} */ event) => {
+                const id = event?.tags?.find((/** @type {string[]} */ t) => t[0] === 'd')?.[1];
+                if (id) found.push({ id, relay });
+              },
+              error: () => {},
+              complete: () => {
+                if (alive && found.length)
+                  rosterGroups = [...untrack(() => rosterGroups), ...found];
+              }
+            })
+          );
+        });
+      }
+      return () => {
+        alive = false;
+        for (const sub of subs) sub.unsubscribe();
+      };
+    });
+    const watched = () => {
+      const listed = getGroups() ?? [];
+      const seen = listed.map(flatChannelKey);
+      return [...listed, ...rosterGroups.filter((g) => !seen.includes(flatChannelKey(g)))];
+    };
+
     // Compared by value: both lists are rebuilt on every store emission, and a
     // fresh array with the same content must not reopen a stream.
     const groupsKey = $derived(
-      (getGroups() ?? [])
+      watched()
         .map((g) => channelKey(g))
         .filter(Boolean)
         .sort()
@@ -114,7 +160,7 @@ export function startJoinedUnread(pubkey) {
       /** @type {Map<string, Pointer[]>} */
       // eslint-disable-next-line svelte/prefer-svelte-reactivity -- local grouping, not state
       const byRelay = new Map();
-      for (const group of untrack(getGroups) ?? []) {
+      for (const group of untrack(watched)) {
         if (!channelKey(group)) continue;
         const list = byRelay.get(group.relay);
         if (list) list.push(group);
