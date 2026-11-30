@@ -210,6 +210,51 @@ const user = {
   signer: { signEvent: vi.fn(async (t) => ({ ...t, id: 'signed', sig: 'sig' })) }
 };
 
+describe('edit-metadata restates what the app has no control for', () => {
+  const current = [
+    ['d', ID],
+    ['name', 'old name'],
+    ['about', 'old about'],
+    ['closed'],
+    ['private'],
+    ['hidden'],
+    ['banner', 'https://example.org/banner.png'],
+    ['supported_kinds', '9', '11'],
+    ['child', 'room-a'],
+    ['child', 'room-b'],
+    ['parent', 'old-root']
+  ];
+
+  it('carries banner, supported_kinds and child tags over, in order', () => {
+    const t = buildEditGroupMetadataTemplate(
+      ID,
+      { name: 'new', isPublic: true, isOpen: true },
+      current
+    );
+    expect(t.tags).toContainEqual(['banner', 'https://example.org/banner.png']);
+    expect(t.tags).toContainEqual(['supported_kinds', '9', '11']);
+    expect(t.tags.filter((tag) => tag[0] === 'child')).toEqual([
+      ['child', 'room-a'],
+      ['child', 'room-b']
+    ]);
+  });
+
+  it('never restates a field the edit decides itself', () => {
+    const t = buildEditGroupMetadataTemplate(
+      ID,
+      { name: 'new', isPublic: true, isOpen: true },
+      current
+    );
+    const names = t.tags.map((tag) => tag[0]);
+    // opened, un-hidden, about cleared, detached: the old values stay gone
+    for (const gone of ['d', 'closed', 'private', 'hidden', 'about', 'parent']) {
+      expect(names).not.toContain(gone);
+    }
+    expect(t.tags.filter((tag) => tag[0] === 'name')).toEqual([['name', 'new']]);
+    expect(names.filter((n) => n === 'h')).toHaveLength(1);
+  });
+});
+
 describe('publishToGroupRelay', () => {
   it('signs with the user pubkey and resolves on ok', async () => {
     const relayConn = { publish: vi.fn(async () => ({ ok: true })) };

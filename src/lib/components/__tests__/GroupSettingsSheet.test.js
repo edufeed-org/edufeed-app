@@ -233,7 +233,8 @@ describe('GroupSettingsSheet live audio/video (NIP-29 AV)', () => {
     await waitFor(() => expect(publishToGroupRelay).toHaveBeenCalledTimes(1));
     expect(buildEditGroupMetadataTemplate).toHaveBeenCalledWith(
       'grp1',
-      expect.objectContaining({ name: 'Renamed', livekit: true })
+      expect.objectContaining({ name: 'Renamed', livekit: true }),
+      expect.any(Array)
     );
   });
 
@@ -244,7 +245,8 @@ describe('GroupSettingsSheet live audio/video (NIP-29 AV)', () => {
     await waitFor(() => expect(publishToGroupRelay).toHaveBeenCalledTimes(1));
     expect(buildEditGroupMetadataTemplate).toHaveBeenCalledWith(
       'grp1',
-      expect.objectContaining({ livekit: false })
+      expect.objectContaining({ livekit: false }),
+      expect.any(Array)
     );
   });
 
@@ -254,7 +256,8 @@ describe('GroupSettingsSheet live audio/video (NIP-29 AV)', () => {
     await waitFor(() => expect(publishToGroupRelay).toHaveBeenCalledTimes(1));
     expect(buildEditGroupMetadataTemplate).toHaveBeenCalledWith(
       'grp1',
-      expect.objectContaining({ livekit: false })
+      expect.objectContaining({ livekit: false }),
+      expect.any(Array)
     );
   });
 });
@@ -276,7 +279,8 @@ describe('GroupSettingsSheet save', () => {
         name: 'Bee Chat Renamed',
         isPublic: true,
         isOpen: true
-      })
+      }),
+      expect.any(Array)
     );
     expect(publishToGroupRelay).toHaveBeenCalledWith(
       relaySentinel,
@@ -296,7 +300,8 @@ describe('GroupSettingsSheet save', () => {
     await waitFor(() => expect(publishToGroupRelay).toHaveBeenCalledTimes(1));
     expect(buildEditGroupMetadataTemplate).toHaveBeenCalledWith(
       'grp1',
-      expect.objectContaining({ parent: 'root-1' })
+      expect.objectContaining({ parent: 'root-1' }),
+      expect.any(Array)
     );
   });
 
@@ -309,7 +314,8 @@ describe('GroupSettingsSheet save', () => {
     await waitFor(() => expect(publishToGroupRelay).toHaveBeenCalledTimes(1));
     expect(buildEditGroupMetadataTemplate).toHaveBeenCalledWith(
       'grp1',
-      expect.objectContaining({ isHidden: true })
+      expect.objectContaining({ isHidden: true }),
+      expect.any(Array)
     );
   });
 
@@ -324,7 +330,8 @@ describe('GroupSettingsSheet save', () => {
     await waitFor(() => expect(publishToGroupRelay).toHaveBeenCalledTimes(1));
     expect(buildEditGroupMetadataTemplate).toHaveBeenCalledWith(
       'grp1',
-      expect.objectContaining({ name: 'Renamed', isHidden: true })
+      expect.objectContaining({ name: 'Renamed', isHidden: true }),
+      expect.any(Array)
     );
   });
 
@@ -336,7 +343,8 @@ describe('GroupSettingsSheet save', () => {
     await waitFor(() => expect(publishToGroupRelay).toHaveBeenCalledTimes(1));
     expect(buildEditGroupMetadataTemplate).toHaveBeenCalledWith(
       'grp1',
-      expect.objectContaining({ isHidden: false })
+      expect.objectContaining({ isHidden: false }),
+      expect.any(Array)
     );
   });
 

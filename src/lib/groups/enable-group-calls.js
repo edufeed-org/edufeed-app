@@ -28,15 +28,19 @@ export async function enableGroupCalls(pointer, user) {
   const value = (name) => tags.find((t) => t[0] === name)?.[1];
 
   const parent = value('parent');
-  const template = buildEditGroupMetadataTemplate(pointer.id, {
-    name: value('name'),
-    about: value('about'),
-    picture: value('picture'),
-    isPublic: !has('private'),
-    isOpen: !has('closed'),
-    isHidden: has('hidden'),
-    livekit: true,
-    ...(parent ? { parent } : {})
-  });
+  const template = buildEditGroupMetadataTemplate(
+    pointer.id,
+    {
+      name: value('name'),
+      about: value('about'),
+      picture: value('picture'),
+      isPublic: !has('private'),
+      isOpen: !has('closed'),
+      isHidden: has('hidden'),
+      livekit: true,
+      ...(parent ? { parent } : {})
+    },
+    tags
+  );
   await publishToGroupRelay(relayConn, template, user);
 }

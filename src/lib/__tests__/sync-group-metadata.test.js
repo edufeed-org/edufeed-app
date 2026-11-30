@@ -111,6 +111,27 @@ describe('syncRootGroupMetadata', () => {
     expect(template.tags.some((/** @type {string[]} */ t) => t[0] === 'parent')).toBe(false);
   });
 
+  it('keeps a hidden group hidden and restates tags it does not own', async () => {
+    relayConn = {
+      request: vi.fn(() =>
+        of({
+          kind: 39000,
+          tags: [
+            ['d', POINTER.id],
+            ['private'],
+            ['closed'],
+            ['hidden'],
+            ['banner', 'https://b/x.png']
+          ]
+        })
+      )
+    };
+    await syncRootGroupMetadata({ pointer: POINTER, profile: PROFILE, signerUser: USER });
+    const [, template] = publishToGroupRelay.mock.calls[0];
+    expect(template.tags).toContainEqual(['hidden']);
+    expect(template.tags).toContainEqual(['banner', 'https://b/x.png']);
+  });
+
   it('returns {ok:false} without throwing when the relay rejects the publish', async () => {
     relayConn = { request: vi.fn(() => of({ kind: 39000, tags: [] })) };
     publishToGroupRelay.mockRejectedValue(new Error('restricted: no'));
