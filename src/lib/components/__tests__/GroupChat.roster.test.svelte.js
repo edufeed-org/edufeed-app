@@ -142,6 +142,7 @@ vi.mock('$lib/components/icons', () => ({
   ReplyIcon: Stub,
   PeopleIcon: Stub,
   PollIcon: Stub,
+  SmilePlusIcon: Stub,
   MoreIcon: Stub,
   SettingsIcon: Stub,
   ChevronLeftIcon: Stub
@@ -155,6 +156,8 @@ vi.mock('$lib/paraglide/messages', () => ({
   groups_settings_title: () => 'Group settings',
   chat_copy_message_link: () => 'chat_copy_message_link',
   chat_jump_to_bottom: () => 'chat_jump_to_bottom',
+  chat_emoji_button: () => 'chat_emoji_button',
+  chat_new_messages: () => 'chat_new_messages',
   chat_message_link_copied: () => 'chat_message_link_copied',
   groups_copy_link: () => 'groups_copy_link',
   groups_mute_channel: () => 'groups_mute_channel',

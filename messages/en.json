@@ -4132,6 +4132,8 @@
   "chat_thread_collapse": "Collapse",
   "groups_join_required": "Join this group first",
   "chat_jump_to_bottom": "Jump to latest",
+  "chat_emoji_button": "Insert emoji",
+  "chat_new_messages": "New messages",
   "chat_copy_message_link": "Copy message link",
   "chat_message_link_copied": "Message link copied",
   "chat_attach_file": "Attach file",

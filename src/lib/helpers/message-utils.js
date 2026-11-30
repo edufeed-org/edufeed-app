@@ -90,3 +90,17 @@ export function stackedMessageIds(items) {
   }
   return ids;
 }
+
+/**
+ * The message the "new messages" line goes above: the first one from someone
+ * else after the read marker the conversation was opened with. No marker (a
+ * first visit) gives no line.
+ * @param {Array<{id: string, pubkey: string, created_at: number}>} messages oldest first
+ * @param {number | undefined} readAt
+ * @param {string | undefined} self
+ * @returns {string | null}
+ */
+export function firstUnreadId(messages, readAt, self) {
+  if (!readAt) return null;
+  return messages.find((m) => m.created_at > readAt && m.pubkey !== self)?.id ?? null;
+}

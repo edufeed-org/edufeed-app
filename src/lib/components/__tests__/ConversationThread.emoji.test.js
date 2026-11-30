@@ -34,6 +34,7 @@ vi.mock('$lib/stores/action-runner.svelte.js', () => ({
 }));
 vi.mock('$lib/services/dm-service.svelte.js', () => ({
   markConversationAsRead: vi.fn(),
+  getConversationReadAt: () => 0,
   ensureLegacyMessagesUnlocked: vi.fn().mockResolvedValue(new Set()),
   fetchLegacyConversationHistory: vi.fn()
 }));
@@ -76,7 +77,7 @@ describe('ConversationThread custom emoji send', () => {
       props: { conversationId: `${ME}:${PEER}`, participants: [ME, PEER] }
     });
 
-    await fireEvent.click(screen.getByTitle('Emoji'));
+    await fireEvent.click(screen.getByTestId('chat-emoji-button'));
     await fireEvent.click(await screen.findByTestId('custom-emoji-option'));
 
     const editor = screen.getByRole('textbox');

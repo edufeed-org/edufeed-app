@@ -478,6 +478,14 @@ export function markConversationAsRead(conversationId, timestamp) {
 }
 
 /**
+ * Read marker of a conversation (0 = never read), for the "new messages" line.
+ * @param {string} conversationId
+ */
+export function getConversationReadAt(conversationId) {
+  return readTimestamps[conversationId] ?? 0;
+}
+
+/**
  * Apply forward-only marker updates and persist them when anything changed.
  * @param {Record<string, number | undefined>} updates
  */

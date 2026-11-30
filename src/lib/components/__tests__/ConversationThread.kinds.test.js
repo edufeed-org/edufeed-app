@@ -13,6 +13,7 @@ const ME = 'a'.repeat(64);
 const PEER = 'b'.repeat(64);
 const COMMUNITY = 'c'.repeat(64);
 
+const readAt = vi.hoisted(() => ({ value: 0 }));
 const threadEmission = vi.hoisted(() => ({
   value: { messages: [], reactionsByTarget: new Map() }
 }));
@@ -35,6 +36,7 @@ vi.mock('$lib/stores/action-runner.svelte.js', () => ({
 }));
 vi.mock('$lib/services/dm-service.svelte.js', () => ({
   markConversationAsRead: vi.fn(),
+  getConversationReadAt: () => readAt.value,
   ensureLegacyMessagesUnlocked: vi.fn().mockResolvedValue(new Set()),
   fetchLegacyConversationHistory: vi.fn()
 }));
@@ -100,6 +102,25 @@ describe('ConversationThread message kinds', () => {
       props: { conversationId: `${ME}:${PEER}`, participants: [ME, PEER] }
     });
     expect((await screen.findByTestId('dm-message-reactions')).textContent).toContain('🔥');
+  });
+
+  it('draws the "new messages" line above the first message after the read marker', async () => {
+    readAt.value = 150;
+    threadEmission.value = {
+      messages: [
+        { id: 'old', pubkey: PEER, kind: 14, created_at: 100, tags: [], content: 'alt' },
+        { id: 'new', pubkey: PEER, kind: 14, created_at: 200, tags: [], content: 'neu' }
+      ],
+      reactionsByTarget: new Map()
+    };
+    render(ConversationThread, {
+      props: { conversationId: `${ME}:${PEER}`, participants: [ME, PEER] }
+    });
+    const line = await screen.findByTestId('chat-unread-divider');
+    expect(
+      line.nextElementSibling?.querySelector('[data-message-id]')?.getAttribute('data-message-id')
+    ).toBe('new');
+    readAt.value = 0;
   });
 
   it('shows no reaction strip when there are none', async () => {

@@ -9,7 +9,8 @@ import {
   formatMessageTimestamp,
   getUserDisplayName,
   getReplyParentId,
-  groupMessagesByDate
+  groupMessagesByDate,
+  firstUnreadId
 } from '$lib/helpers/message-utils.js';
 
 describe('formatMessageTimestamp', () => {
@@ -127,5 +128,30 @@ describe('groupMessagesByDate', () => {
     const messageItems = result.filter((item) => item.type === 'message');
     expect(messageItems[0].message.id).toBe('1');
     expect(messageItems[1].message.id).toBe('2');
+  });
+});
+
+describe('firstUnreadId', () => {
+  const ME = 'me';
+  const msgs = [
+    { id: 'a', pubkey: 'x', created_at: 10 },
+    { id: 'b', pubkey: ME, created_at: 20 },
+    { id: 'c', pubkey: 'x', created_at: 30 },
+    { id: 'd', pubkey: 'x', created_at: 40 }
+  ];
+
+  it('is the first message from someone else after the read marker', () => {
+    expect(firstUnreadId(msgs, 10, ME)).toBe('c');
+    expect(firstUnreadId(msgs, 30, ME)).toBe('d');
+  });
+
+  it('is null when everything is read or only my own messages are newer', () => {
+    expect(firstUnreadId(msgs, 40, ME)).toBeNull();
+    expect(firstUnreadId(msgs.slice(0, 2), 10, ME)).toBeNull();
+  });
+
+  it('is null without a marker: a first visit has no "new" line', () => {
+    expect(firstUnreadId(msgs, 0, ME)).toBeNull();
+    expect(firstUnreadId(msgs, undefined, ME)).toBeNull();
   });
 });
