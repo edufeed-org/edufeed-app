@@ -98,12 +98,36 @@ export function buildCreateGroupTemplate(groupId, meta) {
   return template(CREATE_GROUP_KIND, [['h', groupId], ...(meta ? metadataTags(meta) : [])]);
 }
 
+// What metadataTags() decides itself; every other tag of a group's kind 39000
+// (banner, supported_kinds, child, whatever another client set) is restated.
+const OWNED_METADATA_TAGS = new Set([
+  'd',
+  'name',
+  'about',
+  'picture',
+  'private',
+  'public',
+  'closed',
+  'open',
+  'hidden',
+  'livekit',
+  'restricted',
+  'parent',
+  'ephemeral',
+  'until'
+]);
+
 /**
+ * NIP-29: a 9002 is the group's FULL metadata, what it leaves out is gone.
+ * Pass the group's current kind 39000 tags as `currentTags` so the fields
+ * this app has no control for survive the edit.
  * @param {string} groupId
  * @param {GroupMetadataInput} meta
+ * @param {string[][]} [currentTags]
  */
-export function buildEditGroupMetadataTemplate(groupId, meta) {
-  return template(EDIT_METADATA_KIND, [['h', groupId], ...metadataTags(meta)]);
+export function buildEditGroupMetadataTemplate(groupId, meta, currentTags = []) {
+  const carried = currentTags.filter((t) => !OWNED_METADATA_TAGS.has(t[0]));
+  return template(EDIT_METADATA_KIND, [['h', groupId], ...metadataTags(meta), ...carried]);
 }
 
 /** @param {string} groupId @param {string} pubkey @param {string[]} [roles] */

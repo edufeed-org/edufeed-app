@@ -102,16 +102,20 @@
     try {
       await publishToGroupRelay(
         pool.relay(pointer.relay),
-        buildEditGroupMetadataTemplate(pointer.id, {
-          name,
-          about,
-          picture,
-          isPublic,
-          isOpen,
-          isHidden,
-          livekit,
-          parent: existingParent
-        }),
+        buildEditGroupMetadataTemplate(
+          pointer.id,
+          {
+            name,
+            about,
+            picture,
+            isPublic,
+            isOpen,
+            isHidden,
+            livekit,
+            parent: existingParent
+          },
+          metadataEvent?.tags ?? []
+        ),
         user
       );
       showToast(m.groups_settings_saved(), 'success');

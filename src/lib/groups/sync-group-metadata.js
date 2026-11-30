@@ -39,15 +39,20 @@ export async function syncRootGroupMetadata({ pointer, profile, signerUser }) {
     // profile resync that forgot it would silently end the room.
     const livekit = tags.some((/** @type {string[]} */ t) => t[0] === 'livekit');
 
-    const template = buildEditGroupMetadataTemplate(pointer.id, {
-      name: profile?.name,
-      about: profile?.about,
-      picture: profile?.picture,
-      isPublic,
-      isOpen,
-      livekit,
-      ...(parent ? { parent } : {})
-    });
+    const template = buildEditGroupMetadataTemplate(
+      pointer.id,
+      {
+        name: profile?.name,
+        about: profile?.about,
+        picture: profile?.picture,
+        isPublic,
+        isOpen,
+        isHidden: tags.some((/** @type {string[]} */ t) => t[0] === 'hidden'),
+        livekit,
+        ...(parent ? { parent } : {})
+      },
+      tags
+    );
     await publishToGroupRelay(relayConn, template, signerUser);
     return { ok: true };
   } catch (err) {
