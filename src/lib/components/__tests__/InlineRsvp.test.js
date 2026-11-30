@@ -114,4 +114,13 @@ describe('InlineRsvp withdraw', () => {
     expect(h.createRsvp.mock.calls[0][1]).toBe('tentative');
     expect(h.deleteEvent).not.toHaveBeenCalled();
   });
+
+  it('keeps the clicked button intact while signing: spinner inside, no loading class on the button', async () => {
+    h.createRsvp.mockReturnValueOnce(new Promise(() => {}));
+    render(InlineRsvp, { calendarEvent });
+    const button = screen.getByLabelText('RSVP as Maybe');
+    await fireEvent.click(button);
+    await waitFor(() => expect(button.querySelector('.loading-spinner')).toBeTruthy());
+    expect(button.classList.contains('loading')).toBe(false);
+  });
 });
