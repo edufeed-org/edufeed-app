@@ -20,7 +20,7 @@
 {:else if unread}
   <span
     data-testid="concord-unread-dot"
-    class="inline-block h-2 w-2 rounded-full bg-base-content {className}"
+    class="inline-block h-2 w-2 rounded-full bg-primary {className}"
     title={m.concord_notif_unread()}
     aria-label={m.concord_notif_unread()}
   ></span>
