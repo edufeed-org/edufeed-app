@@ -31,6 +31,8 @@ RSVP can be taken back.
 
 - RSVP: clicking the answer that is already selected takes it back. Before,
   it asked you to sign the same answer again and nothing changed.
+- RSVP: the button you clicked no longer disappears while your signer is
+  asked; it shows a small spinner.
 - Hashtags keep the spelling you typed in every form (calendar, article,
   wiki, forum thread, image keywords); duplicates are dropped regardless of
   case.
