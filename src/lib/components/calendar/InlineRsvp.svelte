@@ -201,8 +201,7 @@
           class="btn {btnClass} flex-auto whitespace-nowrap transition-all
 						{userRsvpStatus === 'accepted'
             ? 'shadow-md btn-success'
-            : 'border-base-300 bg-base-100 text-base-content shadow-sm hover:border-success hover:bg-success/10'}
-						{isSubmitting && submittingStatus === 'accepted' ? 'loading' : ''}"
+            : 'border-base-300 bg-base-100 text-base-content shadow-sm hover:border-success hover:bg-success/10'}"
           aria-label="RSVP as Going"
           aria-pressed={userRsvpStatus === 'accepted'}
         >
@@ -224,8 +223,7 @@
           class="btn {btnClass} flex-auto whitespace-nowrap transition-all
 						{userRsvpStatus === 'tentative'
             ? 'shadow-md btn-warning'
-            : 'border-base-300 bg-base-100 text-base-content shadow-sm hover:border-warning hover:bg-warning/10'}
-						{isSubmitting && submittingStatus === 'tentative' ? 'loading' : ''}"
+            : 'border-base-300 bg-base-100 text-base-content shadow-sm hover:border-warning hover:bg-warning/10'}"
           aria-label="RSVP as Maybe"
           aria-pressed={userRsvpStatus === 'tentative'}
         >
@@ -247,8 +245,7 @@
           class="btn {btnClass} flex-auto whitespace-nowrap transition-all
 						{userRsvpStatus === 'declined'
             ? 'shadow-md btn-error'
-            : 'border-base-300 bg-base-100 text-base-content shadow-sm hover:border-error hover:bg-error/10'}
-						{isSubmitting && submittingStatus === 'declined' ? 'loading' : ''}"
+            : 'border-base-300 bg-base-100 text-base-content shadow-sm hover:border-error hover:bg-error/10'}"
           aria-label="RSVP as Not Going"
           aria-pressed={userRsvpStatus === 'declined'}
         >
