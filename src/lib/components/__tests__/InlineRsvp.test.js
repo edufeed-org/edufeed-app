@@ -8,23 +8,30 @@
  * @vitest-environment jsdom
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen } from '@testing-library/svelte';
+import { render, screen, fireEvent, waitFor } from '@testing-library/svelte';
 import { of } from 'rxjs';
 import * as m from '$lib/paraglide/messages';
 
-const h = vi.hoisted(() => ({ user: null }));
+const h = vi.hoisted(() => ({
+  user: null,
+  rsvps: [],
+  createRsvp: vi.fn(),
+  deleteEvent: vi.fn(async () => ({ success: true }))
+}));
 vi.mock('$lib/stores/accounts.svelte', () => ({
   useActiveUser: () => () => h.user
 }));
 vi.mock('$lib/stores/calendar-actions.svelte', () => ({
-  useCalendarActions: () => ({ createRsvp: vi.fn() })
+  useCalendarActions: () => ({ createRsvp: h.createRsvp })
 }));
 vi.mock('$lib/stores/nostr-infrastructure.svelte', () => ({
-  eventStore: { model: () => of([]) }
+  eventStore: { model: () => of(h.rsvps) }
 }));
 vi.mock('$lib/loaders/rsvp.js', () => ({
   calendarEventRsvpLoader: () => of()
 }));
+
+vi.mock('$lib/helpers/eventDeletion.js', () => ({ deleteEvent: h.deleteEvent }));
 
 const { default: InlineRsvp } = await import('$lib/components/calendar/InlineRsvp.svelte');
 
@@ -64,5 +71,47 @@ describe('InlineRsvp not-a-registration hint', () => {
     render(InlineRsvp, { calendarEvent });
     expect(screen.getByText(m.inline_rsvp_login_prompt(), { exact: false })).toBeTruthy();
     expect(screen.getByTestId('rsvp-hint').textContent.trim()).toBe(m.rsvp_not_registration_hint());
+  });
+});
+
+describe('InlineRsvp withdraw', () => {
+  const me = 'a'.repeat(64);
+  const rsvp = (id, status, created_at) => ({
+    id,
+    kind: 31925,
+    pubkey: me,
+    created_at,
+    content: '',
+    tags: [
+      ['d', id],
+      ['a', `31923:${'b'.repeat(64)}:ev1`],
+      ['status', status]
+    ]
+  });
+
+  beforeEach(() => {
+    h.user = { pubkey: me };
+    h.createRsvp.mockClear();
+    h.deleteEvent.mockClear();
+    h.rsvps = [rsvp('old', 'declined', 100), rsvp('new', 'accepted', 200)];
+  });
+
+  it('clicking the selected status deletes every RSVP of the user instead of signing it again', async () => {
+    render(InlineRsvp, { calendarEvent });
+    await fireEvent.click(screen.getByRole('button', { pressed: true }));
+    await waitFor(() => expect(h.deleteEvent).toHaveBeenCalledTimes(1));
+    const [event, user, opts] = h.deleteEvent.mock.calls[0];
+    expect(event.id).toBe('new');
+    expect(user).toBe(h.user);
+    expect(opts.extraEvents.map((e) => e.id)).toEqual(['old']);
+    expect(h.createRsvp).not.toHaveBeenCalled();
+  });
+
+  it('clicking another status still publishes an RSVP', async () => {
+    render(InlineRsvp, { calendarEvent });
+    await fireEvent.click(screen.getByLabelText('RSVP as Maybe'));
+    await waitFor(() => expect(h.createRsvp).toHaveBeenCalledTimes(1));
+    expect(h.createRsvp.mock.calls[0][1]).toBe('tentative');
+    expect(h.deleteEvent).not.toHaveBeenCalled();
   });
 });

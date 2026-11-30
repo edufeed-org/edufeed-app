@@ -12,6 +12,7 @@
   import { eventStore } from '$lib/stores/nostr-infrastructure.svelte';
   import { calendarEventRsvpLoader } from '$lib/loaders/rsvp.js';
   import { getRSVPStatus } from 'applesauce-common/helpers';
+  import { deleteEvent } from '$lib/helpers/eventDeletion.js';
   import * as m from '$lib/paraglide/messages';
 
   let {
@@ -58,22 +59,19 @@
   const getActiveUser = useActiveUser();
   const isLoggedIn = $derived(!!getActiveUser());
 
-  // Derive user's RSVP status reactively from rsvps array
-  let userRsvpStatus = $derived.by(() => {
+  // The user's RSVPs for this event, newest first (another client may have
+  // written one under a different d-tag).
+  let userRsvps = $derived.by(() => {
     const currentUser = getActiveUser();
-    if (!currentUser) return null;
-
-    // Find user's most recent RSVP (handle duplicates)
-    const userRsvp = rsvps
+    if (!currentUser) return [];
+    return rsvps
       .filter((r) => r.pubkey === currentUser.pubkey)
-      .sort((a, b) => b.created_at - a.created_at)[0];
-
-    if (!userRsvp) return null;
-
-    // Extract status tag. NIP-52 requires a valid status; an RSVP with no
-    // status tag (or an invalid one) is treated as "no answer", not accepted.
-    return getRSVPStatus(userRsvp) ?? null;
+      .toSorted((a, b) => b.created_at - a.created_at);
   });
+
+  // NIP-52 requires a valid status; an RSVP with no status tag (or an invalid
+  // one) is treated as "no answer", not accepted.
+  let userRsvpStatus = $derived(userRsvps[0] ? (getRSVPStatus(userRsvps[0]) ?? null) : null);
 
   // Load RSVPs reactively when calendarEvent changes
   $effect(() => {
@@ -131,6 +129,16 @@
     error = '';
 
     try {
+      // Clicking the selected status takes the answer back. All of the user's
+      // RSVPs go in one deletion, else an older one would show up again.
+      if (status === userRsvpStatus) {
+        const [latest, ...older] = userRsvps;
+        const result = await deleteEvent(latest, getActiveUser(), { extraEvents: older });
+        if (!result.success) throw new Error(result.error || m.inline_rsvp_error_failed());
+        showToast(m.inline_rsvp_toast_withdrawn(), 'success');
+        return;
+      }
+
       await calendarActions.createRsvp(calendarEvent, status, showNoteField ? rsvpNote : '');
 
       // Success toast

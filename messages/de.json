@@ -665,6 +665,7 @@
   "inline_rsvp_button_maybe": "Vielleicht",
   "inline_rsvp_button_no": "Nein",
   "inline_rsvp_toast_updated": "Zusage aktualisiert: {status}",
+  "inline_rsvp_toast_withdrawn": "Rückmeldung zurückgezogen",
   "inline_rsvp_error_failed": "Zusage konnte nicht aktualisiert werden",
   "inline_rsvp_login_prompt": "Melde dich an, um anderen zu zeigen, ob du kommst",
   "inline_rsvp_note_hide": "Notiz ausblenden",

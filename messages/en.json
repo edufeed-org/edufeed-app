@@ -734,6 +734,7 @@
   "inline_rsvp_button_maybe": "Maybe",
   "inline_rsvp_button_no": "No",
   "inline_rsvp_toast_updated": "RSVP updated: {status}",
+  "inline_rsvp_toast_withdrawn": "RSVP withdrawn",
   "inline_rsvp_error_failed": "Failed to update RSVP",
   "inline_rsvp_login_prompt": "Log in to show others whether you're coming",
   "inline_rsvp_note_hide": "Hide note",
