@@ -7,6 +7,17 @@ merge commits of the nostr PRs that landed since the previous tag.
 
 ## [Unreleased]
 
+## [0.18.1] - 2026-11-30
+
+### Fixed
+
+- Groups: saving a group's settings, a community profile or "start a call"
+  no longer drops what the app has no control for. An edit now restates the
+  banner, the list of supported kinds, subgroup entries and any tag another
+  NIP-29 app set, and a community profile save keeps a hidden group hidden.
+  This prepares the groups relay for reading an edit as the full state, as
+  NIP-29 describes it.
+
 ## [0.18.0] - 2026-11-30
 
 The inbox folds notifications from unknown accounts, Termi brings your
