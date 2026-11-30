@@ -7,6 +7,48 @@ merge commits of the nostr PRs that landed since the previous tag.
 
 ## [Unreleased]
 
+## [0.18.0] - 2026-11-30
+
+The inbox folds notifications from unknown accounts, Termi brings your
+groups into the list other apps read, tags open a filtered Entdecken, and an
+RSVP can be taken back.
+
+### Added
+
+- Inbox: replies, reactions, comments and mentions from accounts outside your
+  network no longer get a row, a bell count or a system notification. The
+  inbox page counts them in one line and shows them on click. What was
+  written through an Edufeed member relay is never folded.
+- Groups: Termi offers to add the groups you are a member of to your groups
+  list (kind 10009), in one click. Other NIP-29 apps such as Flotilla find
+  your groups through that list; groups you were added to by an admin or
+  joined elsewhere were missing from it.
+- Entdecken: a tag filter like the calendar's. A tag on an article, learning
+  resource, publication or event opens the matching Entdecken tab with a
+  removable "Tag: #x" chip. The text search also matches tags.
+
+### Fixed
+
+- RSVP: clicking the answer that is already selected takes it back. Before,
+  it asked you to sign the same answer again and nothing changed.
+- Hashtags keep the spelling you typed in every form (calendar, article,
+  wiki, forum thread, image keywords); duplicates are dropped regardless of
+  case.
+- Event cards: a tag link inside a card opens the tag and no longer also
+  opens the event with a full page load.
+
+### Changed
+
+- Docker image: the runtime image no longer contains npm and pnpm (the
+  source of the scanner findings in tar, pacote and sigstore) and is built
+  on a fresh base image.
+
+### Deploy notes
+
+- No new or changed settings, no relay changes.
+- The inbox fold relies on `MEMBER_RELAYS` (set since v0.15.5); a relay
+  listed there must have a spam write policy.
+
 ## [0.17.3] - 2026-11-26
 
 Fixes for the create menu and for sharing into communities.
