@@ -69,7 +69,8 @@ import {
   isChannelMuted,
   setChannelMuted,
   isChatMuted,
-  setChatMuted
+  setChatMuted,
+  latestIncomingAt
 } from '$lib/groups/joined-unread.svelte.js';
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 400));
@@ -87,7 +88,7 @@ const message = (h, pubkey, at = NOW) => ({
 const pointer = { id: 'allgemein', relay: RELAY };
 
 beforeEach(() => {
-  for (const event of eventStore.getTimeline({ kinds: [9] })) eventStore.remove(event);
+  for (const event of eventStore.getTimeline({ kinds: [9, 10222] })) eventStore.remove(event);
   localStorage.clear();
   holders.live = [];
   holders.groups = [pointer, { id: 'redesign', relay: RELAY }];
@@ -168,6 +169,22 @@ describe('joined unread', () => {
     expect(chatUnread(COMMUNITY)).toBe(false);
   });
 
+  it('reports the newest incoming message even once it is read, but not from a muted channel', async () => {
+    await start();
+    expect(latestIncomingAt()).toBe(0);
+    groupsLeg().onValue(message('allgemein', ME, NOW + 5));
+    groupsLeg().onValue(message('allgemein', OTHER, NOW + 3));
+    flushSync();
+    expect(latestIncomingAt()).toBe(NOW + 3);
+    markChannelRead(pointer);
+    flushSync();
+    expect(latestIncomingAt()).toBe(NOW + 3);
+    setChannelMuted(pointer, true);
+    flushSync();
+    expect(latestIncomingAt()).toBe(0);
+    setChannelMuted(pointer, false);
+  });
+
   it('a muted community chat stays dark and off the unread list', async () => {
     await start();
     setChatMuted(COMMUNITY, true);
@@ -218,7 +235,7 @@ describe('joined unread', () => {
       }
     ];
     await start();
-    expect(holders.rosterAsked[0]).toEqual({
+    expect(holders.rosterAsked).toContainEqual({
       relays: [RELAY],
       filter: { kinds: [39002], '#p': [ME] }
     });
@@ -233,6 +250,42 @@ describe('joined unread', () => {
     expect(holders.rosterAsked.filter((r) => r.filter.kinds[0] === 39000)).toEqual([
       { relays: [RELAY], filter: { kinds: [39000], '#d': ['general'] } }
     ]);
+  });
+
+  it('asks the relay of a listed channel when the deployment names no groups relay', async () => {
+    holders.rosters = [
+      {
+        kind: 39002,
+        tags: [
+          ['d', 'general'],
+          ['p', ME]
+        ]
+      }
+    ];
+    await start();
+    expect([...groupsLeg().filters[0]['#h']].sort()).toEqual(['allgemein', 'general', 'redesign']);
+  });
+
+  it('asks the relay a joined community keeps its members on, and fetches its definition', async () => {
+    holders.groups = [];
+    eventStore.add({
+      id: 'f'.repeat(64),
+      kind: 10222,
+      pubkey: COMMUNITY,
+      created_at: NOW,
+      tags: [['membership', 'root', 'wss://members.example']],
+      content: '',
+      sig: 'x'
+    });
+    await start();
+    expect(holders.rosterAsked).toContainEqual({
+      relays: ['wss://communikey.example/'],
+      filter: { kinds: [10222], authors: [COMMUNITY] }
+    });
+    expect(holders.rosterAsked).toContainEqual({
+      relays: ['wss://members.example/'],
+      filter: { kinds: [39002], '#p': [ME] }
+    });
   });
 
   it('lists unread channels and chats newest first, and drops them once read', async () => {

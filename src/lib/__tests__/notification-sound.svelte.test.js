@@ -12,8 +12,7 @@ import { flushSync } from 'svelte';
 const h = vi.hoisted(() => ({
   settings: { notificationSoundEnabled: true },
   play: vi.fn(),
-  prime: vi.fn(),
-  dmUnread: true
+  prime: vi.fn()
 }));
 vi.mock('$lib/stores/app-settings.svelte.js', () => ({ appSettings: h.settings }));
 vi.mock('$lib/helpers/notification-sound.js', () => ({
@@ -24,7 +23,6 @@ vi.mock('$lib/services/dm-service.svelte.js', async () => {
   const fakes = await import('./__mocks__/notification-sound-fakes.svelte.js');
   return {
     getKnownDmConversations: fakes.getKnown,
-    isDmConversationUnread: () => h.dmUnread,
     getUnreadDmCount: fakes.getDmCount
   };
 });
@@ -34,7 +32,7 @@ vi.mock('$lib/services/inbox-service.svelte.js', async () => {
 });
 vi.mock('$lib/groups/joined-unread.svelte.js', async () => {
   const fakes = await import('./__mocks__/notification-sound-fakes.svelte.js');
-  return { unreadConversations: fakes.getChannels };
+  return { unreadConversations: fakes.getChannels, latestIncomingAt: fakes.getLatest };
 });
 
 import * as fakes from './__mocks__/notification-sound-fakes.svelte.js';
@@ -64,7 +62,6 @@ beforeEach(() => {
   h.prime.mockClear();
   vi.spyOn(document, 'hasFocus').mockReturnValue(true);
   h.settings.notificationSoundEnabled = true;
-  h.dmUnread = true;
   fakes.reset();
   document.title = 'Edufeed';
   setHidden(true);
@@ -120,6 +117,15 @@ describe('notification sound', () => {
     vi.spyOn(document, 'hasFocus').mockReturnValue(false);
     start();
     fakes.setChannels([{ pointer: { id: 'a', relay: 'wss://r/' }, at: NOW + 10 }]);
+    flushSync();
+    expect(h.play).toHaveBeenCalledTimes(1);
+  });
+
+  it('plays for a message the open channel has already marked read', () => {
+    setHidden(false);
+    vi.spyOn(document, 'hasFocus').mockReturnValue(false);
+    start();
+    fakes.setLatest(NOW + 10);
     flushSync();
     expect(h.play).toHaveBeenCalledTimes(1);
   });

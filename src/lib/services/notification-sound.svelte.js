@@ -6,18 +6,13 @@
  *
  * Runs in a $effect.root, started/stopped by the root layout with the
  * account. Reads the DM, inbox and channel-unread getters and fetches
- * nothing. A muted channel or chat is not in the unread list, so it is
- * silent and uncounted.
+ * nothing. A muted channel or chat is silent and uncounted.
  */
 import { untrack } from 'svelte';
 import { appSettings } from '$lib/stores/app-settings.svelte.js';
-import {
-  getKnownDmConversations,
-  isDmConversationUnread,
-  getUnreadDmCount
-} from '$lib/services/dm-service.svelte.js';
+import { getKnownDmConversations, getUnreadDmCount } from '$lib/services/dm-service.svelte.js';
 import { getUnreadCount } from '$lib/services/inbox-service.svelte.js';
-import { unreadConversations } from '$lib/groups/joined-unread.svelte.js';
+import { unreadConversations, latestIncomingAt } from '$lib/groups/joined-unread.svelte.js';
 import { shouldPlaySound, titleWithCount } from '$lib/helpers/system-notifications.js';
 import { playNotificationSound, primeNotificationSound } from '$lib/helpers/notification-sound.js';
 
@@ -36,7 +31,7 @@ function applyTitle() {
   if (document.title !== wanted) document.title = wanted;
 }
 
-/** @param {number} newest created_at of the newest unread incoming message */
+/** @param {number} newest created_at of the newest incoming message */
 function onNewest(newest) {
   if (newest <= highWater) return;
   highWater = newest;
@@ -64,11 +59,11 @@ export function startNotificationSound(pubkey) {
       let newest = 0;
       for (const conv of getKnownDmConversations() ?? []) {
         const last = conv.lastMessage;
-        if (!last?.pubkey || last.pubkey === pubkey) continue;
-        if (isDmConversationUnread(conv.id, last.created_at, last.pubkey))
-          newest = Math.max(newest, last.created_at);
+        // Read or not: a conversation open in a background window marks
+        // itself read at once and must still be heard.
+        if (last?.pubkey && last.pubkey !== pubkey) newest = Math.max(newest, last.created_at);
       }
-      for (const row of unreadConversations()) newest = Math.max(newest, row.at);
+      newest = Math.max(newest, latestIncomingAt());
       untrack(() => onNewest(newest));
     });
     $effect(() => {

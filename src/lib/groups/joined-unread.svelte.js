@@ -27,6 +27,7 @@ import { foldChannelSummary, summaryFlags } from '$lib/concord/notification-help
 import { unique } from '$lib/helpers/unique.js';
 import { useMyGroups } from './unlinked-groups.svelte.js';
 import { channelKey, flatChannelKey } from './community-pointer.js';
+import { parseMembershipPointer } from './community-membership.js';
 import { flatGroupsRelay } from './community-endpoint.js';
 import { authenticateOnce } from './relay-auth.js';
 import { readUnreadMarkers, writeUnreadMarkers } from './unread-markers.svelte.js';
@@ -98,17 +99,59 @@ export function startJoinedUnread(pubkey) {
     const getGroups = useMyGroups();
     const getCommunities = useJoinedCommunitiesList();
 
-    // Channels the deployment's groups relays list this account as a member
-    // of. The kind 10009 list alone misses most of them: a community's own
-    // channel comes with the community and nobody adds it to the list.
-    // Asked once per start; a channel joined later goes onto the list.
+    const communitiesKey = $derived([...(getCommunities() ?? [])].sort().join('\n'));
+    // Channels a groups relay lists this account as a member of. The kind
+    // 10009 list alone misses most of them: a community's own channels come
+    // with the community and nobody adds them to the list. Asked on the
+    // deployment's groups relays, on the relays of the listed channels and on
+    // the relays the joined communities keep their members on, each relay once
+    // per start; a channel joined later goes onto the list.
     let rosterGroups = $state.raw(/** @type {Pointer[]} */ ([]));
+    let communityEvents = $state.raw(/** @type {any[]} */ ([]));
     $effect(() => {
-      let alive = true;
-      /** @type {Array<import('rxjs').Subscription>} */
-      const subs = [];
+      const authors = communitiesKey ? communitiesKey.split('\n') : [];
+      communityEvents = [];
+      if (!authors.length) return;
+      const sub = eventStore
+        .model(TimelineModel, { kinds: [10222], authors })
+        .subscribe((events) => {
+          communityEvents = events ?? [];
+        });
+      // The definitions are not in the store on every page.
+      const relays = getAppRelaysForCategory('communikey');
+      const fetch = relays.length
+        ? pool
+            .request(relays, { kinds: [10222], authors })
+            .subscribe({ next: toStore, error: () => {} })
+        : undefined;
+      return () => {
+        sub.unsubscribe();
+        fetch?.unsubscribe();
+      };
+    });
+    const rosterRelaysKey = $derived(
+      unique(
+        [
+          ...getGroupsRelays(),
+          ...(getGroups() ?? []).map((g) => g.relay),
+          ...communityEvents.map((event) => parseMembershipPointer(event)?.relay)
+        ]
+          .filter((relay) => typeof relay === 'string' && relay)
+          .map((relay) => flatGroupsRelay(/** @type {string} */ (relay)))
+      )
+        .sort()
+        .join('\n')
+    );
+    let alive = true;
+    /** @type {string[]} */
+    const rosterAsked = [];
+    /** @type {Array<import('rxjs').Subscription>} */
+    const rosterSubs = [];
+    $effect(() => {
       const signer = manager.active?.signer;
-      for (const relay of unique(getGroupsRelays().map(flatGroupsRelay))) {
+      for (const relay of rosterRelaysKey ? rosterRelaysKey.split('\n') : []) {
+        if (rosterAsked.includes(relay)) continue;
+        rosterAsked.push(relay);
         // Closed channels' member lists are served to authenticated connections only.
         const ready = signer
           ? authenticateOnce(pool.relay(relay), /** @type {any} */ (signer)).catch(() => null)
@@ -117,7 +160,7 @@ export function startJoinedUnread(pubkey) {
           if (!alive) return;
           /** @type {Pointer[]} */
           const found = [];
-          subs.push(
+          rosterSubs.push(
             pool.request([relay], { kinds: [GROUP_MEMBERS], '#p': [pubkey] }).subscribe({
               next: (/** @type {any} */ event) => {
                 const id = event?.tags?.find((/** @type {string[]} */ t) => t[0] === 'd')?.[1];
@@ -132,10 +175,11 @@ export function startJoinedUnread(pubkey) {
           );
         });
       }
-      return () => {
-        alive = false;
-        for (const sub of subs) sub.unsubscribe();
-      };
+    });
+    // Nothing tracked: runs once, its teardown ends the lookups with the root.
+    $effect(() => () => {
+      alive = false;
+      for (const sub of rosterSubs) sub.unsubscribe();
     });
     // An unread channel's metadata goes to the store, once per channel: its
     // `parent` tag is how a community's rail icon claims the channel's dot.
@@ -170,7 +214,6 @@ export function startJoinedUnread(pubkey) {
         .sort()
         .join('\n')
     );
-    const communitiesKey = $derived([...(getCommunities() ?? [])].sort().join('\n'));
 
     $effect(() => {
       void groupsKey;
@@ -387,6 +430,23 @@ export function unreadConversations() {
       rows.push({ chat: key.slice('chat:'.length), at: summary.latestFromOthers });
   }
   return rows.sort((a, b) => b.at - a.at);
+}
+
+/**
+ * When the newest message from someone else arrived, across every watched
+ * channel and chat that is not muted, read or not. The new-message sound
+ * goes by this: a channel that is open in a background window marks itself
+ * read at once, and must still be heard.
+ * @returns {number} unix seconds, 0 when there is none
+ */
+export function latestIncomingAt() {
+  if (!me) return 0;
+  const muted = mutedKeys();
+  let latest = 0;
+  for (const summaries of [channelSummaries, chatSummaries])
+    for (const [key, summary] of Object.entries(summaries))
+      if (!muted.has(key)) latest = Math.max(latest, summary.latestFromOthers);
+  return latest;
 }
 
 /** @param {string | null | undefined} communityPubkey */
