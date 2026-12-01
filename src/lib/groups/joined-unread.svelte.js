@@ -137,6 +137,24 @@ export function startJoinedUnread(pubkey) {
         for (const sub of subs) sub.unsubscribe();
       };
     });
+    // An unread channel's metadata goes to the store, once per channel: its
+    // `parent` tag is how a community's rail icon claims the channel's dot.
+    /** @type {string[]} */
+    const metadataAsked = [];
+    $effect(() => {
+      /** @type {Record<string, string[]>} */
+      const byRelay = {};
+      for (const { pointer } of unreadConversations()) {
+        const key = pointer && flatChannelKey(pointer);
+        if (!pointer || !key || metadataAsked.includes(key)) continue;
+        metadataAsked.push(key);
+        (byRelay[pointer.relay] ??= []).push(pointer.id);
+      }
+      for (const [relay, ids] of Object.entries(byRelay))
+        pool
+          .request([relay], { kinds: [39000], '#d': ids })
+          .subscribe({ next: toStore, error: () => {} });
+    });
     const watched = () => {
       const listed = getGroups() ?? [];
       const seen = listed.map(flatChannelKey);
