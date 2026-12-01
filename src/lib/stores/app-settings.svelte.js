@@ -22,6 +22,7 @@ const CONFIG_DEFAULTS_KEY = 'app-settings-config-defaults';
  * @property {string[]} dashboardCustomRelays
  * @property {boolean} linkPreviewsEnabled
  * @property {boolean} systemNotificationsEnabled
+ * @property {boolean} notificationSoundEnabled
  * @property {boolean} showHiddenCalendarSources
  * @property {boolean} cordnGroupsEnabled
  * @property {boolean} webxdcShowAllApps
@@ -106,6 +107,9 @@ function getDefaultSettings() {
     // OS-level (browser Notification API) toasts for DMs, inbox items and
     // Concord channels. Per device on purpose: the browser permission is too.
     systemNotificationsEnabled: false,
+    // A sound for every new message while the tab is hidden. Needs no browser
+    // permission, so it is on until the user turns it off.
+    notificationSoundEnabled: true,
     // Bulk calendar sources (CALENDAR_HIDDEN_PUBKEYS, bot profiles) are hidden
     // from the global calendar surfaces until the user asks for them.
     showHiddenCalendarSources: false,
@@ -144,6 +148,8 @@ function migrateSettings(stored) {
       linkPreviewsEnabled: stored.linkPreviewsEnabled ?? defaults.linkPreviewsEnabled,
       systemNotificationsEnabled:
         stored.systemNotificationsEnabled ?? defaults.systemNotificationsEnabled,
+      notificationSoundEnabled:
+        stored.notificationSoundEnabled ?? defaults.notificationSoundEnabled,
       showHiddenCalendarSources:
         stored.showHiddenCalendarSources ?? defaults.showHiddenCalendarSources,
       cordnGroupsEnabled: stored.cordnGroupsEnabled ?? defaults.cordnGroupsEnabled,
@@ -195,6 +201,7 @@ function migrateSettings(stored) {
     linkPreviewsEnabled: stored.linkPreviewsEnabled ?? defaults.linkPreviewsEnabled,
     systemNotificationsEnabled:
       stored.systemNotificationsEnabled ?? defaults.systemNotificationsEnabled,
+    notificationSoundEnabled: stored.notificationSoundEnabled ?? defaults.notificationSoundEnabled,
     showHiddenCalendarSources:
       stored.showHiddenCalendarSources ?? defaults.showHiddenCalendarSources,
     cordnGroupsEnabled: stored.cordnGroupsEnabled ?? defaults.cordnGroupsEnabled,
@@ -494,6 +501,17 @@ export const appSettings = {
    */
   set linkPreviewsEnabled(value) {
     settings.linkPreviewsEnabled = value;
+    saveSettings(settings);
+  },
+
+  /** @returns {boolean} */
+  get notificationSoundEnabled() {
+    return settings.notificationSoundEnabled;
+  },
+
+  /** @param {boolean} value */
+  set notificationSoundEnabled(value) {
+    settings.notificationSoundEnabled = value;
     saveSettings(settings);
   },
 

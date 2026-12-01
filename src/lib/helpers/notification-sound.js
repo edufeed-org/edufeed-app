@@ -1,0 +1,35 @@
+/**
+ * The new-message sound: two soft sine notes from the Web Audio API, so there
+ * is no audio file to host or license.
+ */
+
+/** @type {AudioContext | undefined} */
+let context;
+
+export function playNotificationSound() {
+  try {
+    const AudioContextClass = window.AudioContext ?? /** @type {any} */ (window).webkitAudioContext;
+    if (!AudioContextClass) return;
+    context ??= new AudioContextClass();
+    // Browsers suspend audio until the page had a click or key press; a page
+    // that never had one stays silent.
+    if (context.state === 'suspended') context.resume().catch(() => {});
+    const start = context.currentTime;
+    for (const [frequency, at] of [
+      [880, 0],
+      [1174.66, 0.12]
+    ]) {
+      const oscillator = context.createOscillator();
+      const gain = context.createGain();
+      oscillator.frequency.value = frequency;
+      gain.gain.setValueAtTime(0.0001, start + at);
+      gain.gain.exponentialRampToValueAtTime(0.15, start + at + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001, start + at + 0.35);
+      oscillator.connect(gain).connect(context.destination);
+      oscillator.start(start + at);
+      oscillator.stop(start + at + 0.4);
+    }
+  } catch {
+    /* no audio device: stay silent */
+  }
+}

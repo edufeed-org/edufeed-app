@@ -1361,6 +1361,21 @@
               </p>
             {/if}
           {/if}
+
+          <label class="label mt-4 cursor-pointer justify-start gap-4">
+            <input
+              type="checkbox"
+              class="toggle toggle-primary"
+              data-testid="notification-sound-toggle"
+              checked={appSettings.notificationSoundEnabled}
+              onchange={(e) =>
+                (appSettings.notificationSoundEnabled = /** @type {HTMLInputElement} */ (
+                  e.currentTarget
+                ).checked)}
+            />
+            <span class="label-text font-medium">{m.settings_notification_sound_label()}</span>
+          </label>
+          <p class="mt-1 text-sm text-base-content/60">{m.settings_notification_sound_hint()}</p>
         </div>
       </div>
 

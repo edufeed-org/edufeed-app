@@ -287,7 +287,27 @@ export function isChannelMuted(pointer) {
  * @param {boolean} muted
  */
 export function setChannelMuted(pointer, muted) {
-  const key = flatChannelKey(pointer);
+  setMuted(flatChannelKey(pointer), muted);
+}
+
+/** @param {string | null | undefined} communityPubkey */
+export function isChatMuted(communityPubkey) {
+  return (
+    Boolean(communityPubkey) && mutedKeys().has(chatKey(/** @type {string} */ (communityPubkey)))
+  );
+}
+
+/**
+ * A community's chat, muted like a channel: no dot, no sound, on this device.
+ * @param {string} communityPubkey
+ * @param {boolean} muted
+ */
+export function setChatMuted(communityPubkey, muted) {
+  setMuted(chatKey(communityPubkey), muted);
+}
+
+/** @param {string | null} key @param {boolean} muted */
+function setMuted(key, muted) {
   if (!key || !me || typeof localStorage === 'undefined') return;
   const keys = mutedKeys();
   if (muted) keys.add(key);
@@ -362,6 +382,7 @@ export function unreadConversations() {
       rows.push({ pointer, at: summary.latestFromOthers });
   }
   for (const [key, summary] of Object.entries(chatSummaries)) {
+    if (muted.has(key)) continue;
     if (summaryFlags(summary, markers[key] ?? 0).unread)
       rows.push({ chat: key.slice('chat:'.length), at: summary.latestFromOthers });
   }
@@ -372,6 +393,7 @@ export function unreadConversations() {
 export function chatUnread(communityPubkey) {
   if (!communityPubkey || !me) return false;
   const key = chatKey(communityPubkey);
+  if (mutedKeys().has(key)) return false;
   return summaryFlags(chatSummaries[key], readUnreadMarkers(me)[key] ?? 0).unread;
 }
 

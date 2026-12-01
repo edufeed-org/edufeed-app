@@ -1,5 +1,11 @@
 <script>
-  import { useMarkJoinedRead, chatReadAt } from '$lib/groups/joined-unread.svelte.js';
+  import {
+    useMarkJoinedRead,
+    chatReadAt,
+    isChatMuted,
+    setChatMuted
+  } from '$lib/groups/joined-unread.svelte.js';
+  import { BellIcon, BellSlashIcon } from '$lib/components/icons';
   import { getContext, untrack } from 'svelte';
   import { eventStore, pool } from '$lib/stores/nostr-infrastructure.svelte';
   import { useActiveUser } from '$lib/stores/accounts.svelte';
@@ -292,7 +298,22 @@
   }
 </script>
 
-<div class="flex h-full min-h-0 flex-col">
+<div class="relative flex h-full min-h-0 flex-col">
+  {#if getActiveUser() && derivedCommunityPubkey}
+    {@const muted = isChatMuted(derivedCommunityPubkey)}
+    <!-- No dot and no sound for this chat on this device. -->
+    <button
+      type="button"
+      data-testid="chat-mute-toggle"
+      class="btn absolute top-2 right-4 z-10 btn-circle bg-base-100 btn-ghost btn-xs"
+      aria-pressed={muted}
+      title={muted ? m.chat_unmute() : m.chat_mute()}
+      aria-label={muted ? m.chat_unmute() : m.chat_mute()}
+      onclick={() => setChatMuted(derivedCommunityPubkey, !muted)}
+    >
+      {#if muted}<BellSlashIcon class_="h-4 w-4" />{:else}<BellIcon class_="h-4 w-4" />{/if}
+    </button>
+  {/if}
   <!-- Messages container -->
   <div
     bind:this={chatContainer}

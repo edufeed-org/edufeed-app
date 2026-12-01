@@ -1,6 +1,11 @@
 /** @vitest-environment node */
 import { describe, it, expect } from 'vitest';
-import { shouldToast, surfaceForPath } from '$lib/helpers/system-notifications.js';
+import {
+  shouldToast,
+  surfaceForPath,
+  shouldPlaySound,
+  titleWithCount
+} from '$lib/helpers/system-notifications.js';
 
 describe('shouldToast without Concord levels', () => {
   const base = {
@@ -47,5 +52,44 @@ describe('surfaceForPath', () => {
     expect(surfaceForPath('/c/messagesx')).toBeNull();
     expect(surfaceForPath('/discover')).toBeNull();
     expect(surfaceForPath('/c/abc123/inbox')).toBeNull();
+  });
+});
+
+describe('shouldPlaySound', () => {
+  const base = {
+    enabled: true,
+    tabHidden: true,
+    createdAt: 200,
+    startTime: 100,
+    lastAt: 0,
+    now: 10_000
+  };
+
+  it('plays for a new message while the tab is hidden', () => {
+    expect(shouldPlaySound(base)).toBe(true);
+  });
+
+  it('stays silent when switched off, while the tab is visible, and for history', () => {
+    expect(shouldPlaySound({ ...base, enabled: false })).toBe(false);
+    expect(shouldPlaySound({ ...base, tabHidden: false })).toBe(false);
+    expect(shouldPlaySound({ ...base, createdAt: 100 })).toBe(false);
+  });
+
+  it('plays once for a burst', () => {
+    expect(shouldPlaySound({ ...base, lastAt: 9_000 })).toBe(false);
+    expect(shouldPlaySound({ ...base, lastAt: 7_000 })).toBe(true);
+  });
+});
+
+describe('titleWithCount', () => {
+  it('puts the count in front and replaces an earlier one', () => {
+    expect(titleWithCount('Edufeed', 3)).toBe('(3) Edufeed');
+    expect(titleWithCount('(3) Edufeed', 5)).toBe('(5) Edufeed');
+    expect(titleWithCount('(99+) Edufeed', 120)).toBe('(99+) Edufeed');
+  });
+
+  it('removes the count at zero and leaves a plain title alone', () => {
+    expect(titleWithCount('(3) Edufeed', 0)).toBe('Edufeed');
+    expect(titleWithCount('Edufeed', 0)).toBe('Edufeed');
   });
 });

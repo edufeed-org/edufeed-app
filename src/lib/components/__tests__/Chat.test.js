@@ -124,7 +124,9 @@ vi.mock('$lib/components/shared/ProfileAvatar.svelte', () => ({ default: Stub })
 vi.mock('$lib/components/icons', () => ({
   SmilePlusIcon: Stub,
   SendIcon: Stub,
-  ReplyIcon: Stub
+  ReplyIcon: Stub,
+  BellIcon: Stub,
+  BellSlashIcon: Stub
 }));
 
 // Paraglide messages — only the keys Chat.svelte calls. Avoids needing the
@@ -137,6 +139,8 @@ vi.mock('$lib/paraglide/messages', () => ({
   chat_attach_file: () => 'Attach file',
   chat_emoji_button: () => 'Emoji',
   chat_jump_to_bottom: () => 'Jump',
+  chat_mute: () => 'Mute chat',
+  chat_unmute: () => 'Unmute chat',
   // Used transitively by ProfileAvatar/HoverCard if they slip past stubs.
   profile_avatar_fallback: () => '?'
 }));

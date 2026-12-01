@@ -4916,5 +4916,9 @@
   "attribution_claims_heading": "Open link requests",
   "attribution_claim_request": "wants to be linked as «{name}»",
   "attribution_claim_confirm": "Confirm",
-  "attribution_claim_error": "That didn't work. Please try again."
+  "attribution_claim_error": "That didn't work. Please try again.",
+  "settings_notification_sound_label": "Sound for new messages",
+  "settings_notification_sound_hint": "Plays a short sound when a message arrives while the tab is in the background. Muted channels and chats stay silent.",
+  "chat_mute": "Mute chat",
+  "chat_unmute": "Unmute chat"
 }

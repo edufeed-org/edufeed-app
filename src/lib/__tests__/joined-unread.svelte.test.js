@@ -67,7 +67,9 @@ import {
   markChannelRead,
   markChatRead,
   isChannelMuted,
-  setChannelMuted
+  setChannelMuted,
+  isChatMuted,
+  setChatMuted
 } from '$lib/groups/joined-unread.svelte.js';
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 400));
@@ -164,6 +166,19 @@ describe('joined unread', () => {
     markChatRead(COMMUNITY);
     flushSync();
     expect(chatUnread(COMMUNITY)).toBe(false);
+  });
+
+  it('a muted community chat stays dark and off the unread list', async () => {
+    await start();
+    setChatMuted(COMMUNITY, true);
+    chatLeg().onValue(message(COMMUNITY, OTHER));
+    flushSync();
+    expect(isChatMuted(COMMUNITY)).toBe(true);
+    expect(chatUnread(COMMUNITY)).toBe(false);
+    expect(unreadConversations()).toEqual([]);
+    setChatMuted(COMMUNITY, false);
+    flushSync();
+    expect(chatUnread(COMMUNITY)).toBe(true);
   });
 
   it('stop closes the streams and forgets the state', async () => {

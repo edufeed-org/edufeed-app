@@ -55,3 +55,33 @@ export function surfaceForPath(pathname) {
   if (path === '/c/inbox' || path.startsWith('/c/inbox/')) return 'inbox';
   return null;
 }
+
+/**
+ * The gate of the new-message sound: only while the tab is hidden (a visible
+ * tab shows the dot), never for history loaded at start, and once for a
+ * burst. `createdAt`/`startTime` are unix SECONDS, `lastAt`/`now` Date.now()
+ * MILLISECONDS.
+ * @param {{enabled: boolean, tabHidden: boolean, createdAt: number,
+ *   startTime: number, lastAt: number, now: number, gapMs?: number}} args
+ * @returns {boolean}
+ */
+export function shouldPlaySound(args) {
+  return (
+    args.enabled &&
+    args.tabHidden &&
+    args.createdAt > args.startTime &&
+    args.now - args.lastAt >= (args.gapMs ?? 3000)
+  );
+}
+
+/**
+ * A page title with the unread count in front: "(3) Edufeed". Replaces a
+ * count that is already there, removes it at zero.
+ * @param {string} title
+ * @param {number} count
+ * @returns {string}
+ */
+export function titleWithCount(title, count) {
+  const base = title.replace(/^\(\d+\+?\) /, '');
+  return count > 0 ? `(${count > 99 ? '99+' : count}) ${base}` : base;
+}

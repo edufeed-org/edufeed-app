@@ -464,6 +464,10 @@
           startSystemNotifications(account.pubkey);
         }
       );
+      // Sound and tab-title count for new messages while the tab is hidden.
+      import('$lib/services/notification-sound.svelte.js').then(({ startNotificationSound }) => {
+        startNotificationSound(account.pubkey);
+      });
       // Unread dots for the user's channels and community chats, app-wide.
       import('$lib/groups/joined-unread.svelte.js').then(({ startJoinedUnread }) => {
         startJoinedUnread(account.pubkey);
@@ -488,6 +492,9 @@
       });
       import('$lib/services/system-notifications.svelte.js').then(({ stopSystemNotifications }) => {
         stopSystemNotifications();
+      });
+      import('$lib/services/notification-sound.svelte.js').then(({ stopNotificationSound }) => {
+        stopNotificationSound();
       });
       import('$lib/groups/joined-unread.svelte.js').then(({ stopJoinedUnread }) => {
         stopJoinedUnread();
