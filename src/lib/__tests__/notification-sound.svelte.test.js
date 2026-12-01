@@ -12,10 +12,14 @@ import { flushSync } from 'svelte';
 const h = vi.hoisted(() => ({
   settings: { notificationSoundEnabled: true },
   play: vi.fn(),
+  prime: vi.fn(),
   dmUnread: true
 }));
 vi.mock('$lib/stores/app-settings.svelte.js', () => ({ appSettings: h.settings }));
-vi.mock('$lib/helpers/notification-sound.js', () => ({ playNotificationSound: h.play }));
+vi.mock('$lib/helpers/notification-sound.js', () => ({
+  playNotificationSound: h.play,
+  primeNotificationSound: h.prime
+}));
 vi.mock('$lib/services/dm-service.svelte.js', async () => {
   const fakes = await import('./__mocks__/notification-sound-fakes.svelte.js');
   return {
@@ -57,13 +61,18 @@ const dm = (created_at, from = OTHER) => ({
 
 beforeEach(() => {
   h.play.mockClear();
+  h.prime.mockClear();
+  vi.spyOn(document, 'hasFocus').mockReturnValue(true);
   h.settings.notificationSoundEnabled = true;
   h.dmUnread = true;
   fakes.reset();
   document.title = 'Edufeed';
   setHidden(true);
 });
-afterEach(() => stopNotificationSound());
+afterEach(() => {
+  stopNotificationSound();
+  vi.restoreAllMocks();
+});
 
 function start() {
   startNotificationSound(ME);
@@ -104,6 +113,22 @@ describe('notification sound', () => {
     fakes.setChannels([{ pointer: { id: 'a', relay: 'wss://r/' }, at: NOW + 20 }]);
     flushSync();
     expect(h.play).not.toHaveBeenCalled();
+  });
+
+  it('plays in a visible tab whose window has lost focus', () => {
+    setHidden(false);
+    vi.spyOn(document, 'hasFocus').mockReturnValue(false);
+    start();
+    fakes.setChannels([{ pointer: { id: 'a', relay: 'wss://r/' }, at: NOW + 10 }]);
+    flushSync();
+    expect(h.play).toHaveBeenCalledTimes(1);
+  });
+
+  it('unblocks audio on the first click', () => {
+    start();
+    window.dispatchEvent(new Event('pointerdown'));
+    window.dispatchEvent(new Event('pointerdown'));
+    expect(h.prime).toHaveBeenCalledTimes(1);
   });
 
   it('does not play again when the same message is reported twice', () => {

@@ -58,20 +58,20 @@ describe('surfaceForPath', () => {
 describe('shouldPlaySound', () => {
   const base = {
     enabled: true,
-    tabHidden: true,
+    away: true,
     createdAt: 200,
     startTime: 100,
     lastAt: 0,
     now: 10_000
   };
 
-  it('plays for a new message while the tab is hidden', () => {
+  it('plays for a new message while the user is away', () => {
     expect(shouldPlaySound(base)).toBe(true);
   });
 
-  it('stays silent when switched off, while the tab is visible, and for history', () => {
+  it('stays silent when switched off, while the user is in the app, and for history', () => {
     expect(shouldPlaySound({ ...base, enabled: false })).toBe(false);
-    expect(shouldPlaySound({ ...base, tabHidden: false })).toBe(false);
+    expect(shouldPlaySound({ ...base, away: false })).toBe(false);
     expect(shouldPlaySound({ ...base, createdAt: 100 })).toBe(false);
   });
 

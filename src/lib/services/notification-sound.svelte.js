@@ -19,7 +19,7 @@ import {
 import { getUnreadCount } from '$lib/services/inbox-service.svelte.js';
 import { unreadConversations } from '$lib/groups/joined-unread.svelte.js';
 import { shouldPlaySound, titleWithCount } from '$lib/helpers/system-notifications.js';
-import { playNotificationSound } from '$lib/helpers/notification-sound.js';
+import { playNotificationSound, primeNotificationSound } from '$lib/helpers/notification-sound.js';
 
 /** @type {(() => void) | undefined} */
 let destroyRoot;
@@ -43,7 +43,7 @@ function onNewest(newest) {
   const now = Date.now();
   const play = shouldPlaySound({
     enabled: appSettings.notificationSoundEnabled,
-    tabHidden: document.visibilityState === 'hidden',
+    away: document.visibilityState === 'hidden' || !document.hasFocus(),
     createdAt: newest,
     startTime,
     lastAt: lastSoundAt,
@@ -76,9 +76,20 @@ export function startNotificationSound(pubkey) {
       applyTitle();
     });
     // Every route sets its own <title>; put the count back in front of it.
+    // Browsers keep audio blocked until the page had a click or key press;
+    // unblock it on the first one, before the tab goes to the background.
+    const gestures = ['pointerdown', 'keydown'];
+    const prime = () => {
+      primeNotificationSound();
+      for (const type of gestures) window.removeEventListener(type, prime);
+    };
+    for (const type of gestures) window.addEventListener(type, prime);
     const observer = new MutationObserver(applyTitle);
     observer.observe(document.head, { childList: true, subtree: true, characterData: true });
-    return () => observer.disconnect();
+    return () => {
+      observer.disconnect();
+      for (const type of gestures) window.removeEventListener(type, prime);
+    };
   });
 }
 

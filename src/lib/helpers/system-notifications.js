@@ -57,18 +57,19 @@ export function surfaceForPath(pathname) {
 }
 
 /**
- * The gate of the new-message sound: only while the tab is hidden (a visible
- * tab shows the dot), never for history loaded at start, and once for a
+ * The gate of the new-message sound: only while the user is away from the
+ * app (tab hidden, or its window without focus: a window behind another one
+ * still counts as visible to the browser), never for history loaded at start, and once for a
  * burst. `createdAt`/`startTime` are unix SECONDS, `lastAt`/`now` Date.now()
  * MILLISECONDS.
- * @param {{enabled: boolean, tabHidden: boolean, createdAt: number,
+ * @param {{enabled: boolean, away: boolean, createdAt: number,
  *   startTime: number, lastAt: number, now: number, gapMs?: number}} args
  * @returns {boolean}
  */
 export function shouldPlaySound(args) {
   return (
     args.enabled &&
-    args.tabHidden &&
+    args.away &&
     args.createdAt > args.startTime &&
     args.now - args.lastAt >= (args.gapMs ?? 3000)
   );
