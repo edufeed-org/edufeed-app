@@ -4920,5 +4920,16 @@
   "settings_notification_sound_label": "Sound for new messages",
   "settings_notification_sound_hint": "Plays a short sound when a message arrives while the tab is in the background. Muted channels and chats stay silent.",
   "chat_mute": "Mute chat",
-  "chat_unmute": "Unmute chat"
+  "chat_unmute": "Unmute chat",
+  "settings_notification_sound_choice": "Sound",
+  "settings_notification_sound_chime": "Chime",
+  "settings_notification_sound_ping": "Ping",
+  "settings_notification_sound_uhoh": "Uh-oh",
+  "settings_notification_sound_custom": "Own file",
+  "settings_notification_sound_preview": "Listen",
+  "settings_notification_sound_file": "Choose your own sound file",
+  "settings_notification_sound_file_hint": "A short audio file up to 300 KB. It stays on this device.",
+  "settings_notification_sound_file_type": "This is not an audio file.",
+  "settings_notification_sound_file_size": "The file is larger than 300 KB.",
+  "settings_notification_sound_file_storage": "The file could not be saved."
 }

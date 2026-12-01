@@ -10,7 +10,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { flushSync } from 'svelte';
 
 const h = vi.hoisted(() => ({
-  settings: { notificationSoundEnabled: true },
+  settings: { notificationSoundEnabled: true, notificationSound: 'uhoh' },
   play: vi.fn(),
   prime: vi.fn()
 }));
@@ -83,11 +83,12 @@ describe('notification sound', () => {
     expect(h.play).not.toHaveBeenCalled();
   });
 
-  it('plays for a new channel message while the tab is hidden', () => {
+  it('plays the chosen sound for a new channel message while the tab is hidden', () => {
     start();
     fakes.setChannels([{ pointer: { id: 'a', relay: 'wss://r/' }, at: NOW + 10 }]);
     flushSync();
     expect(h.play).toHaveBeenCalledTimes(1);
+    expect(h.play).toHaveBeenCalledWith('uhoh');
   });
 
   it('plays for a new direct message, not for my own', () => {

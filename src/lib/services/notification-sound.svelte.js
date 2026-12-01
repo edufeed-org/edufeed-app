@@ -46,7 +46,7 @@ function onNewest(newest) {
   });
   if (!play) return;
   lastSoundAt = now;
-  playNotificationSound();
+  playNotificationSound(appSettings.notificationSound);
 }
 
 /** @param {string} pubkey */

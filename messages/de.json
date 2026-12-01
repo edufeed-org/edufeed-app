@@ -4920,5 +4920,16 @@
   "settings_notification_sound_label": "Ton bei neuen Nachrichten",
   "settings_notification_sound_hint": "Spielt einen kurzen Ton, wenn eine Nachricht eintrifft, während der Tab im Hintergrund ist. Stummgeschaltete Kanäle und Chats bleiben still.",
   "chat_mute": "Chat stummschalten",
-  "chat_unmute": "Stummschaltung aufheben"
+  "chat_unmute": "Stummschaltung aufheben",
+  "settings_notification_sound_choice": "Ton",
+  "settings_notification_sound_chime": "Glocke",
+  "settings_notification_sound_ping": "Ping",
+  "settings_notification_sound_uhoh": "Uh-oh",
+  "settings_notification_sound_custom": "Eigene Datei",
+  "settings_notification_sound_preview": "Anhören",
+  "settings_notification_sound_file": "Eigene Tondatei wählen",
+  "settings_notification_sound_file_hint": "Eine kurze Audiodatei bis 300 KB. Sie bleibt auf diesem Gerät.",
+  "settings_notification_sound_file_type": "Das ist keine Audiodatei.",
+  "settings_notification_sound_file_size": "Die Datei ist größer als 300 KB.",
+  "settings_notification_sound_file_storage": "Die Datei konnte nicht gespeichert werden."
 }

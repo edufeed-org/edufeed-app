@@ -1,4 +1,5 @@
 <script>
+  import { playNotificationSound, saveCustomSound } from '$lib/helpers/notification-sound.js';
   import { SvelteMap } from 'svelte/reactivity';
   import { fade } from 'svelte/transition';
   import { manager } from '$lib/stores/accounts.svelte.js';
@@ -89,6 +90,26 @@
     // A refused prompt leaves the flag unchanged, so the `checked` binding
     // has nothing to re-render — put the native checkbox back by hand.
     input.checked = appSettings.systemNotificationsEnabled;
+  }
+
+  let notificationSoundError = $state('');
+
+  /** @param {Event & {currentTarget: HTMLInputElement}} e */
+  async function onPickNotificationSound(e) {
+    const file = e.currentTarget.files?.[0];
+    if (!file) return;
+    const result = await saveCustomSound(file);
+    if (result.ok) {
+      notificationSoundError = '';
+      playNotificationSound('custom');
+    } else {
+      notificationSoundError =
+        result.reason === 'type'
+          ? m.settings_notification_sound_file_type()
+          : result.reason === 'size'
+            ? m.settings_notification_sound_file_size()
+            : m.settings_notification_sound_file_storage();
+    }
   }
 
   // Blossom state
@@ -1376,6 +1397,57 @@
             <span class="label-text font-medium">{m.settings_notification_sound_label()}</span>
           </label>
           <p class="mt-1 text-sm text-base-content/60">{m.settings_notification_sound_hint()}</p>
+
+          {#if appSettings.notificationSoundEnabled}
+            <div class="mt-4 flex flex-wrap items-center gap-2">
+              <label class="text-sm font-medium" for="notification-sound-select">
+                {m.settings_notification_sound_choice()}
+              </label>
+              <select
+                id="notification-sound-select"
+                class="select w-auto select-sm"
+                data-testid="notification-sound-select"
+                value={appSettings.notificationSound}
+                onchange={(e) => {
+                  appSettings.notificationSound = e.currentTarget.value;
+                  playNotificationSound(appSettings.notificationSound);
+                }}
+              >
+                <option value="chime">{m.settings_notification_sound_chime()}</option>
+                <option value="ping">{m.settings_notification_sound_ping()}</option>
+                <option value="uhoh">{m.settings_notification_sound_uhoh()}</option>
+                <option value="custom">{m.settings_notification_sound_custom()}</option>
+              </select>
+              <button
+                type="button"
+                class="btn btn-sm"
+                data-testid="notification-sound-preview"
+                onclick={() => playNotificationSound(appSettings.notificationSound)}
+              >
+                {m.settings_notification_sound_preview()}
+              </button>
+            </div>
+            {#if appSettings.notificationSound === 'custom'}
+              <div class="mt-3 flex flex-col gap-1">
+                <input
+                  type="file"
+                  accept="audio/*"
+                  class="file-input w-full max-w-sm file-input-sm"
+                  data-testid="notification-sound-file"
+                  aria-label={m.settings_notification_sound_file()}
+                  onchange={onPickNotificationSound}
+                />
+                <p class="text-sm text-base-content/60">
+                  {m.settings_notification_sound_file_hint()}
+                </p>
+                {#if notificationSoundError}
+                  <p class="text-sm text-error" role="alert" data-testid="notification-sound-error">
+                    {notificationSoundError}
+                  </p>
+                {/if}
+              </div>
+            {/if}
+          {/if}
         </div>
       </div>
 

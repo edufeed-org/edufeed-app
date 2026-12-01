@@ -4,6 +4,7 @@
  */
 
 import { browser } from '$app/environment';
+import { normalizeNotificationSound } from '$lib/helpers/notification-sound.js';
 import { runtimeConfig } from '$lib/stores/config.svelte.js';
 
 const STORAGE_KEY = 'app-settings';
@@ -23,6 +24,7 @@ const CONFIG_DEFAULTS_KEY = 'app-settings-config-defaults';
  * @property {boolean} linkPreviewsEnabled
  * @property {boolean} systemNotificationsEnabled
  * @property {boolean} notificationSoundEnabled
+ * @property {import('$lib/helpers/notification-sound.js').NotificationSound} notificationSound
  * @property {boolean} showHiddenCalendarSources
  * @property {boolean} cordnGroupsEnabled
  * @property {boolean} webxdcShowAllApps
@@ -110,6 +112,7 @@ function getDefaultSettings() {
     // A sound for every new message while the tab is hidden. Needs no browser
     // permission, so it is on until the user turns it off.
     notificationSoundEnabled: true,
+    notificationSound: 'chime',
     // Bulk calendar sources (CALENDAR_HIDDEN_PUBKEYS, bot profiles) are hidden
     // from the global calendar surfaces until the user asks for them.
     showHiddenCalendarSources: false,
@@ -150,6 +153,7 @@ function migrateSettings(stored) {
         stored.systemNotificationsEnabled ?? defaults.systemNotificationsEnabled,
       notificationSoundEnabled:
         stored.notificationSoundEnabled ?? defaults.notificationSoundEnabled,
+      notificationSound: normalizeNotificationSound(stored.notificationSound),
       showHiddenCalendarSources:
         stored.showHiddenCalendarSources ?? defaults.showHiddenCalendarSources,
       cordnGroupsEnabled: stored.cordnGroupsEnabled ?? defaults.cordnGroupsEnabled,
@@ -202,6 +206,7 @@ function migrateSettings(stored) {
     systemNotificationsEnabled:
       stored.systemNotificationsEnabled ?? defaults.systemNotificationsEnabled,
     notificationSoundEnabled: stored.notificationSoundEnabled ?? defaults.notificationSoundEnabled,
+    notificationSound: normalizeNotificationSound(stored.notificationSound),
     showHiddenCalendarSources:
       stored.showHiddenCalendarSources ?? defaults.showHiddenCalendarSources,
     cordnGroupsEnabled: stored.cordnGroupsEnabled ?? defaults.cordnGroupsEnabled,
@@ -512,6 +517,17 @@ export const appSettings = {
   /** @param {boolean} value */
   set notificationSoundEnabled(value) {
     settings.notificationSoundEnabled = value;
+    saveSettings(settings);
+  },
+
+  /** @returns {import('$lib/helpers/notification-sound.js').NotificationSound} */
+  get notificationSound() {
+    return settings.notificationSound;
+  },
+
+  /** @param {string} value */
+  set notificationSound(value) {
+    settings.notificationSound = normalizeNotificationSound(value);
     saveSettings(settings);
   },
 
