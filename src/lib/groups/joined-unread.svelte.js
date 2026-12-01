@@ -325,6 +325,31 @@ export function unreadGroupIds() {
   return ids;
 }
 
+/**
+ * Everything unread, newest first, for the inbox overview: channels by
+ * pointer (flat relay), community chats by community pubkey.
+ * @returns {Array<{pointer?: Pointer, chat?: string, at: number}>}
+ */
+export function unreadConversations() {
+  if (!me) return [];
+  const markers = readUnreadMarkers(me);
+  const muted = mutedKeys();
+  /** @type {Array<{pointer?: Pointer, chat?: string, at: number}>} */
+  const rows = [];
+  for (const [key, summary] of Object.entries(channelSummaries)) {
+    if (muted.has(key)) continue;
+    const at = key.lastIndexOf('@');
+    const pointer = { id: key.slice(0, at), relay: key.slice(at + 1) };
+    if (summaryFlags(summary, markerOf(markers, pointer, key)).unread)
+      rows.push({ pointer, at: summary.latestFromOthers });
+  }
+  for (const [key, summary] of Object.entries(chatSummaries)) {
+    if (summaryFlags(summary, markers[key] ?? 0).unread)
+      rows.push({ chat: key.slice('chat:'.length), at: summary.latestFromOthers });
+  }
+  return rows.sort((a, b) => b.at - a.at);
+}
+
 /** @param {string | null | undefined} communityPubkey */
 export function chatUnread(communityPubkey) {
   if (!communityPubkey || !me) return false;

@@ -2046,6 +2046,8 @@
   "dashboard_requests_unknown_form": "Unbekanntes Formular",
   "inbox_tab_notifications": "Benachrichtigungen",
   "inbox_tab_messages": "Nachrichten",
+  "inbox_unread_channels": "Ungelesen in Kanälen",
+  "inbox_unread_community_chat": "Community-Chat",
   "inbox_title": "Posteingang",
   "inbox_empty": "Noch keine Benachrichtigungen.",
   "inbox_mark_all_read": "Alle als gelesen markieren",

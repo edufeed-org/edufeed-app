@@ -63,6 +63,7 @@ import {
   channelUnread,
   chatUnread,
   unreadGroupIds,
+  unreadConversations,
   markChannelRead,
   markChatRead,
   isChannelMuted,
@@ -212,5 +213,19 @@ describe('joined unread', () => {
     groupsLeg().onValue(message('general', OTHER));
     flushSync();
     expect(channelUnread(general)).toBe(true);
+  });
+
+  it('lists unread channels and chats newest first, and drops them once read', async () => {
+    await start();
+    groupsLeg().onValue(message('allgemein', OTHER, NOW - 10));
+    chatLeg().onValue(message(COMMUNITY, OTHER, NOW - 5));
+    flushSync();
+    expect(unreadConversations()).toEqual([
+      { chat: COMMUNITY, at: NOW - 5 },
+      { pointer, at: NOW - 10 }
+    ]);
+    markChatRead(COMMUNITY);
+    flushSync();
+    expect(unreadConversations()).toEqual([{ pointer, at: NOW - 10 }]);
   });
 });
