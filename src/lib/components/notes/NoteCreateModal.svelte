@@ -27,7 +27,12 @@
   import ImageWithFallback from '$lib/components/shared/ImageWithFallback.svelte';
   import LicenseBadge from '$lib/components/shared/LicenseBadge.svelte';
   import { CloseIcon } from '$lib/components/icons';
-  import { composeNoteWithImages } from '$lib/helpers/noteImages.js';
+  import {
+    insertImageUrl,
+    removeImageUrl,
+    imagesInText,
+    noteImetaTags
+  } from '$lib/helpers/noteImages.js';
   import ProtectedToggle from '$lib/components/shared/ProtectedToggle.svelte';
   import { announceProtectedPublish } from '$lib/helpers/protected-publish-feedback.js';
   import * as m from '$lib/paraglide/messages';
@@ -53,23 +58,35 @@
   // authenticate the author, i.e. fewer readers.
   let isProtected = $state(false);
 
-  // Attached images, each with its kind 1063 license attestation.
+  // Images picked in this dialog, each with its kind 1063 license
+  // attestation. The URL lives in the text; an image counts only while its
+  // URL is still there.
   /** @type {import('$lib/helpers/noteImages.js').NoteImage[]} */
   let images = $state.raw([]);
+  const shownImages = $derived(imagesInText(content, images));
+  /** @type {{ getSelection: () => { start: number, end: number } } | undefined} */
+  let composer = $state();
+  // Where the cursor was when "choose image" was pressed: the chooser and
+  // the license dialog take the selection away before the image arrives.
+  /** @type {number | undefined} */
+  let imageCaret;
   // Bumped after every pick: remounts the image field so it starts empty.
   let imageFieldKey = $state(0);
-  const note = $derived(composeNoteWithImages(content, images));
 
   /** @param {{ url: string, licenseEvent: any }} picked */
   async function addImage(picked) {
     if (!images.some((i) => i.url === picked.url)) {
       images = [...images, { url: picked.url, license: picked.licenseEvent }];
     }
+    if (!content.includes(picked.url)) {
+      content = insertImageUrl(content, picked.url, imageCaret);
+    }
+    imageCaret = undefined;
     await tick(); // let the license dialog finish closing before the remount
     imageFieldKey++;
   }
 
-  const canSubmit = $derived(note.content.length > 0 && !isSubmitting);
+  const canSubmit = $derived(content.trim().length > 0 && !isSubmitting);
 
   // Fresh object per derive so applesauce's Symbol-keyed parse cache stays
   // correct. Only built while the preview tab is active.
@@ -77,8 +94,8 @@
     if (activeTab !== 'preview') return null;
     return {
       kind: 1,
-      content: note.content,
-      tags: note.tags,
+      content,
+      tags: noteImetaTags(content, images),
       pubkey: getActiveUser()?.pubkey ?? '',
       created_at: Math.floor(Date.now() / 1000),
       id: '',
@@ -129,8 +146,8 @@
         communityEvent = eventStore.getReplaceable(10222, community) || null;
       }
 
-      const draft = await finalizeDraft(NoteFactory.create(note.content));
-      draft.tags.push(...note.tags);
+      const draft = await finalizeDraft(NoteFactory.create(content.trim()));
+      draft.tags.push(...noteImetaTags(content, images));
 
       // NoteFactory doesn't add h-tags; append for community targeting.
       if (community) draft.tags.push(['h', community]);
@@ -198,6 +215,7 @@
 
     {#if activeTab === 'write'}
       <ComposerInput
+        bind:this={composer}
         bind:value={content}
         multiline
         submitOnEnter={false}
@@ -212,7 +230,7 @@
         class="min-h-32 rounded-lg border border-base-300 bg-base-200/30 p-3"
         data-testid="note-preview-pane"
       >
-        {#if note.content && previewEvent}
+        {#if content.trim() && previewEvent}
           <NostrContentRenderer event={previewEvent} />
         {:else}
           <p class="text-sm text-base-content/50">{m.note_create_modal_preview_empty()}</p>
@@ -222,9 +240,9 @@
 
     <!-- Images: every upload goes through the license dialog -->
     <div class="mt-3">
-      {#if images.length > 0}
+      {#if shownImages.length > 0}
         <ul class="mb-2 flex flex-wrap gap-2">
-          {#each images as image (image.url)}
+          {#each shownImages as image (image.url)}
             <li data-testid="note-image-thumb">
               <div class="relative h-20 w-20">
                 <ImageWithFallback
@@ -239,7 +257,7 @@
                   class="btn absolute top-1 right-1 btn-circle btn-xs"
                   aria-label={m.common_remove()}
                   data-testid="note-image-remove"
-                  onclick={() => (images = images.filter((i) => i !== image))}
+                  onclick={() => (content = removeImageUrl(content, image.url))}
                 >
                   <CloseIcon class_="h-3 w-3" />
                 </button>
@@ -251,13 +269,16 @@
           {/each}
         </ul>
       {/if}
-      {#key imageFieldKey}
-        <LicensedImageInput
-          urlInput={false}
-          onadd={addImage}
-          activeUserDisplayName={getDisplayName(profileMap.get(getActiveUser()?.pubkey ?? ''))}
-        />
-      {/key}
+      <!-- capture: before the button's own click moves the focus -->
+      <div onpointerdowncapture={() => (imageCaret = composer?.getSelection().start)}>
+        {#key imageFieldKey}
+          <LicensedImageInput
+            urlInput={false}
+            onadd={addImage}
+            activeUserDisplayName={getDisplayName(profileMap.get(getActiveUser()?.pubkey ?? ''))}
+          />
+        {/key}
+      </div>
     </div>
 
     <!-- Reference insertion -->

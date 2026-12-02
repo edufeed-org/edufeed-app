@@ -5,21 +5,59 @@ import { buildImetaTag } from './imeta.js';
  */
 
 /**
- * A note's text plus its attached images in wire form: each image URL on its
- * own line after the text (clients embed URLs found in the content) and one
- * NIP-92 `imeta` tag per image, its fields taken from the kind 1063 license
- * attestation (`x` is what readers look the license up by).
+ * Put an image URL into a note's text on a line of its own, at `at` (value
+ * offset; default: the end). The author writes around it and moves it like
+ * any other text.
+ * @param {string} text
+ * @param {string} url
+ * @param {number} [at]
+ * @returns {string}
+ */
+export function insertImageUrl(text, url, at = text.length) {
+  const before = text.slice(0, at);
+  const after = text.slice(at);
+  return (
+    before +
+    (before && !before.endsWith('\n') ? '\n' : '') +
+    url +
+    (after.startsWith('\n') ? '' : '\n') +
+    after
+  );
+}
+
+/**
+ * Take an image URL (and the line break after it) out of a note's text.
+ * @param {string} text
+ * @param {string} url
+ * @returns {string}
+ */
+export function removeImageUrl(text, url) {
+  return text.split(`${url}\n`).join('').split(url).join('');
+}
+
+/**
+ * The images still referenced in the text: deleting a URL from the text
+ * drops the image.
  * @param {string} text
  * @param {NoteImage[]} images
- * @returns {{ content: string, tags: string[][] }}
+ * @returns {NoteImage[]}
  */
-export function composeNoteWithImages(text, images) {
-  const body = (text || '').trim();
+export function imagesInText(text, images) {
+  return images.filter((image) => text.includes(image.url));
+}
+
+/**
+ * One NIP-92 `imeta` tag per image whose URL is in the text, its fields taken
+ * from the kind 1063 license attestation (`x` is what readers look the
+ * license up by).
+ * @param {string} text
+ * @param {NoteImage[]} images
+ * @returns {string[][]}
+ */
+export function noteImetaTags(text, images) {
   /** @type {string[][]} */
   const tags = [];
-  const urls = [];
-  for (const { url, license } of images) {
-    if (!body.includes(url)) urls.push(url);
+  for (const { url, license } of imagesInText(text, images)) {
     /** @param {string} name */
     const field = (name) => license?.tags.find((t) => t[0] === name)?.[1];
     const tag = buildImetaTag({
@@ -30,5 +68,5 @@ export function composeNoteWithImages(text, images) {
     });
     if (tag) tags.push(tag);
   }
-  return { content: [body, ...urls].filter(Boolean).join('\n'), tags };
+  return tags;
 }

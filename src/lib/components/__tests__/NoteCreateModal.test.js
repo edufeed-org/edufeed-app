@@ -149,6 +149,8 @@ describe('NoteCreateModal', () => {
 
     const url = `https://blossom.example/${'a'.repeat(64)}.png`;
     await waitFor(() => expect(screen.getByTestId('note-image-thumb')).toBeTruthy());
+    const editor = screen.getByTestId('note-content-input');
+    await waitFor(() => expect(editor.textContent).toContain(url));
     const publish = /** @type {HTMLButtonElement} */ (screen.getByTestId('note-publish-button'));
     expect(publish.disabled).toBe(false);
     await fireEvent.click(publish);
@@ -156,6 +158,8 @@ describe('NoteCreateModal', () => {
     await waitFor(() => expect(spies.publishSpy).toHaveBeenCalled());
     const signed = spies.publishSpy.mock.calls[0][0];
     expect(signed.content).toBe(url);
+    // the URL sits in the text, where the author can write around it
+    expect(spies.signEventSpy.mock.calls[0][0].content).toBe(url);
     expect(signed.tags).toContainEqual([
       'imeta',
       `url ${url}`,
