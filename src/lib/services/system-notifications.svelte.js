@@ -37,8 +37,8 @@ import { groupHref } from '$lib/groups/groups.js';
 import { metadataName } from '$lib/groups/unlinked-groups.js';
 import { hexToNpub } from '$lib/helpers/pubkey.js';
 import { runtimeConfig } from '$lib/stores/config.svelte.js';
+import { loadUserProfile } from '$lib/loaders/profile.js';
 import { getNotificationType } from '$lib/helpers/inbox.js';
-import { getUserDisplayName } from '$lib/helpers/message-utils.js';
 import {
   shouldToast,
   notificationsSupported,
@@ -64,16 +64,45 @@ let channelHighWater = 0;
 // eslint-disable-next-line svelte/prefer-svelte-reactivity -- internal throttle bookkeeping, not reactive state
 let lastToastAt = new Map();
 
-/** @param {string} pubkey */
-function displayNameFor(pubkey) {
-  let profile;
+/** How long a toast waits for a name it has to look up. */
+const NAME_WAIT_MS = 3000;
+
+/**
+ * Hand over the person's (or community's) name: at once when the profile is
+ * loaded, otherwise after asking the profile relays. Never a piece of the
+ * key: without a profile it is "someone".
+ * @param {string} pubkey
+ * @param {(name: string) => void} use
+ */
+function withName(pubkey, use) {
+  /** @param {any} profile */
+  const nameOf = (profile) => profile?.display_name || profile?.name || '';
+  let known = '';
   try {
     const event = eventStore.getReplaceable(0, pubkey);
-    profile = event ? getProfileContent(event) : undefined;
+    known = event ? nameOf(getProfileContent(event)) : '';
   } catch {
-    profile = undefined;
+    known = '';
   }
-  return getUserDisplayName(pubkey, profile);
+  if (known) return use(known);
+  let done = false;
+  /** @param {string} name */
+  const finish = (name) => {
+    if (done) return;
+    done = true;
+    clearTimeout(timer);
+    use(name || m.system_notif_someone());
+  };
+  const timer = setTimeout(() => finish(''), NAME_WAIT_MS);
+  try {
+    loadUserProfile(0, pubkey).subscribe({
+      next: (profile) => finish(nameOf(profile)),
+      error: () => finish(''),
+      complete: () => finish('')
+    });
+  } catch {
+    finish('');
+  }
 }
 
 /**
@@ -140,7 +169,7 @@ function onDms(known) {
     const others = conv.participants.filter((p) => p !== myPubkey);
     const href =
       others.length === 1 ? resolve(`/c/messages?to=${others[0]}`) : resolve('/c/messages');
-    show(displayNameFor(conv.lastMessage.pubkey), m.inbox_action_dm(), tag, href);
+    withName(conv.lastMessage.pubkey, (name) => show(name, m.inbox_action_dm(), tag, href));
   }
 }
 
@@ -151,8 +180,26 @@ function onChannels(rows) {
   for (const row of rows) {
     if (row.at <= previous) continue;
     const { pointer, chat } = row;
+    const h = pointer?.id ?? chat ?? '';
+    /** @type {any} */
+    let message;
+    try {
+      message = eventStore
+        .getTimeline({ kinds: [9], '#h': [h] })
+        .find((/** @type {any} */ e) => e.created_at === row.at && e.pubkey !== myPubkey);
+    } catch {
+      message = undefined;
+    }
+    // A message that names me is an inbox item and gets that toast.
+    if (message?.tags?.some((/** @type {string[]} */ t) => t[0] === 'p' && t[1] === myPubkey))
+      continue;
     const tag = pointer ? `channel-${pointer.id}@${pointer.relay}` : `chat-${chat}`;
     if (!gate({ createdAt: row.at, tag, surface: 'channel' })) continue;
+    /** @param {(body: string) => void} use the body names the sender when one is known */
+    const withBody = (use) =>
+      message
+        ? withName(message.pubkey, (name) => use(m.system_notif_message_from({ name })))
+        : use(pointer ? m.system_notif_channel_message() : m.system_notif_chat_message());
     if (pointer) {
       let name;
       try {
@@ -160,19 +207,12 @@ function onChannels(rows) {
       } catch {
         name = undefined;
       }
-      show(
-        name ? `#${name}` : m.system_notif_channel_fallback(),
-        m.system_notif_channel_message(),
-        tag,
-        resolve(/** @type {any} */ (groupHref(pointer)))
-      );
+      const title = name ? `#${name}` : m.system_notif_channel_fallback();
+      const href = resolve(/** @type {any} */ (groupHref(pointer)));
+      withBody((body) => show(title, body, tag, href));
     } else if (chat) {
-      show(
-        displayNameFor(chat),
-        m.system_notif_chat_message(),
-        tag,
-        resolve(`/c/${hexToNpub(chat)}?view=chat`)
-      );
+      const href = resolve(`/c/${hexToNpub(chat)}?view=chat`);
+      withName(chat, (title) => withBody((body) => show(title, body, tag, href)));
     }
   }
 }
@@ -228,7 +268,7 @@ function onInbox(items) {
   if (!gate({ createdAt: newest.created_at, tag: 'inbox', surface: 'inbox' })) return;
   const href = resolve('/c/inbox');
   if (fresh.length === 1) {
-    show(displayNameFor(newest.pubkey), describeInboxEvent(newest), 'inbox', href);
+    withName(newest.pubkey, (name) => show(name, describeInboxEvent(newest), 'inbox', href));
   } else {
     show(m.inbox_bell_label(), m.system_notif_inbox_many({ count: fresh.length }), 'inbox', href);
   }

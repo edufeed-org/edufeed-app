@@ -2115,6 +2115,8 @@
   "system_notif_channel_message": "Neue Nachricht",
   "system_notif_chat_message": "Neue Nachricht im Community-Chat",
   "system_notif_channel_fallback": "Kanal",
+  "system_notif_message_from": "Neue Nachricht von {name}",
+  "system_notif_someone": "Jemand",
   "system_notif_generic": "hat dir eine Benachrichtigung geschickt",
   "system_notif_inbox_many": "{count} neue Benachrichtigungen",
   "inbox_unread_summary": "Du hast {count} ungelesene Benachrichtigungen",

@@ -6,10 +6,27 @@ import { flushSync } from 'svelte';
 
 vi.mock('$app/navigation', () => ({ goto: vi.fn() }));
 vi.mock('$app/paths', () => ({ resolve: (p) => p }));
-const store = vi.hoisted(() => ({ events: /** @type {any[]} */ ([]) }));
-vi.mock('$lib/stores/nostr-infrastructure.svelte', () => ({
-  eventStore: { getReplaceable: () => undefined, getTimeline: () => store.events }
+const store = vi.hoisted(() => ({
+  events: /** @type {any[]} */ ([]),
+  /** pubkey → profile the lookup relays answer with; missing = no answer */
+  profiles: /** @type {Record<string, any>} */ ({}),
+  profileAsked: /** @type {string[]} */ ([])
 }));
+vi.mock('$lib/stores/nostr-infrastructure.svelte', () => ({
+  eventStore: {
+    getReplaceable: () => undefined,
+    getTimeline: (filter) => store.events.filter((e) => filter.kinds.includes(e.kind))
+  }
+}));
+vi.mock('$lib/loaders/profile.js', async () => {
+  const { of, EMPTY } = await import('rxjs');
+  return {
+    loadUserProfile: (kind, pubkey) => {
+      store.profileAsked.push(pubkey);
+      return store.profiles[pubkey] ? of(store.profiles[pubkey]) : EMPTY;
+    }
+  };
+});
 vi.mock('$lib/groups/joined-unread.svelte.js', async () => {
   const fakes = await import('./__mocks__/system-notifications-fakes.svelte.js');
   return { incomingConversations: fakes.incomingConversations };
@@ -96,6 +113,8 @@ beforeEach(() => {
   settings.systemNotificationsEnabled = true;
   fakes.reset();
   store.events = [];
+  store.profiles = {};
+  store.profileAsked = [];
   vi.spyOn(window, 'focus').mockImplementation(() => {});
   window.history.replaceState({}, '', '/discover');
   setVisibility('visible');
@@ -346,10 +365,63 @@ describe('channel toasts', () => {
     expect(goto).toHaveBeenCalledWith(expect.stringMatching(/^\/c\/npub1.*view=chat$/));
   });
 
+  it('names the sender, never the message text', () => {
+    away();
+    store.profiles[OTHER] = { name: 'Paula' };
+    store.events = [
+      { kind: 9, pubkey: OTHER, created_at: NOW + 10, tags: [['h', 'abc123']], content: 'secret' }
+    ];
+    startSystemNotifications(ME);
+    flushSync();
+    fakes.setIncoming([row()]);
+    flushSync();
+    expect(created[0].options.body).toBe('New message from Paula');
+  });
+
+  it('leaves a message that mentions me to the inbox toast: one notification, not two', () => {
+    away();
+    store.events = [
+      {
+        kind: 9,
+        pubkey: OTHER,
+        created_at: NOW + 10,
+        tags: [
+          ['h', 'abc123'],
+          ['p', ME]
+        ],
+        content: 'hi'
+      }
+    ];
+    startSystemNotifications(ME);
+    flushSync();
+    fakes.setIncoming([row()]);
+    flushSync();
+    expect(created).toHaveLength(0);
+  });
+
   it('a DM toast carries the app icon too', () => {
     startSystemNotifications(ME);
     flushSync();
     freshDm();
     expect(created[0].options.icon).toBe('/icon-192x192.png');
+  });
+});
+
+describe('names', () => {
+  it('looks the sender up when the profile is not loaded yet, instead of showing the key', () => {
+    store.profiles[OTHER] = { display_name: 'Paula Beispiel' };
+    startSystemNotifications(ME);
+    flushSync();
+    freshDm();
+    expect(store.profileAsked).toContain(OTHER);
+    expect(created[0].title).toBe('Paula Beispiel');
+  });
+
+  it('says "someone" when no profile can be found, never a piece of the key', () => {
+    startSystemNotifications(ME);
+    flushSync();
+    freshDm();
+    expect(created[0].title).toBe('Someone');
+    expect(created[0].title).not.toContain(OTHER.slice(0, 8));
   });
 });
