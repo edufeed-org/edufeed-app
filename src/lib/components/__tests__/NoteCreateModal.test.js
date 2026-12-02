@@ -91,6 +91,11 @@ vi.mock('$lib/components/shared/NostrContentRenderer.svelte', () => ({
   default: StubComponent
 }));
 
+vi.mock(
+  '$lib/components/shared/LicensedImageInput.svelte',
+  () => import('./fixtures/LicensedImageInputPickStub.svelte')
+);
+
 const naddr = nip19.naddrEncode({
   kind: 30142,
   pubkey: PUBKEY,
@@ -133,6 +138,40 @@ describe('NoteCreateModal', () => {
 
     await typeInto(textarea, '   ');
     expect(submit.disabled).toBe(true);
+  });
+
+  it('publishes an attached image as a content URL with an imeta tag, text optional', async () => {
+    render(NoteCreateModal);
+    const picker = screen.getByTestId('stub-pick-image');
+    // the composer wants the button only, not the URL field
+    expect(picker.dataset.urlInput).toBe('false');
+    await fireEvent.click(picker);
+
+    const url = `https://blossom.example/${'a'.repeat(64)}.png`;
+    await waitFor(() => expect(screen.getByTestId('note-image-thumb')).toBeTruthy());
+    const publish = /** @type {HTMLButtonElement} */ (screen.getByTestId('note-publish-button'));
+    expect(publish.disabled).toBe(false);
+    await fireEvent.click(publish);
+
+    await waitFor(() => expect(spies.publishSpy).toHaveBeenCalled());
+    const signed = spies.publishSpy.mock.calls[0][0];
+    expect(signed.content).toBe(url);
+    expect(signed.tags).toContainEqual([
+      'imeta',
+      `url ${url}`,
+      'm image/png',
+      `x ${'a'.repeat(64)}`
+    ]);
+  });
+
+  it('drops a removed image from the note', async () => {
+    render(NoteCreateModal);
+    await fireEvent.click(screen.getByTestId('stub-pick-image'));
+    await fireEvent.click(await screen.findByTestId('note-image-remove'));
+    expect(screen.queryByTestId('note-image-thumb')).toBeNull();
+    expect(
+      /** @type {HTMLButtonElement} */ (screen.getByTestId('note-publish-button')).disabled
+    ).toBe(true);
   });
 
   it('inserts a valid pasted reference into the content as a nostr: URI', async () => {

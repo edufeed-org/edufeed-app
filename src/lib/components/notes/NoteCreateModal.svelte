@@ -23,6 +23,11 @@
   import { pTagPubkeys } from '$lib/helpers/mention-autocomplete.js';
   import NostrContentRenderer from '$lib/components/shared/NostrContentRenderer.svelte';
   import ComposerInput from '$lib/components/shared/ComposerInput.svelte';
+  import LicensedImageInput from '$lib/components/shared/LicensedImageInput.svelte';
+  import ImageWithFallback from '$lib/components/shared/ImageWithFallback.svelte';
+  import LicenseBadge from '$lib/components/shared/LicenseBadge.svelte';
+  import { CloseIcon } from '$lib/components/icons';
+  import { composeNoteWithImages } from '$lib/helpers/noteImages.js';
   import ProtectedToggle from '$lib/components/shared/ProtectedToggle.svelte';
   import { announceProtectedPublish } from '$lib/helpers/protected-publish-feedback.js';
   import * as m from '$lib/paraglide/messages';
@@ -48,7 +53,23 @@
   // authenticate the author, i.e. fewer readers.
   let isProtected = $state(false);
 
-  const canSubmit = $derived(content.trim().length > 0 && !isSubmitting);
+  // Attached images, each with its kind 1063 license attestation.
+  /** @type {import('$lib/helpers/noteImages.js').NoteImage[]} */
+  let images = $state.raw([]);
+  // Bumped after every pick: remounts the image field so it starts empty.
+  let imageFieldKey = $state(0);
+  const note = $derived(composeNoteWithImages(content, images));
+
+  /** @param {{ url: string, licenseEvent: any }} picked */
+  async function addImage(picked) {
+    if (!images.some((i) => i.url === picked.url)) {
+      images = [...images, { url: picked.url, license: picked.licenseEvent }];
+    }
+    await tick(); // let the license dialog finish closing before the remount
+    imageFieldKey++;
+  }
+
+  const canSubmit = $derived(note.content.length > 0 && !isSubmitting);
 
   // Fresh object per derive so applesauce's Symbol-keyed parse cache stays
   // correct. Only built while the preview tab is active.
@@ -56,8 +77,8 @@
     if (activeTab !== 'preview') return null;
     return {
       kind: 1,
-      content,
-      tags: [],
+      content: note.content,
+      tags: note.tags,
       pubkey: getActiveUser()?.pubkey ?? '',
       created_at: Math.floor(Date.now() / 1000),
       id: '',
@@ -67,7 +88,11 @@
 
   const getJoinedCommunities = useJoinedCommunitiesList();
   let communities = $derived(getJoinedCommunities());
-  const getProfileMap = useProfileMap(() => communities);
+  // + the author, for the license dialog's "I created this" credit
+  const getProfileMap = useProfileMap(() => {
+    const own = getActiveUser()?.pubkey;
+    return own ? [...communities, own] : communities;
+  });
   let profileMap = $derived(getProfileMap());
   let communityPubkeys = $derived(
     communityPubkey && !communities.includes(communityPubkey)
@@ -104,7 +129,8 @@
         communityEvent = eventStore.getReplaceable(10222, community) || null;
       }
 
-      const draft = await finalizeDraft(NoteFactory.create(content.trim()));
+      const draft = await finalizeDraft(NoteFactory.create(note.content));
+      draft.tags.push(...note.tags);
 
       // NoteFactory doesn't add h-tags; append for community targeting.
       if (community) draft.tags.push(['h', community]);
@@ -124,6 +150,7 @@
         return;
       }
       content = '';
+      images = [];
       modalStore.closeModal();
       if (isProtected) {
         // After the dialog has gone: showToast appends into an open <dialog>
@@ -185,13 +212,53 @@
         class="min-h-32 rounded-lg border border-base-300 bg-base-200/30 p-3"
         data-testid="note-preview-pane"
       >
-        {#if content.trim() && previewEvent}
+        {#if note.content && previewEvent}
           <NostrContentRenderer event={previewEvent} />
         {:else}
           <p class="text-sm text-base-content/50">{m.note_create_modal_preview_empty()}</p>
         {/if}
       </div>
     {/if}
+
+    <!-- Images: every upload goes through the license dialog -->
+    <div class="mt-3">
+      {#if images.length > 0}
+        <ul class="mb-2 flex flex-wrap gap-2">
+          {#each images as image (image.url)}
+            <li data-testid="note-image-thumb">
+              <div class="relative h-20 w-20">
+                <ImageWithFallback
+                  src={image.url}
+                  alt=""
+                  size="card"
+                  fallbackType="generic"
+                  class="h-20 w-20 rounded-lg object-cover"
+                />
+                <button
+                  type="button"
+                  class="btn absolute top-1 right-1 btn-circle btn-xs"
+                  aria-label={m.common_remove()}
+                  data-testid="note-image-remove"
+                  onclick={() => (images = images.filter((i) => i !== image))}
+                >
+                  <CloseIcon class_="h-3 w-3" />
+                </button>
+              </div>
+              {#if image.license}
+                <LicenseBadge licenseEvent={image.license} class="mt-1 block text-xs" />
+              {/if}
+            </li>
+          {/each}
+        </ul>
+      {/if}
+      {#key imageFieldKey}
+        <LicensedImageInput
+          urlInput={false}
+          onadd={addImage}
+          activeUserDisplayName={getDisplayName(profileMap.get(getActiveUser()?.pubkey ?? ''))}
+        />
+      {/key}
+    </div>
 
     <!-- Reference insertion -->
     <div class="form-control mt-3">

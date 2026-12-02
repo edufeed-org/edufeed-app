@@ -14,6 +14,10 @@ import NostrContentRenderer from '../shared/NostrContentRenderer.svelte';
 
 function StubComponent() {}
 vi.mock('../shared/NostrIdentifier.svelte', () => ({ default: StubComponent }));
+vi.mock(
+  '../shared/ImageLicenseByHash.svelte',
+  () => import('./fixtures/ImageLicenseByHashStub.svelte')
+);
 
 vi.mock('$lib/paraglide/messages', () => ({
   media_image_open: () => 'Open image',
@@ -60,6 +64,34 @@ async function renderContent(content, tags) {
   await tick();
   return utils;
 }
+
+describe('license badge', () => {
+  const HASH = 'c'.repeat(64);
+  const url = `https://blossom.example/${HASH}.png`;
+
+  it('looks up the license of a note image by its hash, single or in a gallery', async () => {
+    const { container } = await renderContent(url);
+    expect(q(container, '[data-testid="license-by-hash"]').getAttribute('data-hash')).toBe(HASH);
+
+    const gallery = await renderContent(`${url}\nhttps://example.com/two.jpg`);
+    // only the image with a known hash gets a lookup
+    expect(gallery.container.querySelectorAll('[data-testid="license-by-hash"]').length).toBe(1);
+  });
+
+  it('takes the hash from imeta when the URL carries none', async () => {
+    const plain = 'https://example.com/pic.jpg';
+    const { container } = await renderContent(plain, [['imeta', `url ${plain}`, `x ${HASH}`]]);
+    expect(q(container, '[data-testid="license-by-hash"]').getAttribute('data-hash')).toBe(HASH);
+  });
+
+  it('asks nothing for chat messages, whose uploads carry no license', async () => {
+    const { container } = render(NostrContentRenderer, {
+      props: { event: { ...noteEvent(url), kind: 9 } }
+    });
+    await tick();
+    expect(container.querySelector('[data-testid="license-by-hash"]')).toBeNull();
+  });
+});
 
 describe('single image', () => {
   it('renders left-aligned at natural size without a background fill box', async () => {
@@ -171,8 +203,8 @@ describe('image grid (2–4 images)', () => {
 
     const items = container.querySelectorAll('[data-testid="media-gallery-item"]');
     expect(items.length).toBe(3);
-    expect(items[0].className).toContain('row-span-2');
-    expect(items[1].className).not.toContain('row-span-2');
+    expect(items[0].parentElement?.className).toContain('row-span-2');
+    expect(items[1].parentElement?.className).not.toContain('row-span-2');
 
     for (const img of grid?.querySelectorAll('img') ?? []) {
       expect(img.className).toContain('object-cover');

@@ -27,7 +27,14 @@
     // URL gave no feedback at all before (issue f2763558: the tester assumed
     // it was not taken and reached for the add button instead).
     /** @type {'avatar' | null} */
-    previewShape = null
+    previewShape = null,
+    // false: only the add button, no URL field (the note composer, where a
+    // pasted URL belongs in the text).
+    urlInput = true,
+    // Called once an image is complete: uploaded + attested, or picked from
+    // the library. Lets a caller collect several images from one field.
+    /** @type {((picked: { url: string, licenseEvent: any }) => void) | undefined} */
+    onadd = undefined
   } = $props();
 
   // Hash currently associated with imageUrl (from upload or paste-of-Blossom).
@@ -128,6 +135,7 @@
     // licenseEvent for us — avoids a race with the imperative write.
     // EventStore.add is idempotent: duplicates return the existing event without throwing.
     eventStore.add(picked.licenseEvent);
+    onadd?.({ url: picked.url, licenseEvent: picked.licenseEvent });
   }
 
   function triggerUpload() {
@@ -283,14 +291,16 @@
         {/if}
       </div>
     {/if}
-    <input
-      data-testid="licensed-image-url-input"
-      type="url"
-      class="input-bordered input flex-1"
-      placeholder={m.licensed_image_input_url_placeholder()}
-      bind:value={imageUrl}
-      onblur={handleUrlBlur}
-    />
+    {#if urlInput}
+      <input
+        data-testid="licensed-image-url-input"
+        type="url"
+        class="input-bordered input flex-1"
+        placeholder={m.licensed_image_input_url_placeholder()}
+        bind:value={imageUrl}
+        onblur={handleUrlBlur}
+      />
+    {/if}
     <button
       type="button"
       class="btn btn-secondary"
@@ -394,6 +404,7 @@
     licenseEvent = license;
     pendingExistingLicense = null;
     pendingFile = null;
+    onadd?.({ url: imageUrl, licenseEvent: license });
   }}
   oncancel={() => {
     // An external image was only being attested, not added: cancelling keeps
