@@ -1077,6 +1077,7 @@ vi.mock('$lib/components/icons', () => ({
   TrashIcon: Stub,
   LinkIcon: Stub,
   PollIcon: Stub,
+  SmilePlusIcon: Stub,
   MeetIcon: Stub,
   SettingsIcon: Stub,
   ChevronLeftIcon: Stub
@@ -1362,6 +1363,8 @@ vi.mock('$lib/paraglide/messages', () => ({
   chat_message_link_copied: () => 'Message link copied',
   groups_copy_link: () => 'Copy channel link',
   groups_mute_channel: () => 'Mute channel',
+  chat_emoji_button: () => 'Emoji',
+  chat_new_messages: () => 'New messages',
   groups_unmute_channel: () => 'Unmute channel',
   groups_link_copied: () => 'Channel link copied',
   chat_attach_file: () => 'Attach file',

@@ -332,6 +332,22 @@ export function chatUnread(communityPubkey) {
   return summaryFlags(chatSummaries[key], readUnreadMarkers(me)[key] ?? 0).unread;
 }
 
+/**
+ * Read marker of a channel (0 = never read), for the "new messages" line.
+ * @param {Pointer | null | undefined} pointer
+ */
+export function channelReadAt(pointer) {
+  const key = pointer ? flatChannelKey(pointer) : null;
+  if (!key || !me) return 0;
+  return markerOf(readUnreadMarkers(me), /** @type {Pointer} */ (pointer), key);
+}
+
+/** @param {string | null | undefined} communityPubkey */
+export function chatReadAt(communityPubkey) {
+  if (!communityPubkey || !me) return 0;
+  return readUnreadMarkers(me)[chatKey(communityPubkey)] ?? 0;
+}
+
 /** @param {Pointer | null | undefined} pointer */
 export function markChannelRead(pointer) {
   const key = pointer ? flatChannelKey(pointer) : null;

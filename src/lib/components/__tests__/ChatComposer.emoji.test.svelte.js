@@ -13,6 +13,7 @@ import { typeIntoEditor } from './fixtures/editor.js';
 vi.mock('$lib/paraglide/messages', () => ({
   emoji_suggestions_label: () => 'Emoji suggestions',
   chat_attach_file: () => 'Attach file',
+  chat_emoji_button: () => 'Emoji',
   groups_poll_create: () => 'Poll'
 }));
 

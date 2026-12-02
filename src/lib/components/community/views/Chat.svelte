@@ -1,6 +1,6 @@
 <script>
-  import { useMarkJoinedRead } from '$lib/groups/joined-unread.svelte.js';
-  import { getContext } from 'svelte';
+  import { useMarkJoinedRead, chatReadAt } from '$lib/groups/joined-unread.svelte.js';
+  import { getContext, untrack } from 'svelte';
   import { eventStore, pool } from '$lib/stores/nostr-infrastructure.svelte';
   import { useActiveUser } from '$lib/stores/accounts.svelte';
   import { runtimeConfig } from '$lib/stores/config.svelte.js';
@@ -11,25 +11,25 @@
     formatMessageTimestamp,
     getUserDisplayName as getDisplayName,
     getReplyParentId,
-    groupMessagesByDate
+    groupMessagesByDate,
+    firstUnreadId
   } from '$lib/helpers/message-utils.js';
   import { TimelineModel } from 'applesauce-core/models';
   import ReactionBar from '$lib/components/reactions/ReactionBar.svelte';
-  import EmojiPicker from '$lib/components/shared/EmojiPicker.svelte';
-  import ComposerInput from '$lib/components/shared/ComposerInput.svelte';
   import { customEmojisIn } from '$lib/helpers/emoji-autocomplete.js';
-  import { SmilePlusIcon, SendIcon, ReplyIcon } from '$lib/components/icons';
   import * as m from '$lib/paraglide/messages';
   import { modalStore } from '$lib/stores/modal.svelte.js';
   import ChatMessageList from '$lib/components/chat/ChatMessageList.svelte';
   import ChatMessageRow from '$lib/components/chat/ChatMessageRow.svelte';
+  import ChatComposer from '$lib/components/chat/ChatComposer.svelte';
+  import ChatJumpButton from '$lib/components/chat/ChatJumpButton.svelte';
+  import { isNearBottom } from '$lib/helpers/scroll-memory.js';
   import { publishEventOptimistic } from '$lib/services/publish-service.js';
   import { showToast } from '$lib/helpers/toast';
   import { getAppRelaysForCategory } from '$lib/services/app-relay-service.svelte.js';
   import { mentionPubkeysIn, pTagPubkeys } from '$lib/helpers/mention-autocomplete.js';
   import { useChatAttachments, appendUrlToDraft } from '$lib/stores/chat-attachments.svelte.js';
   import { collectImetaTags } from '$lib/helpers/imeta.js';
-  import { fileDropZone } from '$lib/helpers/file-drop.js';
 
   const getAllowedAuthors = getContext('allowedAuthors');
 
@@ -55,7 +55,6 @@
   let isLoadingMore = $state(false);
   let hasMore = $state(true);
   let isSending = $state(false);
-  let showEmojiPicker = $state(false);
 
   // Custom emoji state
   const getUserEmojiSets = useUserEmojiSets();
@@ -65,15 +64,13 @@
   /** @type {any} */
   let replyingTo = $state(null);
 
-  /** @type {ReturnType<typeof ComposerInput> | undefined} */
+  /** @type {ReturnType<typeof ChatComposer> | undefined} */
   let messageInput = $state(undefined);
 
   // Files picked, pasted or dropped into the composer: uploaded to the
   // user's Blossom server, URL into the draft, imeta tag along at send time
   // (same contract as the NIP-29 channel chat).
   const attachments = useChatAttachments(getActiveUser);
-  /** @type {HTMLInputElement | null} */
-  let fileInput = $state(null);
   /** @param {File[]} files */
   function attachFiles(files) {
     if (isSending) return;
@@ -81,15 +78,6 @@
       newMessage = appendUrlToDraft(newMessage, url);
     });
   }
-  /** @param {Event} e */
-  function handleFileChange(e) {
-    const input = /** @type {HTMLInputElement} */ (e.currentTarget);
-    const files = Array.from(input.files ?? []);
-    // Reset so picking the same file again re-fires change.
-    input.value = '';
-    if (files.length) attachFiles(files);
-  }
-
   let displayedMessages = $derived.by(() => {
     const allowed = getAllowedAuthors?.();
     const valid = messages.filter((m) => m && m.id && m.pubkey && m.content);
@@ -106,6 +94,15 @@
 
   // The chat on screen is read: its dot on the tab and the rail icon clears.
   useMarkJoinedRead(() => ({ chat: derivedCommunityPubkey }));
+  // The "new messages" line stays where the read marker stood when this
+  // conversation was opened: read once per conversation, never tracked.
+  const readAtOpen = $derived.by(() => {
+    const pubkey = derivedCommunityPubkey;
+    return untrack(() => chatReadAt(pubkey));
+  });
+  const unreadFromId = $derived(
+    firstUnreadId(displayedMessages, readAtOpen, getActiveUser()?.pubkey)
+  );
 
   // Track chat relays and base filter for reuse in loadMore
   let chatRelays = $derived([
@@ -191,12 +188,7 @@
       });
   }
 
-  /**
-   * @param {Event} [event]
-   */
-  async function sendMessage(event) {
-    event?.preventDefault();
-
+  async function sendMessage() {
     const activeUser = getActiveUser();
     if (!activeUser || !newMessage.trim() || !derivedCommunityPubkey) return;
 
@@ -271,18 +263,6 @@
     return getDisplayName(pubkey, userProfiles.get(pubkey));
   }
 
-  /** Picker: insert a unicode emoji at the caret (ComposerInput renders it) */
-  function insertEmoji(/** @type {string} */ emoji) {
-    messageInput?.insert(emoji);
-    showEmojiPicker = false;
-  }
-
-  /** Picker: insert a custom emoji at the caret — shown inline as its image */
-  function insertCustomEmoji(/** @type {{ shortcode: string, url: string }} */ emoji) {
-    messageInput?.insert(emoji);
-    showEmojiPicker = false;
-  }
-
   // Auto-scroll to bottom when new messages arrive (only if already near bottom)
   /** @type {HTMLElement} */
   let chatContainer;
@@ -290,17 +270,22 @@
   $effect(() => {
     if (chatContainer && displayedMessages.length > 0) {
       const isNewMessage = displayedMessages.length > prevMessageCount;
-      const isNearBottom =
-        chatContainer.scrollHeight - chatContainer.scrollTop - chatContainer.clientHeight < 100;
-      if (prevMessageCount === 0 || (isNewMessage && isNearBottom)) {
+      if (prevMessageCount === 0 || (isNewMessage && isNearBottom(chatContainer))) {
         chatContainer.scrollTop = chatContainer.scrollHeight;
       }
       prevMessageCount = displayedMessages.length;
     }
   });
 
+  let atBottom = $state(true);
+  function jumpToBottom() {
+    if (chatContainer) chatContainer.scrollTop = chatContainer.scrollHeight;
+    atBottom = true;
+  }
+
   // Auto-load older messages on scroll to top
   function handleScroll() {
+    if (chatContainer) atBottom = isNearBottom(chatContainer);
     if (chatContainer && chatContainer.scrollTop < 50 && hasMore && !isLoadingMore) {
       loadMore();
     }
@@ -329,7 +314,7 @@
         {m.community_views_chat_empty()}
       </div>
     {:else}
-      <ChatMessageList items={groupedMessages}>
+      <ChatMessageList items={groupedMessages} {unreadFromId}>
         {#snippet row(/** @type {any} */ message)}
           {@const isOwnMessage = getActiveUser() && message.pubkey === getActiveUser()?.pubkey}
           {@const replyToId = getReplyParentId(message)}
@@ -362,112 +347,31 @@
           </ChatMessageRow>
         {/snippet}
       </ChatMessageList>
+      {#if !atBottom}<ChatJumpButton onclick={jumpToBottom} />{/if}
     {/if}
   </div>
 
   <!-- Floating pill input -->
   {#if getActiveUser() && canPublish}
-    <div class="relative px-4 pt-2 pb-4">
-      <!-- Emoji picker dropdown -->
-      {#if showEmojiPicker}
-        <div
-          class="absolute bottom-full left-4 z-10 mb-2 flex max-h-80 w-72 flex-col rounded-lg bg-base-100 shadow-xl"
-        >
-          <EmojiPicker
-            onSelect={insertEmoji}
-            {customEmojiSets}
-            onSelectCustom={insertCustomEmoji}
-          />
-        </div>
-      {/if}
-
-      <!-- Reply preview bar -->
-      {#if replyingTo}
-        <div
-          class="flex items-center gap-2 rounded-t-2xl border border-b-0 border-base-300 bg-base-100 px-4 py-2 text-sm shadow-md"
-        >
-          <ReplyIcon class="h-4 w-4 shrink-0 text-base-content/60" />
-          <span class="font-medium text-base-content/60"
-            >{getUserDisplayName(replyingTo.pubkey)}</span
-          >
-          <span class="min-w-0 flex-1 truncate text-base-content/80">{replyingTo.content}</span>
-          <button type="button" onclick={() => (replyingTo = null)} class="btn btn-ghost btn-xs">
-            ✕
-          </button>
-        </div>
-      {/if}
-
-      <!-- base-100 + border, NOT base-200: the chat sits on the page's
-        base-200 beige, so a base-200 pill was invisible on an empty chat
-        (journey-test finding — "input box is not good visible"). -->
-      <form
-        onsubmit={sendMessage}
-        class="flex items-end gap-2 {replyingTo
-          ? 'rounded-t-none rounded-b-3xl'
-          : 'rounded-3xl'} border border-base-300 bg-base-100 px-2 py-1 shadow-md data-[dragging=true]:border-primary data-[dragging=true]:bg-primary/10 data-[dragging=true]:ring-2 data-[dragging=true]:ring-primary"
-        data-testid="chat-composer-form"
-        use:fileDropZone={{ onFiles: attachFiles, enabled: !isSending && !attachments.uploading }}
-      >
-        <button
-          type="button"
-          onclick={() => (showEmojiPicker = !showEmojiPicker)}
-          class="btn btn-circle btn-ghost btn-sm"
-          title="Emoji"
-        >
-          <SmilePlusIcon class="h-5 w-5" />
-        </button>
-
-        <input
-          bind:this={fileInput}
-          type="file"
-          multiple
-          class="hidden"
-          data-testid="chat-attach-input"
-          onchange={handleFileChange}
-        />
-        <button
-          type="button"
-          class="btn btn-circle btn-ghost btn-sm"
-          data-testid="chat-attach-button"
-          title={m.chat_attach_file()}
-          aria-label={m.chat_attach_file()}
-          onclick={() => fileInput?.click()}
-          disabled={isSending || attachments.uploading}
-        >
-          {#if attachments.uploading}
-            <span class="loading loading-xs loading-spinner"></span>
-          {:else}
-            📎
-          {/if}
-        </button>
-
-        <ComposerInput
-          bind:this={messageInput}
-          bind:value={newMessage}
-          {customEmojiSets}
-          multiline
-          placeholder={m.community_views_chat_input_placeholder()}
-          disabled={isSending}
-          onfocus={() => (showEmojiPicker = false)}
-          onSubmit={() => sendMessage()}
-          onFiles={attachFiles}
-          class="min-h-[2rem] py-1.5 leading-snug"
-          testid="chat-input"
-        />
-
-        <button
-          type="submit"
-          class="btn btn-circle btn-sm btn-primary"
-          disabled={!newMessage.trim() || isSending}
-        >
-          {#if isSending}
-            <span class="loading loading-sm loading-spinner"></span>
-          {:else}
-            <SendIcon class="h-4 w-4" />
-          {/if}
-        </button>
-      </form>
-    </div>
+    <!-- paper: the chat sits on the page's beige, a beige pill was invisible
+      on an empty chat (journey-test finding). -->
+    <ChatComposer
+      bind:this={messageInput}
+      bind:value={newMessage}
+      {customEmojiSets}
+      placeholder={m.community_views_chat_input_placeholder()}
+      sending={isSending}
+      onSubmit={sendMessage}
+      replyTo={replyingTo && {
+        content: replyingTo.content,
+        name: getUserDisplayName(replyingTo.pubkey)
+      }}
+      onCancelReply={() => (replyingTo = null)}
+      onAttachFiles={attachFiles}
+      uploading={attachments.uploading}
+      paper
+      testid="chat-input"
+    />
   {:else}
     <div class="px-4 pt-2 pb-4">
       <div class="text-center text-base-content/70">
@@ -494,15 +398,3 @@
     </div>
   {/if}
 </div>
-
-<!-- Close emoji picker when clicking outside -->
-{#if showEmojiPicker}
-  <!-- svelte-ignore a11y_no_static_element_interactions -->
-  <div
-    class="fixed inset-0 z-[9]"
-    onclick={() => (showEmojiPicker = false)}
-    onkeydown={(e) => {
-      if (e.key === 'Escape') showEmojiPicker = false;
-    }}
-  ></div>
-{/if}

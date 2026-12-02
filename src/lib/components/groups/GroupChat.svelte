@@ -94,6 +94,7 @@
   import { useMarkChannelMentionsRead } from '$lib/groups/channel-mentions.svelte.js';
   import {
     useMarkJoinedRead,
+    channelReadAt,
     isChannelMuted,
     setChannelMuted
   } from '$lib/groups/joined-unread.svelte.js';
@@ -163,6 +164,7 @@
     getUserDisplayName,
     getReplyParentId,
     groupMessagesByDate,
+    firstUnreadId,
     stackedMessageIds
   } from '$lib/helpers/message-utils.js';
   import { buildThreadIndex } from '$lib/helpers/threading.js';
@@ -674,6 +676,15 @@
   // rather than disappearing.
   const threads = $derived(buildThreadIndex(displayed));
   const grouped = $derived(groupMessagesByDate(threads.timeline));
+  // The "new messages" line stays where the read marker stood when this
+  // conversation was opened: read once per conversation, never tracked.
+  const readAtOpen = $derived.by(() => {
+    const target = pointer;
+    return untrack(() => channelReadAt(target));
+  });
+  const unreadFromId = $derived(
+    firstUnreadId(threads.timeline, readAtOpen, getActiveUser()?.pubkey)
+  );
   const stackedIds = $derived(stackedMessageIds(grouped));
 
   // Scroll behaviour (laoc, 2026-08-11): the view starts PINNED to the newest
@@ -2727,7 +2738,7 @@
                   <span class="loading loading-md loading-dots"></span>
                 </div>
               {/if}
-              <ChatMessageList items={grouped}>
+              <ChatMessageList items={grouped} {unreadFromId}>
                 {#snippet row(/** @type {any} */ message)}
                   {@render messageRow(message, (msg) => (replyTo = msg), true)}
                 {/snippet}

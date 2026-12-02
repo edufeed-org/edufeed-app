@@ -127,6 +127,8 @@ vi.mock('$lib/paraglide/messages', () => ({
   community_views_chat_login_prompt: () => 'Log in to chat',
   common_login: () => 'Log in',
   chat_attach_file: () => 'Attach file',
+  chat_emoji_button: () => 'Emoji',
+  chat_jump_to_bottom: () => 'Jump',
   profile_avatar_fallback: () => '?'
 }));
 

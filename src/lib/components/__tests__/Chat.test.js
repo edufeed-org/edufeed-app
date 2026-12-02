@@ -110,6 +110,7 @@ vi.mock('$lib/helpers/message-utils.js', () => ({
   formatMessageTimestamp: () => '12:00',
   getUserDisplayName: () => 'name',
   getReplyParentId: () => null,
+  firstUnreadId: () => null,
   groupMessagesByDate: (/** @type {any[]} */ msgs) =>
     msgs.map((m) => ({ type: 'message', message: m }))
 }));
@@ -134,6 +135,8 @@ vi.mock('$lib/paraglide/messages', () => ({
   community_views_chat_login_prompt: () => 'Log in to chat',
   common_login: () => 'Log in',
   chat_attach_file: () => 'Attach file',
+  chat_emoji_button: () => 'Emoji',
+  chat_jump_to_bottom: () => 'Jump',
   // Used transitively by ProfileAvatar/HoverCard if they slip past stubs.
   profile_avatar_fallback: () => '?'
 }));

@@ -411,6 +411,15 @@ export function markChannelRead(communityId, channelId) {
 }
 
 /**
+ * Read marker of a channel (0 = never read), for the "new messages" line.
+ * @param {string|undefined} communityId @param {string|undefined} channelId
+ */
+export function channelReadAt(communityId, channelId) {
+  if (!communityId || !channelId) return 0;
+  return readMarkers[markerKey(communityId, channelId)] ?? 0;
+}
+
+/**
  * Reactive per-channel badge flags — safe to call from templates/$derived
  * (reads module $state only, registers reactive deps at the call site).
  * @param {string|undefined} communityId @param {string|undefined} channelId

@@ -53,6 +53,7 @@ vi.mock('$lib/stores/action-runner.svelte.js', () => ({
 }));
 vi.mock('$lib/services/dm-service.svelte.js', () => ({
   markConversationAsRead: vi.fn(),
+  getConversationReadAt: () => 0,
   ensureLegacyMessagesUnlocked: vi.fn().mockResolvedValue(new Set()),
   fetchLegacyConversationHistory: vi.fn()
 }));
@@ -109,7 +110,7 @@ beforeEach(() => {
 describe('ConversationThread file sending', () => {
   it('encrypts, uploads and sends a picked file as a kind-15 message', async () => {
     render(ConversationThread, { props });
-    const input = /** @type {HTMLInputElement} */ (screen.getByTestId('dm-attach-input'));
+    const input = /** @type {HTMLInputElement} */ (screen.getByTestId('chat-attach-input'));
     expect(input.multiple).toBe(true);
     const file = png();
     Object.defineProperty(input, 'files', { value: [file], configurable: true });
@@ -132,7 +133,7 @@ describe('ConversationThread file sending', () => {
 
   it('sends files dropped on the composer, one after another', async () => {
     render(ConversationThread, { props });
-    const form = screen.getByTestId('dm-composer-form');
+    const form = screen.getByTestId('chat-composer-form');
     const a = png();
     const b = new File(['b'], 'b.pdf', { type: 'application/pdf' });
     const drop = new Event('drop', { bubbles: true, cancelable: true });
@@ -162,7 +163,7 @@ describe('ConversationThread file sending', () => {
     render(ConversationThread, {
       props: { conversationId: `legacy:${PEER}`, participants: [ME, PEER] }
     });
-    expect(screen.queryByTestId('dm-attach-input')).toBeNull();
+    expect(screen.queryByTestId('chat-attach-input')).toBeNull();
     await paste(screen.getByTestId('dm-input'), [png()]);
     await waitFor(() => expect(toast).toHaveBeenCalledTimes(1));
     expect(upload).not.toHaveBeenCalled();

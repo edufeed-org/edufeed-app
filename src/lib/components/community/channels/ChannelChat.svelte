@@ -1,5 +1,5 @@
 <script>
-  import { onMount, tick } from 'svelte';
+  import { onMount, tick, untrack } from 'svelte';
   import { PeopleIcon } from '$lib/components/icons';
   import { nip19 } from 'nostr-tools';
   // Imports directly from the concord submodule (not the barrel) — same
@@ -20,7 +20,8 @@
   import {
     formatMessageTimestamp,
     getUserDisplayName,
-    groupMessagesByDate
+    groupMessagesByDate,
+    firstUnreadId
   } from '$lib/helpers/message-utils.js';
   // NOTE: message-utils.js's getReplyParentId() is NOT used here — concord
   // replies carry a NIP-C7 `q` tag, not a NIP-10 marked `e` tag. See the
@@ -48,6 +49,7 @@
   import { verifyZapRumor, verifyOnchainZapRumor, tallyZaps } from '$lib/concord/zaps.js';
   import ChatMessageList from '$lib/components/chat/ChatMessageList.svelte';
   import ChatMessageRow from '$lib/components/chat/ChatMessageRow.svelte';
+  import ChatJumpButton from '$lib/components/chat/ChatJumpButton.svelte';
   import MessageAttachments from './MessageAttachments.svelte';
   import ThreadPanel from './ThreadPanel.svelte';
   import PollMessage from './PollMessage.svelte';
@@ -56,7 +58,11 @@
   import MentionAutocomplete from '$lib/components/shared/MentionAutocomplete.svelte';
   import { showToast } from '$lib/helpers/toast';
   import { buildMessageDeepLink, scrollToChatMessage } from '$lib/helpers/message-anchor.js';
-  import { getChannelLevel, setChannelLevel } from '$lib/concord/notifications.svelte.js';
+  import {
+    getChannelLevel,
+    setChannelLevel,
+    channelReadAt
+  } from '$lib/concord/notifications.svelte.js';
   import * as m from '$lib/paraglide/messages';
 
   // anchorMessageId: a ?message= deep link — once that rumor is in the
@@ -100,6 +106,14 @@
   // against message-utils.js — NOT nested {date, messages[]} groups as a
   // naive reading might assume). Mirrors the public Chat.svelte rendering.
   const grouped = $derived(groupMessagesByDate(messages));
+  // The "new messages" line stays where the read marker stood when this
+  // conversation was opened: read once per conversation, never tracked.
+  const readAtOpen = $derived.by(() => {
+    const cid = communityId;
+    const chid = channel.channel_id;
+    return untrack(() => channelReadAt(cid, chid));
+  });
+  const unreadFromId = $derived(firstUnreadId(messages, readAtOpen, getActiveUser()?.pubkey));
   const getMembers = useObservable(() => community?.members$, new Set());
 
   // Kind-7 reaction rumors live in the same per-channel store as kind-9
@@ -627,7 +641,7 @@
     <b>{m.concord_genesis_title({ name: channel.name })}</b>
     <p class="mt-1 text-xs">{m.concord_genesis_body()}</p>
   </div>
-  <ChatMessageList items={grouped}>
+  <ChatMessageList items={grouped} {unreadFromId}>
     {#snippet row(/** @type {any} */ message)}
       {@const mine = message.pubkey === getActiveUser()?.pubkey}
       {@const parentId = getConcordReplyParentId(message)}
@@ -717,20 +731,7 @@
       </ChatMessageRow>
     {/snippet}
   </ChatMessageList>
-  {#if !atBottom}
-    <!-- sticky inside the scroller: floats at the bottom edge while reading
-         history, takes no layout height -->
-    <div class="sticky bottom-2 z-10 flex h-0 justify-end overflow-visible pr-2">
-      <button
-        type="button"
-        data-testid="chat-jump-to-bottom"
-        class="btn btn-circle -translate-y-full shadow-md btn-sm"
-        title={m.chat_jump_to_bottom()}
-        aria-label={m.chat_jump_to_bottom()}
-        onclick={jumpToBottom}>↓</button
-      >
-    </div>
-  {/if}
+  {#if !atBottom}<ChatJumpButton onclick={jumpToBottom} />{/if}
 </div>
 
 {#if dissolved}

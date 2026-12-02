@@ -1,4 +1,5 @@
 <script>
+  import { untrack } from 'svelte';
   import { resolve } from '$app/paths';
   import { eventStore } from '$lib/stores/nostr-infrastructure.svelte';
   import { useActiveUser } from '$lib/stores/accounts.svelte';
@@ -36,7 +37,8 @@
   import {
     markConversationAsRead,
     ensureLegacyMessagesUnlocked,
-    fetchLegacyConversationHistory
+    fetchLegacyConversationHistory,
+    getConversationReadAt
   } from '$lib/services/dm-service.svelte.js';
   import {
     isLegacyConversationId,
@@ -45,30 +47,25 @@
   } from '$lib/helpers/dm.js';
   import { ensureRecipientDmRelays } from '$lib/services/dm-recipient-relays.js';
   import { sendWrappedDm } from '$lib/services/wrapped-dm.js';
-  import { fileDropZone } from '$lib/helpers/file-drop.js';
   import { runtimeConfig } from '$lib/stores/config.svelte.js';
   import {
     formatMessageTimestamp,
     getUserDisplayName as getDisplayName,
-    groupMessagesByDate
+    groupMessagesByDate,
+    firstUnreadId
   } from '$lib/helpers/message-utils.js';
+  import { isNearBottom } from '$lib/helpers/scroll-memory.js';
   import { showToast } from '$lib/helpers/toast.js';
   import { getMutedPubkeys, muteUser, unmuteUser } from '$lib/stores/mute-list.svelte.js';
   import { swipeable } from '$lib/helpers/swipe.js';
-  import NostrContentRenderer from '$lib/components/shared/NostrContentRenderer.svelte';
+  import ChatMessageList from '$lib/components/chat/ChatMessageList.svelte';
+  import ChatMessageRow from '$lib/components/chat/ChatMessageRow.svelte';
+  import ChatComposer from '$lib/components/chat/ChatComposer.svelte';
+  import ChatJumpButton from '$lib/components/chat/ChatJumpButton.svelte';
   import ProfileAvatar from '$lib/components/shared/ProfileAvatar.svelte';
   import OfficialBadge from '$lib/components/shared/OfficialBadge.svelte';
-  import EmojiPicker from '$lib/components/shared/EmojiPicker.svelte';
-  import ComposerInput from '$lib/components/shared/ComposerInput.svelte';
   import { customEmojisIn } from '$lib/helpers/emoji-autocomplete.js';
-  import {
-    SmilePlusIcon,
-    SendIcon,
-    ReplyIcon,
-    ChevronLeftIcon,
-    AlertIcon,
-    VideoIcon
-  } from '$lib/components/icons';
+  import { ChevronLeftIcon, AlertIcon, VideoIcon } from '$lib/components/icons';
   import * as m from '$lib/paraglide/messages';
   import { profileLink } from '$lib/helpers/nostrUtils.js';
 
@@ -109,18 +106,15 @@
   let reactionsByTarget = $state.raw(new Map());
   let newMessage = $state('');
   let isSending = $state(false);
-  let showEmojiPicker = $state(false);
   /** @type {any} */
   let replyingTo = $state(null);
-  /** @type {ReturnType<typeof ComposerInput> | undefined} */
+  /** @type {ReturnType<typeof ChatComposer> | undefined} */
   let messageInput = $state(undefined);
 
   // Files from the 📎 picker, a paste or a drop: each one is encrypted,
   // uploaded and sent at once as its own NIP-17 kind-15 message (a file
   // message carries no text, so the draft stays as it is). Legacy NIP-04
   // threads have no such message kind.
-  /** @type {HTMLInputElement | null} */
-  let fileInput = $state(null);
   let sendingFiles = $state(false);
   /** @param {File[]} files */
   async function sendFiles(files) {
@@ -167,15 +161,6 @@
       sendingFiles = false;
     }
   }
-  /** @param {Event} e */
-  function handleFileChange(e) {
-    const input = /** @type {HTMLInputElement} */ (e.currentTarget);
-    const files = Array.from(input.files ?? []);
-    // Reset so picking the same file again re-fires change.
-    input.value = '';
-    if (files.length) void sendFiles(files);
-  }
-
   // Custom emoji state
   const getUserEmojiSets = useUserEmojiSets();
   let customEmojiSets = $derived(getUserEmojiSets());
@@ -293,6 +278,33 @@
   // Group messages by date
   let groupedMessages = $derived(groupMessagesByDate(messages));
 
+  // The "new messages" line stays where the read marker stood when this
+  // conversation was opened: read once per conversation, never tracked.
+  const readAtOpen = $derived.by(() => {
+    const id = conversationId;
+    return untrack(() => getConversationReadAt(id));
+  });
+  const unreadFromId = $derived(firstUnreadId(messages, readAtOpen, getActiveUser()?.pubkey));
+
+  /**
+   * What a message shows in place of its text, if anything.
+   * @param {any} message
+   */
+  function cardOf(message) {
+    if (message.decryptFailed) return { failed: true };
+    if (isDmFileRumor(message)) return { file: true };
+    const invite = parseGroupInvite(message.content);
+    if (invite) return { invite };
+    const callInvite = parseCallInvite(message.content, location.origin);
+    return callInvite ? { callInvite } : null;
+  }
+
+  /** @param {any} message */
+  function replyTo(message) {
+    replyingTo = message;
+    messageInput?.focus();
+  }
+
   /** @param {string} pubkey */
   function getUserDisplayName(pubkey) {
     return getDisplayName(pubkey, userProfiles.get(pubkey));
@@ -302,13 +314,16 @@
   /** @type {HTMLElement} */
   let chatContainer;
   let prevMessageCount = 0;
+  let atBottom = $state(true);
+  function jumpToBottom() {
+    if (chatContainer) chatContainer.scrollTop = chatContainer.scrollHeight;
+    atBottom = true;
+  }
   $effect(() => {
     const totalCount = messages.length;
     if (chatContainer && totalCount > 0) {
       const isNewMessage = totalCount > prevMessageCount;
-      const isNearBottom =
-        chatContainer.scrollHeight - chatContainer.scrollTop - chatContainer.clientHeight < 100;
-      if (prevMessageCount === 0 || (isNewMessage && isNearBottom)) {
+      if (prevMessageCount === 0 || (isNewMessage && isNearBottom(chatContainer))) {
         requestAnimationFrame(() => {
           if (chatContainer) chatContainer.scrollTop = chatContainer.scrollHeight;
         });
@@ -317,10 +332,7 @@
     }
   });
 
-  /** @param {Event} [event] */
-  async function sendMessage(event) {
-    event?.preventDefault();
-
+  async function sendMessage() {
     const user = getActiveUser();
     if (!user || !newMessage.trim()) return;
 
@@ -448,18 +460,6 @@
     }
   }
 
-  /** Picker: insert a unicode emoji at the caret (ComposerInput renders it) */
-  function insertEmoji(/** @type {string} */ emoji) {
-    messageInput?.insert(emoji);
-    showEmojiPicker = false;
-  }
-
-  /** Picker: insert a custom emoji at the caret — shown inline as its image */
-  function insertCustomEmoji(/** @type {{ shortcode: string, url: string }} */ emoji) {
-    messageInput?.insert(emoji);
-    showEmojiPicker = false;
-  }
-
   /**
    * Get the conversation display name (other participants).
    * @returns {string}
@@ -555,241 +555,122 @@
   {/if}
 
   <!-- Messages -->
-  <div bind:this={chatContainer} class="flex-1 space-y-1 overflow-y-auto px-4 py-2">
+  <div
+    bind:this={chatContainer}
+    class="flex-1 space-y-1 overflow-y-auto px-4 py-2"
+    onscroll={() => (atBottom = isNearBottom(chatContainer))}
+  >
     {#if messages.length === 0}
       <div class="py-8 text-center text-base-content/50">
         {m.dm_no_messages()}
       </div>
     {:else}
-      {#each groupedMessages as item, i (item.type === 'separator' ? `sep-${item.date}-${i}` : item.message.id)}
-        {#if item.type === 'separator'}
-          <div class="divider text-xs text-base-content/40">{item.date}</div>
-        {:else}
-          {@const message = item.message}
-          {@const isOwnMessage = getActiveUser() && message.pubkey === getActiveUser()?.pubkey}
+      <ChatMessageList items={groupedMessages} {unreadFromId}>
+        {#snippet row(/** @type {any} */ message)}
+          {@const isOwnMessage = message.pubkey === getActiveUser()?.pubkey}
           {@const parentId = isLegacy
             ? getLegacyMessageParent(message)
             : getWrappedMessageParent(message)}
+          {@const parent = parentId ? messages.find((msg) => msg.id === parentId) : null}
+          {@const card = cardOf(message)}
+          {@const messageReactions = reactionsByTarget.get(message.id) ?? []}
           <div
-            class="group chat {isOwnMessage ? 'chat-end' : 'chat-start'}"
             use:swipeable={{
-              onSwipe: () => {
-                replyingTo = message;
-                messageInput?.focus();
-              },
+              onSwipe: () => replyTo(message),
               direction: isOwnMessage ? 'left' : 'right'
             }}
           >
-            {#if !isOwnMessage}
-              <ProfileAvatar
-                pubkey={message.pubkey}
-                profile={userProfiles.get(message.pubkey)}
-                size="sm"
-                linkToProfile
-                class="chat-image"
-              />
-            {/if}
-
-            <div class="chat-header mb-1 flex items-center gap-1 text-xs opacity-70">
-              {#if !isOwnMessage}
-                <a
-                  href={resolve(profileLink(message.pubkey))}
-                  class="font-semibold hover:underline"
-                >
-                  {getUserDisplayName(message.pubkey)}
-                </a>
-                <span>&middot;</span>
-              {/if}
-              <time datetime={new Date(message.created_at * 1000).toISOString()}>
-                {formatMessageTimestamp(message.created_at)}
-              </time>
-              <button
-                type="button"
-                onclick={() => {
-                  replyingTo = message;
-                  messageInput?.focus();
-                }}
-                class="ml-1 opacity-0 transition-opacity group-hover:opacity-70 hover:!opacity-100"
-                title="Reply"
-              >
-                <ReplyIcon class="h-3.5 w-3.5" />
-              </button>
-            </div>
-
-            <div class="chat-bubble {isOwnMessage ? 'chat-bubble-primary' : ''}">
-              {#if parentId}
-                {@const parent = messages.find((msg) => msg.id === parentId)}
-                {#if parent}
-                  <div
-                    class="mb-1 rounded border-l-2 border-primary/40 bg-base-300/50 px-2 py-1 text-xs text-base-content/70"
-                  >
-                    <span class="font-semibold">{getUserDisplayName(parent.pubkey)}</span>
-                    <p class="truncate">{parent.content}</p>
-                  </div>
-                {/if}
-              {/if}
-              {#if message.decryptFailed}
-                <span class="text-sm text-base-content/50 italic">{m.dm_decrypt_failed()}</span>
-              {:else if isDmFileRumor(message)}
-                <div data-testid="dm-file-bubble"><DmFileMessage rumor={message} /></div>
-              {:else}
-                {@const invite = parseGroupInvite(message.content)}
-                {@const callInvite = invite
-                  ? null
-                  : parseCallInvite(message.content, location.origin)}
-                {#if invite}
-                  <GroupInviteCard {invite} />
-                {:else if callInvite}
+            <ChatMessageRow
+              {message}
+              {isOwnMessage}
+              displayName={getUserDisplayName(message.pubkey)}
+              timestamp={formatMessageTimestamp(message.created_at)}
+              profile={userProfiles.get(message.pubkey)}
+              replyPreview={parent
+                ? { displayName: getUserDisplayName(parent.pubkey), content: parent.content }
+                : null}
+              onReply={replyTo}
+              replyTitle={m.groups_reply()}
+              showContent={!card}
+              reactionsEmpty={messageReactions.length === 0}
+            >
+              {#snippet attachments()}
+                {#if card?.failed}
+                  <span class="text-sm text-base-content/50 italic">{m.dm_decrypt_failed()}</span>
+                {:else if card?.file}
+                  <div data-testid="dm-file-bubble"><DmFileMessage rumor={message} /></div>
+                {:else if card?.invite}
+                  <GroupInviteCard invite={card.invite} />
+                {:else if card?.callInvite}
                   <CallInviteCard
-                    invite={callInvite}
+                    invite={card.callInvite}
                     sentAt={message.created_at}
                     peer={getHeaderPubkey()}
                   />
-                {:else}
-                  <NostrContentRenderer event={message} />
                 {/if}
-              {/if}
-            </div>
-            {#if reactionsByTarget.get(message.id)?.length}
-              <div class="mt-1 flex flex-wrap gap-1" data-testid="dm-message-reactions">
-                {#each reactionsByTarget.get(message.id) as reaction (reaction.id)}
-                  <span class="badge badge-ghost badge-sm">{reactionDisplayContent(reaction)}</span>
-                {/each}
-              </div>
-            {/if}
+              {/snippet}
+              {#snippet reactions()}
+                {#if messageReactions.length}
+                  <div class="flex flex-wrap gap-1" data-testid="dm-message-reactions">
+                    {#each messageReactions as reaction (reaction.id)}
+                      <span class="badge badge-ghost badge-sm"
+                        >{reactionDisplayContent(reaction)}</span
+                      >
+                    {/each}
+                  </div>
+                {/if}
+              {/snippet}
+            </ChatMessageRow>
           </div>
-        {/if}
-      {/each}
+        {/snippet}
+      </ChatMessageList>
+      {#if !atBottom}<ChatJumpButton onclick={jumpToBottom} />{/if}
     {/if}
   </div>
 
   <!-- Legacy (NIP-04) replies are allowed too: we send a kind-4 back so the
        correspondent's client (e.g. Primal, which only reads NIP-04) can see it.
        The insecure banner above keeps the metadata trade-off explicit. -->
-  <!-- Spacer for fixed input on mobile -->
-  <div class="h-28 shrink-0 lg:hidden"></div>
-
-  <!-- Input: fixed on mobile (above tab bar), relative on desktop -->
-  <div
-    class="fixed right-0 bottom-[4.5rem] left-0 z-40 bg-base-100 px-4 pt-2 pb-2 lg:relative lg:bottom-auto lg:z-auto lg:bg-transparent lg:pb-4"
-  >
-    {#if showEmojiPicker}
-      <div
-        class="absolute bottom-full left-4 z-10 mb-2 flex max-h-80 w-72 flex-col rounded-lg bg-base-100 shadow-xl"
-      >
-        <EmojiPicker onSelect={insertEmoji} {customEmojiSets} onSelectCustom={insertCustomEmoji} />
-      </div>
-    {/if}
-
-    {#if replyingTo}
-      <div class="flex items-center gap-2 rounded-t-2xl bg-base-200 px-4 py-2 text-sm shadow-md">
-        <ReplyIcon class="h-4 w-4 shrink-0 text-base-content/60" />
-        <span class="font-medium text-base-content/60">{getUserDisplayName(replyingTo.pubkey)}</span
-        >
-        <span class="min-w-0 flex-1 truncate text-base-content/80">{replyingTo.content}</span>
-        <button type="button" onclick={() => (replyingTo = null)} class="btn btn-ghost btn-xs">
-          ✕
-        </button>
-      </div>
-    {/if}
-
-    <form
-      onsubmit={sendMessage}
-      class="flex items-end gap-2 {replyingTo
-        ? 'rounded-t-none rounded-b-3xl'
-        : 'rounded-3xl'} bg-base-200 px-2 py-1 shadow-md data-[dragging=true]:bg-primary/10 data-[dragging=true]:ring-2 data-[dragging=true]:ring-primary"
-      data-testid="dm-composer-form"
-      use:fileDropZone={{ onFiles: sendFiles, enabled: !isLegacy && !sendingFiles }}
+  <!-- Last row of the thread's own column at every width: pinned to the
+       window it spanned the conversation list too between 768 and 1024 px,
+       and floated above a dock that an open thread hides. -->
+  <div class="shrink-0">
+    <ChatComposer
+      bind:this={messageInput}
+      bind:value={newMessage}
+      {customEmojiSets}
+      placeholder={m.dm_input_placeholder()}
+      sending={isSending}
+      onSubmit={sendMessage}
+      replyTo={replyingTo && {
+        content: replyingTo.content,
+        name: getUserDisplayName(replyingTo.pubkey)
+      }}
+      onCancelReply={() => (replyingTo = null)}
+      onAttachFiles={sendFiles}
+      pasteOnly={isLegacy}
+      uploading={sendingFiles}
+      testid="dm-input"
     >
-      <button
-        type="button"
-        onclick={() => (showEmojiPicker = !showEmojiPicker)}
-        class="btn btn-circle shrink-0 btn-ghost btn-sm"
-        title="Emoji"
-      >
-        <SmilePlusIcon class="h-5 w-5" />
-      </button>
-
-      {#if !isLegacy}
-        <input
-          bind:this={fileInput}
-          type="file"
-          multiple
-          class="hidden"
-          data-testid="dm-attach-input"
-          onchange={handleFileChange}
-        />
-        <button
-          type="button"
-          class="btn btn-circle shrink-0 btn-ghost btn-sm"
-          data-testid="dm-attach-button"
-          title={m.chat_attach_file()}
-          aria-label={m.chat_attach_file()}
-          onclick={() => fileInput?.click()}
-          disabled={sendingFiles}
-        >
-          {#if sendingFiles}
-            <span class="loading loading-xs loading-spinner"></span>
-          {:else}
-            📎
-          {/if}
-        </button>
-      {/if}
-
-      {#if callRelay}
-        <button
-          type="button"
-          class="btn btn-circle shrink-0 btn-ghost btn-sm"
-          data-testid="dm-quick-call"
-          title={m.dm_quick_call_start()}
-          aria-label={m.dm_quick_call_start()}
-          onclick={startCall}
-          disabled={startingCall}
-        >
-          {#if startingCall}
-            <span class="loading loading-xs loading-spinner"></span>
-          {:else}
-            <VideoIcon class_="h-5 w-5" title="" />
-          {/if}
-        </button>
-      {/if}
-
-      <ComposerInput
-        bind:this={messageInput}
-        bind:value={newMessage}
-        {customEmojiSets}
-        multiline
-        placeholder={m.dm_input_placeholder()}
-        disabled={isSending}
-        onfocus={() => (showEmojiPicker = false)}
-        onSubmit={() => sendMessage()}
-        onFiles={sendFiles}
-        class="min-h-[2rem] py-1.5 leading-snug"
-        testid="dm-input"
-      />
-
-      <button
-        type="submit"
-        class="btn btn-circle shrink-0 btn-sm btn-primary"
-        disabled={!newMessage.trim() || isSending}
-      >
-        {#if isSending}
-          <span class="loading loading-sm loading-spinner"></span>
-        {:else}
-          <SendIcon class="h-4 w-4" />
+      {#snippet actions()}
+        {#if callRelay}
+          <button
+            type="button"
+            class="btn btn-circle shrink-0 btn-ghost btn-sm"
+            data-testid="dm-quick-call"
+            title={m.dm_quick_call_start()}
+            aria-label={m.dm_quick_call_start()}
+            onclick={startCall}
+            disabled={startingCall}
+          >
+            {#if startingCall}
+              <span class="loading loading-xs loading-spinner"></span>
+            {:else}
+              <VideoIcon class_="h-5 w-5" title="" />
+            {/if}
+          </button>
         {/if}
-      </button>
-    </form>
+      {/snippet}
+    </ChatComposer>
   </div>
 </div>
-
-{#if showEmojiPicker}
-  <!-- svelte-ignore a11y_no_static_element_interactions -->
-  <div
-    class="fixed inset-0 z-[9]"
-    onclick={() => (showEmojiPicker = false)}
-    onkeydown={(e) => {
-      if (e.key === 'Escape') showEmojiPicker = false;
-    }}
-  ></div>
-{/if}

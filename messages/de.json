@@ -4132,6 +4132,8 @@
   "chat_thread_collapse": "Einklappen",
   "groups_join_required": "Tritt der Gruppe zuerst bei",
   "chat_jump_to_bottom": "Zum Ende springen",
+  "chat_emoji_button": "Emoji einfügen",
+  "chat_new_messages": "Neue Nachrichten",
   "chat_copy_message_link": "Nachrichtenlink kopieren",
   "chat_message_link_copied": "Nachrichtenlink kopiert",
   "chat_attach_file": "Datei anhängen",
