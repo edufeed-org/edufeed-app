@@ -34,6 +34,9 @@ vi.mock('$lib/helpers/relay-helper.js', () => ({
 }));
 
 const joined = vi.hoisted(() => ({ ids: /** @type {string[]} */ ([]), chat: false }));
+// Cuts the accounts → DM service import chain: nothing here is a wave, and
+// loading that chain under a full run outlived the test environment.
+vi.mock('$lib/helpers/waves.js', () => ({ isWave: () => false }));
 vi.mock('$lib/groups/joined-unread.svelte.js', () => ({
   unreadGroupIds: () => new Set(joined.ids),
   chatUnread: () => joined.chat

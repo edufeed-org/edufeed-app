@@ -11,6 +11,8 @@
 -->
 <script>
   import { areaUnreadState } from '$lib/concord/notifications.svelte.js';
+  import { channelUnread } from '$lib/groups/joined-unread.svelte.js';
+  import { hasUnreadChannelMention } from '$lib/groups/channel-mentions.svelte.js';
   import { relayHref, relayDisplayName } from '$lib/groups/relay-directory.js';
   import { useRelayInformation } from '$lib/groups/relay-information.svelte.js';
   import RailRelayIcon from './RailRelayIcon.svelte';
@@ -78,6 +80,14 @@
       ? 'ring-2 ring-primary ring-offset-2 ring-offset-base-200'
       : ''}"
   >
-    <RailRelayIcon relay={entry.relay} {size} />
+    <span class="relative shrink-0">
+      <RailRelayIcon relay={entry.relay} {size} />
+      <span class="absolute -top-0.5 -right-0.5">
+        <ConcordUnreadDot
+          unread={entry.rows.some((row) => channelUnread(row.pointer))}
+          mentioned={entry.rows.some((row) => hasUnreadChannelMention(row.pointer?.id))}
+        />
+      </span>
+    </span>
   </a>
 {/if}

@@ -21,6 +21,7 @@
   import InboxItem from '$lib/components/inbox/InboxItem.svelte';
   import InboxDmItem from '$lib/components/inbox/InboxDmItem.svelte';
   import Nip05ReadyRow from '$lib/components/inbox/Nip05ReadyRow.svelte';
+  import InboxUnreadChannels from '$lib/components/inbox/InboxUnreadChannels.svelte';
   import EmptyState from '$lib/components/shared/EmptyState.svelte';
   import ReadonlyNotice from '$lib/components/shared/ReadonlyNotice.svelte';
   import * as m from '$lib/paraglide/messages.js';
@@ -202,6 +203,7 @@
       <!-- Not an inbox item (the handle grant is polled, not received as an
         event) — pinned above the list, like the invites row in the dropdown. -->
       <Nip05ReadyRow class_="mb-4 rounded-lg border border-base-300" />
+      <InboxUnreadChannels />
     {/if}
   {/if}
 
