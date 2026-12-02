@@ -11,7 +11,7 @@
   import { useUserProfile } from '$lib/stores/user-profile.svelte';
   import ImageWithFallback from '$lib/components/shared/ImageWithFallback.svelte';
   import ConcordUnreadDot from '$lib/components/shared/ConcordUnreadDot.svelte';
-  import { useCommunityMention } from '$lib/groups/channel-mentions.svelte.js';
+  import { useCommunityActivity } from '$lib/groups/channel-mentions.svelte.js';
 
   /**
    * @type {{
@@ -25,8 +25,10 @@
 
   const getProfile = useUserProfile(() => pubkey);
   const profile = $derived(getProfile());
-  // "@" while one of the community's channels holds an unread mention of you.
-  const getMentioned = useCommunityMention(() => pubkey);
+  // "@" while one of the community's channels holds an unread mention of
+  // you, a dot while a channel or the chat has a message you have not seen.
+  const getActivity = useCommunityActivity(() => pubkey);
+  const activity = $derived(getActivity());
 </script>
 
 <button
@@ -50,7 +52,7 @@
       </div>
     </div>
     <span class="absolute -top-0.5 -right-0.5">
-      <ConcordUnreadDot mentioned={getMentioned()} />
+      <ConcordUnreadDot unread={activity.unread} mentioned={activity.mentioned} />
     </span>
   </span>
 </button>

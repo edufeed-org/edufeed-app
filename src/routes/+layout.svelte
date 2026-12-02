@@ -464,6 +464,10 @@
           startSystemNotifications(account.pubkey);
         }
       );
+      // Unread dots for the user's channels and community chats, app-wide.
+      import('$lib/groups/joined-unread.svelte.js').then(({ startJoinedUnread }) => {
+        startJoinedUnread(account.pubkey);
+      });
       // The rail's arrangement, encrypted to the user themselves. Wired here
       // rather than imported by the store so the store keeps no dependency on
       // the signer or the relays.
@@ -484,6 +488,9 @@
       });
       import('$lib/services/system-notifications.svelte.js').then(({ stopSystemNotifications }) => {
         stopSystemNotifications();
+      });
+      import('$lib/groups/joined-unread.svelte.js').then(({ stopJoinedUnread }) => {
+        stopJoinedUnread();
       });
       import('$lib/rail/rail-layout-sync.svelte.js').then(({ cleanupRailLayoutSync }) => {
         cleanupRailLayoutSync();

@@ -38,6 +38,7 @@
     requestChannelList
   } from '$lib/groups/group-channel-selection.svelte.js';
   import { hasUnreadChannelMention } from '$lib/groups/channel-mentions.svelte.js';
+  import { channelUnread, chatUnread } from '$lib/groups/joined-unread.svelte.js';
   import ConcordUnreadDot from '$lib/components/shared/ConcordUnreadDot.svelte';
   import ChannelRailRow from '../channels/ChannelRailRow.svelte';
   import ChannelCallRoster from '$lib/components/groups/call/ChannelCallRoster.svelte';
@@ -309,6 +310,9 @@
   >
     <Icon class_="w-5 h-5" title="" />
     <span class="min-w-0 flex-1 truncate text-left text-sm font-medium">{type.label}</span>
+    {#if type.id === 'chat' && !isActive}
+      <ConcordUnreadDot unread={chatUnread(communityEvent?.pubkey)} />
+    {/if}
     {#if restrictedTabs.has(type.id)}
       {#if accessibleTabs.has(type.id)}
         <span class="shrink-0" title={m.community_content_tab_access_granted()}>
@@ -454,8 +458,11 @@
                   onclick={() => selectGroupRow(row.pointer)}
                 >
                   {#snippet trailing()}
-                    <!-- "@" only: the inbox knows your mentions, not every message -->
-                    <ConcordUnreadDot mentioned={hasUnreadChannelMention(row.pointer?.id)} />
+                    <!-- dot: a new message (joined-unread); "@": the inbox knows a mention -->
+                    <ConcordUnreadDot
+                      unread={channelUnread(row.pointer)}
+                      mentioned={hasUnreadChannelMention(row.pointer?.id)}
+                    />
                   {/snippet}
                 </ChannelRailRow>
               {/if}

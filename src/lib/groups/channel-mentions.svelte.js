@@ -13,6 +13,8 @@ import {
   markItemsAsRead
 } from '$lib/services/inbox-service.svelte.js';
 import { unreadMentionsByGroup, communityHasMention } from './channel-mentions.js';
+import { unreadGroupIds, chatUnread } from './joined-unread.svelte.js';
+import { unique } from '$lib/helpers/unique.js';
 
 /** Channel id → unread mention/reply ids. Recomputed per read; the list is small. */
 export function getUnreadMentionsByGroup() {
@@ -25,23 +27,30 @@ export function hasUnreadChannelMention(groupId) {
 }
 
 /**
- * Whether one of a community's channels holds an unread mention of you.
+ * What is new in a community, for its rail icon: `mentioned` while one of its
+ * channels holds an unread mention of you, `unread` while one of its channels
+ * or its chat has a message you have not seen (joined-unread.svelte.js).
  * The community's kind 10222 comes from the store; it is fetched only while
- * there is an unread channel mention at all, so a quiet rail costs nothing.
+ * some channel has something new at all, so a quiet rail costs nothing.
  * Call during component init.
  * @param {() => string | null | undefined} getPubkey community pubkey
- * @returns {() => boolean}
+ * @returns {() => {mentioned: boolean, unread: boolean}}
  */
-export function useCommunityMention(getPubkey) {
+export function useCommunityActivity(getPubkey) {
   let community = $state.raw(/** @type {any} */ (null));
   let groupMetadata = $state.raw(/** @type {any[]} */ ([]));
-  const mentionedIds = $derived([...getUnreadMentionsByGroup().keys()].sort());
-  const anyMention = $derived(mentionedIds.length > 0);
+  const activeIds = $derived(
+    unique([...getUnreadMentionsByGroup().keys(), ...unreadGroupIds()]).sort()
+  );
+  // Compared by value, so a new message in an already-unread channel does not
+  // rebuild the subscriptions below.
+  const activeKey = $derived(activeIds.join('\n'));
 
-  // The mentioned channels' kind 39000s (their `parent` names the community
-  // root) — already in the store: the inbox prefetches them for its rows.
+  // The active channels' kind 39000s (their `parent` names the community
+  // root) — already in the store: the inbox prefetches them for its rows, the
+  // rail for the groups it lists.
   $effect(() => {
-    const ids = mentionedIds;
+    const ids = activeKey ? activeKey.split('\n') : [];
     groupMetadata = [];
     if (!ids.length) return;
     const sub = eventStore
@@ -66,14 +75,21 @@ export function useCommunityMention(getPubkey) {
 
   $effect(() => {
     const pubkey = getPubkey();
-    if (!pubkey || !anyMention || community) return;
+    if (!pubkey || !activeKey || community) return;
     const sub = addressLoader({ kind: 10222, pubkey, relays: getCommunikeyRelays() }).subscribe();
     return () => sub.unsubscribe();
   });
 
-  return () =>
-    Boolean(getPubkey()) &&
-    communityHasMention(community, getUnreadMentionsByGroup(), groupMetadata);
+  return () => {
+    const pubkey = getPubkey();
+    if (!pubkey) return { mentioned: false, unread: false };
+    // eslint-disable-next-line svelte/prefer-svelte-reactivity -- a fresh value per read, not state
+    const unreadChannels = new Map([...unreadGroupIds()].map((id) => [id, []]));
+    return {
+      mentioned: communityHasMention(community, getUnreadMentionsByGroup(), groupMetadata),
+      unread: chatUnread(pubkey) || communityHasMention(community, unreadChannels, groupMetadata)
+    };
+  };
 }
 
 /**

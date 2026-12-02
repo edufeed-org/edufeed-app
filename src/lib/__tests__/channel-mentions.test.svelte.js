@@ -33,7 +33,13 @@ vi.mock('$lib/helpers/relay-helper.js', () => ({
   getAllLookupRelays: () => []
 }));
 
-const { useCommunityMention, useMarkChannelMentionsRead } = await import(
+const joined = vi.hoisted(() => ({ ids: /** @type {string[]} */ ([]), chat: false }));
+vi.mock('$lib/groups/joined-unread.svelte.js', () => ({
+  unreadGroupIds: () => new Set(joined.ids),
+  chatUnread: () => joined.chat
+}));
+
+const { useCommunityActivity, useMarkChannelMentionsRead } = await import(
   '$lib/groups/channel-mentions.svelte.js'
 );
 
@@ -71,12 +77,14 @@ beforeEach(() => {
     }
   }));
   addressLoader.mockClear();
+  joined.ids = [];
+  joined.chat = false;
 });
 
-describe('useCommunityMention', () => {
+describe('useCommunityActivity', () => {
   it('is true while one of the community channels holds an unread mention', () => {
-    const { out: get, destroy } = inRoot(() => useCommunityMention(() => COMMUNITY));
-    expect(get()).toBe(true);
+    const { out: get, destroy } = inRoot(() => useCommunityActivity(() => COMMUNITY));
+    expect(get().mentioned).toBe(true);
     destroy();
   });
 
@@ -87,17 +95,17 @@ describe('useCommunityMention', () => {
         return { unsubscribe() {} };
       }
     }));
-    const { out: get, destroy } = inRoot(() => useCommunityMention(() => COMMUNITY));
-    expect(get()).toBe(false);
+    const { out: get, destroy } = inRoot(() => useCommunityActivity(() => COMMUNITY));
+    expect(get().mentioned).toBe(false);
     destroy();
-    const none = inRoot(() => useCommunityMention(() => null));
-    expect(none.out()).toBe(false);
+    const none = inRoot(() => useCommunityActivity(() => null));
+    expect(none.out()).toEqual({ mentioned: false, unread: false });
     none.destroy();
   });
 
   it('loads the community event only when there is an unread channel mention at all', () => {
     inbox.notifications = [];
-    const a = inRoot(() => useCommunityMention(() => COMMUNITY));
+    const a = inRoot(() => useCommunityActivity(() => COMMUNITY));
     expect(addressLoader).not.toHaveBeenCalled();
     a.destroy();
     inbox.notifications = [mention('m1')];
@@ -108,7 +116,7 @@ describe('useCommunityMention', () => {
         return { unsubscribe() {} };
       }
     }));
-    const b = inRoot(() => useCommunityMention(() => COMMUNITY));
+    const b = inRoot(() => useCommunityActivity(() => COMMUNITY));
     expect(addressLoader).toHaveBeenCalledWith(
       expect.objectContaining({ kind: 10222, pubkey: COMMUNITY })
     );
@@ -116,7 +124,33 @@ describe('useCommunityMention', () => {
   });
 });
 
-describe('useCommunityMention via the channel parent', () => {
+describe('useCommunityActivity: unread without a mention', () => {
+  it('is unread while one of the community channels has an unseen message', () => {
+    inbox.notifications = [];
+    joined.ids = ['chanA'];
+    const { out: get, destroy } = inRoot(() => useCommunityActivity(() => COMMUNITY));
+    expect(get()).toEqual({ mentioned: false, unread: true });
+    destroy();
+  });
+
+  it('is not unread for a channel of another community', () => {
+    inbox.notifications = [];
+    joined.ids = ['elsewhere'];
+    const { out: get, destroy } = inRoot(() => useCommunityActivity(() => COMMUNITY));
+    expect(get().unread).toBe(false);
+    destroy();
+  });
+
+  it('is unread while the community chat has an unseen message', () => {
+    inbox.notifications = [];
+    joined.chat = true;
+    const { out: get, destroy } = inRoot(() => useCommunityActivity(() => COMMUNITY));
+    expect(get()).toEqual({ mentioned: false, unread: true });
+    destroy();
+  });
+});
+
+describe('useCommunityActivity via the channel parent', () => {
   it('lights the community whose root group the mentioned channel names as parent', () => {
     const root = { kind: 10222, pubkey: COMMUNITY, tags: [['membership', 'root1', 'wss://g']] };
     const meta = {
@@ -132,8 +166,8 @@ describe('useCommunityMention via the channel parent', () => {
         return { unsubscribe() {} };
       }
     }));
-    const { out: get, destroy } = inRoot(() => useCommunityMention(() => COMMUNITY));
-    expect(get()).toBe(true);
+    const { out: get, destroy } = inRoot(() => useCommunityActivity(() => COMMUNITY));
+    expect(get().mentioned).toBe(true);
     destroy();
   });
 });

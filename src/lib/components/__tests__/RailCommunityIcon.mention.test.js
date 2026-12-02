@@ -7,9 +7,9 @@
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen } from '@testing-library/svelte';
 
-const mentioned = vi.hoisted(() => ({ value: false }));
+const mentioned = vi.hoisted(() => ({ value: false, unread: false }));
 vi.mock('$lib/groups/channel-mentions.svelte.js', () => ({
-  useCommunityMention: () => () => mentioned.value
+  useCommunityActivity: () => () => ({ mentioned: mentioned.value, unread: mentioned.unread })
 }));
 vi.mock('$lib/stores/user-profile.svelte', () => ({
   useUserProfile: () => () => ({ name: 'Edufeed' })
@@ -24,9 +24,19 @@ describe('RailCommunityIcon mention pill', () => {
     expect(screen.getByTestId('concord-mention-pill').textContent).toBe('@');
   });
 
-  it('shows nothing otherwise', () => {
+  it('shows a plain dot when a channel or the chat has a message you have not seen', () => {
     mentioned.value = false;
+    mentioned.unread = true;
     render(RailCommunityIcon, { props: { pubkey: 'd'.repeat(64) } });
     expect(screen.queryByTestId('concord-mention-pill')).toBeNull();
+    expect(screen.getByTestId('concord-unread-dot')).toBeTruthy();
+  });
+
+  it('shows nothing otherwise', () => {
+    mentioned.value = false;
+    mentioned.unread = false;
+    render(RailCommunityIcon, { props: { pubkey: 'd'.repeat(64) } });
+    expect(screen.queryByTestId('concord-mention-pill')).toBeNull();
+    expect(screen.queryByTestId('concord-unread-dot')).toBeNull();
   });
 });

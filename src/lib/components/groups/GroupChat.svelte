@@ -92,6 +92,11 @@
   import { setContext, tick, untrack } from 'svelte';
   import { updateQueryParams } from '$lib/helpers/urlParams.js';
   import { useMarkChannelMentionsRead } from '$lib/groups/channel-mentions.svelte.js';
+  import {
+    useMarkJoinedRead,
+    isChannelMuted,
+    setChannelMuted
+  } from '$lib/groups/joined-unread.svelte.js';
   import { GROUP_MEDIA_AUTH } from '$lib/groups/authed-media.js';
   import {
     saveScrollPosition,
@@ -239,6 +244,8 @@
   // Opening the channel reads its @mentions: the inbox rows and the "@" pills
   // on the rail and the channel list clear together.
   useMarkChannelMentionsRead(() => pointer?.id);
+  // …and the channel's unread dot on the rail and the community icon.
+  useMarkJoinedRead(() => ({ pointer }));
 
   /** @type {any} */ let metadata = $state(null);
   const displayTitle = $derived(metadata?.name ?? (fallbackName || pointer.id));
@@ -2134,6 +2141,17 @@
                 {m.groups_copy_link()}
               </button>
             </li>
+            {#if getActiveUser()?.pubkey}
+              <!-- No unread dot for this channel on this device; mentions still reach the inbox. -->
+              <li>
+                <button
+                  data-testid="group-mute-toggle"
+                  onclick={() => setChannelMuted(pointer, !isChannelMuted(pointer))}
+                >
+                  {isChannelMuted(pointer) ? m.groups_unmute_channel() : m.groups_mute_channel()}
+                </button>
+              </li>
+            {/if}
             {#if canWrite}
               <li>
                 <button data-testid="group-meeting-schedule" onclick={openScheduleMeeting}>
