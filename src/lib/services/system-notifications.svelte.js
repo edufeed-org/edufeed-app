@@ -1,5 +1,6 @@
 /**
- * OS-level (browser Notification API) toasts for new DMs and inbox items.
+ * OS-level (browser Notification API) toasts for new DMs, inbox items and
+ * messages in the channels and community chats the user is in.
  *
  * Foreground only: the Notification API needs a running tab, there is no
  * service-worker push behind this (see the web-push initiative for that).
@@ -31,8 +32,13 @@ import {
   isNotificationUnread,
   getInboxPubkey
 } from '$lib/services/inbox-service.svelte.js';
+import { incomingConversations } from '$lib/groups/joined-unread.svelte.js';
+import { groupHref } from '$lib/groups/groups.js';
+import { metadataName } from '$lib/groups/unlinked-groups.js';
+import { hexToNpub } from '$lib/helpers/pubkey.js';
+import { runtimeConfig } from '$lib/stores/config.svelte.js';
+import { loadUserProfile } from '$lib/loaders/profile.js';
 import { getNotificationType } from '$lib/helpers/inbox.js';
-import { getUserDisplayName } from '$lib/helpers/message-utils.js';
 import {
   shouldToast,
   notificationsSupported,
@@ -53,26 +59,58 @@ let startTime = 0;
  */
 let dmHighWater = 0;
 let inboxHighWater = 0;
+let channelHighWater = 0;
 /** Notification tag → Date.now() of the last toast (throttle). */
 // eslint-disable-next-line svelte/prefer-svelte-reactivity -- internal throttle bookkeeping, not reactive state
 let lastToastAt = new Map();
 
-/** @param {string} pubkey */
-function displayNameFor(pubkey) {
-  let profile;
+/** How long a toast waits for a name it has to look up. */
+const NAME_WAIT_MS = 3000;
+
+/**
+ * Hand over the person's (or community's) name: at once when the profile is
+ * loaded, otherwise after asking the profile relays. Never a piece of the
+ * key: without a profile it is "someone".
+ * @param {string} pubkey
+ * @param {(name: string) => void} use
+ */
+function withName(pubkey, use) {
+  /** @param {any} profile */
+  const nameOf = (profile) => profile?.display_name || profile?.name || '';
+  let known = '';
   try {
     const event = eventStore.getReplaceable(0, pubkey);
-    profile = event ? getProfileContent(event) : undefined;
+    known = event ? nameOf(getProfileContent(event)) : '';
   } catch {
-    profile = undefined;
+    known = '';
   }
-  return getUserDisplayName(pubkey, profile);
+  if (known) return use(known);
+  let done = false;
+  /** @param {string} name */
+  const finish = (name) => {
+    if (done) return;
+    done = true;
+    clearTimeout(timer);
+    use(name || m.system_notif_someone());
+  };
+  const timer = setTimeout(() => finish(''), NAME_WAIT_MS);
+  try {
+    loadUserProfile(0, pubkey).subscribe({
+      next: (profile) => finish(nameOf(profile)),
+      error: () => finish(''),
+      complete: () => finish('')
+    });
+  } catch {
+    finish('');
+  }
 }
 
 /**
  * Common gate for both sources. `surface` is the page the item lands on —
  * a visible tab already showing it gets the badge, not a toast.
- * @param {{createdAt: number, tag: string, surface: 'dm' | 'inbox'}} args
+ * A channel message has no such page test: it toasts whenever the window is
+ * hidden or not focused, like the sound, and the dot is enough otherwise.
+ * @param {{createdAt: number, tag: string, surface: 'dm' | 'inbox' | 'channel'}} args
  */
 function gate({ createdAt, tag, surface }) {
   const now = Date.now();
@@ -81,7 +119,10 @@ function gate({ createdAt, tag, surface }) {
     enabled: appSettings.systemNotificationsEnabled,
     permissionGranted: Notification.permission === 'granted',
     tabVisible: document.visibilityState === 'visible',
-    isActiveChannel: surfaceForPath(window.location.pathname) === surface,
+    isActiveChannel:
+      surface === 'channel'
+        ? document.hasFocus()
+        : surfaceForPath(window.location.pathname) === surface,
     marker: 0, // read state is checked per source before we get here
     startTime,
     lastToastAt: lastToastAt.get(tag) ?? 0,
@@ -96,7 +137,11 @@ function gate({ createdAt, tag, surface }) {
  * @param {string} href resolved app path to open on click
  */
 function show(title, body, tag, href) {
-  const notification = new Notification(title, { body, tag });
+  // The app's own icon instead of the browser's; a deployment with its own
+  // favicon shows that one.
+  const own = runtimeConfig.favicon?.png32;
+  const icon = own && own !== '/favicon-32x32.png' ? own : '/icon-192x192.png';
+  const notification = new Notification(title, { body, tag, icon });
   notification.onclick = () => {
     window.focus();
     goto(href);
@@ -124,7 +169,51 @@ function onDms(known) {
     const others = conv.participants.filter((p) => p !== myPubkey);
     const href =
       others.length === 1 ? resolve(`/c/messages?to=${others[0]}`) : resolve('/c/messages');
-    show(displayNameFor(conv.lastMessage.pubkey), m.inbox_action_dm(), tag, href);
+    withName(conv.lastMessage.pubkey, (name) => show(name, m.inbox_action_dm(), tag, href));
+  }
+}
+
+/** @param {Array<{pointer?: {id: string, relay: string}, chat?: string, at: number}>} rows */
+function onChannels(rows) {
+  const previous = channelHighWater;
+  for (const row of rows) if (row.at > channelHighWater) channelHighWater = row.at;
+  for (const row of rows) {
+    if (row.at <= previous) continue;
+    const { pointer, chat } = row;
+    const h = pointer?.id ?? chat ?? '';
+    /** @type {any} */
+    let message;
+    try {
+      message = eventStore
+        .getTimeline({ kinds: [9], '#h': [h] })
+        .find((/** @type {any} */ e) => e.created_at === row.at && e.pubkey !== myPubkey);
+    } catch {
+      message = undefined;
+    }
+    // A message that names me is an inbox item and gets that toast.
+    if (message?.tags?.some((/** @type {string[]} */ t) => t[0] === 'p' && t[1] === myPubkey))
+      continue;
+    const tag = pointer ? `channel-${pointer.id}@${pointer.relay}` : `chat-${chat}`;
+    if (!gate({ createdAt: row.at, tag, surface: 'channel' })) continue;
+    /** @param {(body: string) => void} use the body names the sender when one is known */
+    const withBody = (use) =>
+      message
+        ? withName(message.pubkey, (name) => use(m.system_notif_message_from({ name })))
+        : use(pointer ? m.system_notif_channel_message() : m.system_notif_chat_message());
+    if (pointer) {
+      let name;
+      try {
+        name = metadataName(eventStore.getTimeline({ kinds: [39000], '#d': [pointer.id] })[0]);
+      } catch {
+        name = undefined;
+      }
+      const title = name ? `#${name}` : m.system_notif_channel_fallback();
+      const href = resolve(/** @type {any} */ (groupHref(pointer)));
+      withBody((body) => show(title, body, tag, href));
+    } else if (chat) {
+      const href = resolve(`/c/${hexToNpub(chat)}?view=chat`);
+      withName(chat, (title) => withBody((body) => show(title, body, tag, href)));
+    }
   }
 }
 
@@ -179,7 +268,7 @@ function onInbox(items) {
   if (!gate({ createdAt: newest.created_at, tag: 'inbox', surface: 'inbox' })) return;
   const href = resolve('/c/inbox');
   if (fresh.length === 1) {
-    show(displayNameFor(newest.pubkey), describeInboxEvent(newest), 'inbox', href);
+    withName(newest.pubkey, (name) => show(name, describeInboxEvent(newest), 'inbox', href));
   } else {
     show(m.inbox_bell_label(), m.system_notif_inbox_many({ count: fresh.length }), 'inbox', href);
   }
@@ -207,6 +296,10 @@ export function startSystemNotifications(pubkey) {
       const items = getNotifications();
       untrack(() => onInbox(items ?? []));
     });
+    $effect(() => {
+      const rows = incomingConversations();
+      untrack(() => onChannels(rows));
+    });
   });
 }
 
@@ -217,6 +310,7 @@ export function stopSystemNotifications() {
   startTime = 0;
   dmHighWater = 0;
   inboxHighWater = 0;
+  channelHighWater = 0;
   // eslint-disable-next-line svelte/prefer-svelte-reactivity -- internal throttle bookkeeping, not reactive state
   lastToastAt = new Map();
 }

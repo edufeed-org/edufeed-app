@@ -4,6 +4,14 @@
 // reactive too (a plain closure would never re-run the effect).
 let known = $state.raw(/** @type {any[]} */ ([]));
 let notifications = $state.raw(/** @type {any[]} */ ([]));
+let incoming = $state.raw(/** @type {any[]} */ ([]));
+export function incomingConversations() {
+  return incoming;
+}
+/** @param {any[]} value */
+export function setIncoming(value) {
+  incoming = value;
+}
 /** Event ids the inbox treats as unread. */
 // eslint-disable-next-line svelte/prefer-svelte-reactivity -- test fixture, only read inside untrack()ed handlers
 export const unread = new Set();
@@ -38,6 +46,7 @@ export function isNotificationUnread(event) {
 export function reset() {
   known = [];
   notifications = [];
+  incoming = [];
   unread.clear();
   dmUnread.clear();
 }

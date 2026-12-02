@@ -118,7 +118,9 @@ vi.mock('$lib/components/shared/ProfileAvatar.svelte', () => ({ default: Stub })
 vi.mock('$lib/components/icons', () => ({
   SmilePlusIcon: Stub,
   SendIcon: Stub,
-  ReplyIcon: Stub
+  ReplyIcon: Stub,
+  BellIcon: Stub,
+  BellSlashIcon: Stub
 }));
 
 vi.mock('$lib/paraglide/messages', () => ({
@@ -129,6 +131,8 @@ vi.mock('$lib/paraglide/messages', () => ({
   chat_attach_file: () => 'Attach file',
   chat_emoji_button: () => 'Emoji',
   chat_jump_to_bottom: () => 'Jump',
+  chat_mute: () => 'Mute chat',
+  chat_unmute: () => 'Unmute chat',
   profile_avatar_fallback: () => '?'
 }));
 
@@ -162,6 +166,15 @@ describe('Chat.svelte message row rendering', () => {
   beforeEach(() => {
     _modelSubscribers = [];
     vi.clearAllMocks();
+  });
+
+  it('offers a mute button that names what a click will do', () => {
+    const { container } = render(Chat, {
+      props: { communikeyEvent: { pubkey: COMMUNITY_PUBKEY }, canPublish: true }
+    });
+    const button = container.querySelector('[data-testid="chat-mute-toggle"]');
+    expect(button?.getAttribute('aria-label')).toBe('Mute chat');
+    expect(button?.getAttribute('aria-pressed')).toBe('false');
   });
 
   it('renders a date separator per distinct day, oldest first', async () => {

@@ -16,7 +16,8 @@ const holders = vi.hoisted(() => ({
   communities: /** @type {string[]} */ ([]),
   groupsRelays: /** @type {string[]} */ ([]),
   rosters: /** @type {any[]} */ ([]),
-  rosterAsked: /** @type {any[]} */ ([])
+  rosterAsked: /** @type {any[]} */ ([]),
+  manager: /** @type {{active: any}} */ ({ active: null })
 }));
 
 vi.mock('$lib/stores/nostr-infrastructure.svelte', async () => {
@@ -25,6 +26,7 @@ vi.mock('$lib/stores/nostr-infrastructure.svelte', async () => {
   eventStore.verifyEvent = () => true;
   const { of } = await import('rxjs');
   const pool = {
+    relay: (url) => ({ url }),
     request: (relays, filter) => {
       holders.rosterAsked.push({ relays, filter });
       return filter.kinds.includes(39002) ? of(...holders.rosters) : of();
@@ -33,8 +35,8 @@ vi.mock('$lib/stores/nostr-infrastructure.svelte', async () => {
   return { eventStore, pool };
 });
 vi.mock('$lib/services/live-subscription.js', () => ({
-  openLive: (relays, filters, onValue) => {
-    const call = { relays, filters, onValue, stopped: false };
+  openLive: (relays, filters, onValue, opts) => {
+    const call = { relays, filters, onValue, opts, stopped: false };
     holders.live.push(call);
     return () => (call.stopped = true);
   }
@@ -48,7 +50,10 @@ vi.mock('$lib/stores/joined-communities-list.svelte.js', () => ({
 vi.mock('$lib/services/app-relay-service.svelte.js', () => ({
   getAppRelaysForCategory: () => ['wss://communikey.example/']
 }));
-vi.mock('$lib/stores/accounts.svelte', () => ({ manager: { active: null } }));
+vi.mock('$lib/stores/accounts.svelte', () => ({ manager: holders.manager }));
+vi.mock('$lib/groups/relay-auth.js', () => ({
+  authenticateOnce: () => Promise.resolve({ ok: true })
+}));
 vi.mock('$lib/helpers/relay-helper.js', () => ({
   getGroupsRelays: () => holders.groupsRelays
 }));
@@ -67,7 +72,10 @@ import {
   markChannelRead,
   markChatRead,
   isChannelMuted,
-  setChannelMuted
+  setChannelMuted,
+  isChatMuted,
+  setChatMuted,
+  latestIncomingAt
 } from '$lib/groups/joined-unread.svelte.js';
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 400));
@@ -85,7 +93,7 @@ const message = (h, pubkey, at = NOW) => ({
 const pointer = { id: 'allgemein', relay: RELAY };
 
 beforeEach(() => {
-  for (const event of eventStore.getTimeline({ kinds: [9] })) eventStore.remove(event);
+  for (const event of eventStore.getTimeline({ kinds: [9, 10222] })) eventStore.remove(event);
   localStorage.clear();
   holders.live = [];
   holders.groups = [pointer, { id: 'redesign', relay: RELAY }];
@@ -93,6 +101,7 @@ beforeEach(() => {
   holders.groupsRelays = [];
   holders.rosters = [];
   holders.rosterAsked = [];
+  holders.manager.active = null;
 });
 afterEach(() => stopJoinedUnread());
 
@@ -166,6 +175,35 @@ describe('joined unread', () => {
     expect(chatUnread(COMMUNITY)).toBe(false);
   });
 
+  it('reports the newest incoming message even once it is read, but not from a muted channel', async () => {
+    await start();
+    expect(latestIncomingAt()).toBe(0);
+    groupsLeg().onValue(message('allgemein', ME, NOW + 5));
+    groupsLeg().onValue(message('allgemein', OTHER, NOW + 3));
+    flushSync();
+    expect(latestIncomingAt()).toBe(NOW + 3);
+    markChannelRead(pointer);
+    flushSync();
+    expect(latestIncomingAt()).toBe(NOW + 3);
+    setChannelMuted(pointer, true);
+    flushSync();
+    expect(latestIncomingAt()).toBe(0);
+    setChannelMuted(pointer, false);
+  });
+
+  it('a muted community chat stays dark and off the unread list', async () => {
+    await start();
+    setChatMuted(COMMUNITY, true);
+    chatLeg().onValue(message(COMMUNITY, OTHER));
+    flushSync();
+    expect(isChatMuted(COMMUNITY)).toBe(true);
+    expect(chatUnread(COMMUNITY)).toBe(false);
+    expect(unreadConversations()).toEqual([]);
+    setChatMuted(COMMUNITY, false);
+    flushSync();
+    expect(chatUnread(COMMUNITY)).toBe(true);
+  });
+
   it('stop closes the streams and forgets the state', async () => {
     await start();
     groupsLeg().onValue(message('allgemein', OTHER));
@@ -203,7 +241,7 @@ describe('joined unread', () => {
       }
     ];
     await start();
-    expect(holders.rosterAsked[0]).toEqual({
+    expect(holders.rosterAsked).toContainEqual({
       relays: [RELAY],
       filter: { kinds: [39002], '#p': [ME] }
     });
@@ -213,11 +251,74 @@ describe('joined unread', () => {
     groupsLeg().onValue(message('general', OTHER));
     flushSync();
     expect(channelUnread(general)).toBe(true);
-    // Its metadata goes to the store: the `parent` tag is what lets a
-    // community's rail icon claim the channel's dot.
-    expect(holders.rosterAsked.filter((r) => r.filter.kinds[0] === 39000)).toEqual([
-      { relays: [RELAY], filter: { kinds: [39000], '#d': ['general'] } }
-    ]);
+    // Every watched channel's metadata goes to the store, each asked once:
+    // the `parent` tag lets a community's rail icon claim the channel's dot,
+    // the name is what an OS toast shows.
+    const asked = holders.rosterAsked
+      .filter((r) => r.filter.kinds[0] === 39000)
+      .flatMap((r) => r.filter['#d']);
+    expect(asked.sort()).toEqual(['allgemein', 'general', 'redesign']);
+  });
+
+  it('asks the relay of a listed channel when the deployment names no groups relay', async () => {
+    holders.rosters = [
+      {
+        kind: 39002,
+        tags: [
+          ['d', 'general'],
+          ['p', ME]
+        ]
+      }
+    ];
+    await start();
+    expect([...groupsLeg().filters[0]['#h']].sort()).toEqual(['allgemein', 'general', 'redesign']);
+  });
+
+  it('logs in to a relay that lists me as a member, even when the deployment does not name it', async () => {
+    // Without the login the relay refuses the whole request as soon as one of
+    // the channels is private, and the open channels beside it stay silent.
+    holders.manager.active = { signer: {} };
+    holders.rosters = [
+      {
+        kind: 39002,
+        tags: [
+          ['d', 'allgemein'],
+          ['p', ME]
+        ]
+      }
+    ];
+    await start();
+    await settle();
+    expect(groupsLeg().opts?.beforeReopen).toBeTypeOf('function');
+  });
+
+  it('stays anonymous on a relay that neither the deployment names nor lists me as a member', async () => {
+    holders.manager.active = { signer: {} };
+    await start();
+    await settle();
+    expect(groupsLeg().opts?.beforeReopen).toBeUndefined();
+  });
+
+  it('asks the relay a joined community keeps its members on, and fetches its definition', async () => {
+    holders.groups = [];
+    eventStore.add({
+      id: 'f'.repeat(64),
+      kind: 10222,
+      pubkey: COMMUNITY,
+      created_at: NOW,
+      tags: [['membership', 'root', 'wss://members.example']],
+      content: '',
+      sig: 'x'
+    });
+    await start();
+    expect(holders.rosterAsked).toContainEqual({
+      relays: ['wss://communikey.example/'],
+      filter: { kinds: [10222], authors: [COMMUNITY] }
+    });
+    expect(holders.rosterAsked).toContainEqual({
+      relays: ['wss://members.example/'],
+      filter: { kinds: [39002], '#p': [ME] }
+    });
   });
 
   it('lists unread channels and chats newest first, and drops them once read', async () => {

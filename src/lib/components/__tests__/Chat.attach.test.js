@@ -80,7 +80,13 @@ vi.mock('$lib/components/shared/NostrContentRenderer.svelte', () => ({ default: 
 vi.mock('$lib/components/reactions/ReactionBar.svelte', () => ({ default: Stub }));
 vi.mock('$lib/components/shared/EmojiPicker.svelte', () => ({ default: Stub }));
 vi.mock('$lib/components/shared/ProfileAvatar.svelte', () => ({ default: Stub }));
-vi.mock('$lib/components/icons', () => ({ SmilePlusIcon: Stub, SendIcon: Stub, ReplyIcon: Stub }));
+vi.mock('$lib/components/icons', () => ({
+  SmilePlusIcon: Stub,
+  SendIcon: Stub,
+  ReplyIcon: Stub,
+  BellIcon: Stub,
+  BellSlashIcon: Stub
+}));
 
 const { default: Chat } = await import('$lib/components/community/views/Chat.svelte');
 
