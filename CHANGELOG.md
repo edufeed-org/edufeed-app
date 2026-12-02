@@ -7,6 +7,44 @@ merge commits of the nostr PRs that landed since the previous tag.
 
 ## [Unreleased]
 
+## [0.19.0] - 2026-12-02
+
+Unread messages show up everywhere: dots on channels and community chats, a
+list on top of the inbox, a sound and a system notification. Notes can carry
+licensed images.
+
+### Added
+
+- Notes: "Bild auswählen…" in the note composer adds images through the
+  license dialog (upload) or from the image library, several per note. The
+  image lands in the text where the cursor was, so you can write before,
+  between and after pictures. Readers see the license badge on the images
+  of a note.
+- Channels and community chats: an unread dot on the rail icon, the channel
+  row and the section navigation, app-wide. A channel or a community chat
+  can be muted.
+- Inbox: unread channels and community chats are listed above the
+  notifications.
+- New messages: a sound plays while the window is hidden or not focused
+  (choose a sound or use your own file) and the tab title shows the unread
+  count. System notifications now also come for channel and community chat
+  messages, with the app icon and the sender's name, never the message text;
+  a mention gives one notification.
+- Chat: direct messages and community chat use the same message list, rows
+  and composer as channels, and get the "new messages" line.
+
+### Fixed
+
+- Notifications, direct messages and unread dots keep arriving after the
+  computer slept, the tab was in the background for a while or the
+  connection dropped. RSVPs and poll votes now also arrive live.
+- Direct messages: between 768 and 1024 px window width the composer no
+  longer reaches under the conversation list.
+
+### Deploy notes
+
+- No new or changed settings, no relay changes.
+
 ## [0.18.1] - 2026-11-30
 
 ### Fixed
