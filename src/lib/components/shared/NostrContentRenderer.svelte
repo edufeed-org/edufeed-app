@@ -20,6 +20,8 @@
   import MediaLightbox from './MediaLightbox.svelte';
   import MediaVideo from './MediaVideo.svelte';
   import ImageWithFallback from './ImageWithFallback.svelte';
+  import ImageLicenseByHash from './ImageLicenseByHash.svelte';
+  import { sha256FromUrl } from '$lib/helpers/sha256.js';
 
   /**
    * `markdown` is opt-in and defaults off. Seven of this component's eight
@@ -112,6 +114,17 @@
     } catch {
       return undefined;
     }
+  }
+
+  /**
+   * SHA-256 to look an image's license attestation up by. Notes only: chat
+   * uploads carry no license by design, and a lookup per chat image would be
+   * one wasted REQ each.
+   * @param {string} href
+   */
+  function licenseHashFor(href) {
+    if (event?.kind !== 1) return null;
+    return imetaFor(href)?.sha256 || sha256FromUrl(href);
   }
 
   // All post images in render order — the lightbox collection
@@ -217,7 +230,11 @@
       {#if isImageUrl(node.href)}
         {@const meta = imetaFor(node.href)}
         {@const dims = parseImetaDimensions(meta)}
-        <div class="mt-3">
+        {@const licenseHash = licenseHashFor(node.href)}
+        <!-- The badge is a sibling of the button: it is interactive itself.
+             flex: the space between the two would be a text line of its own
+             under the host's whitespace-pre-wrap. -->
+        <div class="relative mt-3 flex w-fit max-w-full">
           <button
             type="button"
             data-testid="media-image"
@@ -236,6 +253,9 @@
               class="block h-auto max-h-[480px] w-auto max-w-full rounded-xl"
             />
           </button>
+          {#if licenseHash}
+            <ImageLicenseByHash hash={licenseHash} />
+          {/if}
         </div>
       {:else if isVideoUrl(node.href)}
         {@const meta = imetaFor(node.href)}
@@ -299,32 +319,40 @@
           : ''}"
       >
         {#each node.links.slice(0, 4) as link, j (j)}
-          <button
-            type="button"
-            data-testid="media-gallery-item"
-            aria-label={m.media_image_open()}
-            class="relative block h-full w-full cursor-zoom-in overflow-hidden p-0 {count === 3 &&
-            j === 0
+          {@const licenseHash = licenseHashFor(link)}
+          <!-- the cell wraps the button so the license badge can sit beside it -->
+          <div
+            class="relative flex h-full w-full overflow-hidden {count === 3 && j === 0
               ? 'row-span-2'
               : ''}"
-            onclick={(e) => openLightbox(e, start + j)}
           >
-            <ImageWithFallback
-              src={link}
-              alt={imetaFor(link)?.alt || ''}
-              loading="lazy"
-              size="content"
-              fallbackType="generic"
-              class="h-full w-full object-cover"
-            />
-            {#if j === 3 && count > 4}
-              <span
-                data-testid="media-gallery-more"
-                class="absolute inset-0 grid place-items-center bg-black/50 text-lg font-semibold text-white"
-                >+{count - 4}</span
-              >
+            <button
+              type="button"
+              data-testid="media-gallery-item"
+              aria-label={m.media_image_open()}
+              class="relative block h-full w-full cursor-zoom-in p-0"
+              onclick={(e) => openLightbox(e, start + j)}
+            >
+              <ImageWithFallback
+                src={link}
+                alt={imetaFor(link)?.alt || ''}
+                loading="lazy"
+                size="content"
+                fallbackType="generic"
+                class="h-full w-full object-cover"
+              />
+              {#if j === 3 && count > 4}
+                <span
+                  data-testid="media-gallery-more"
+                  class="absolute inset-0 grid place-items-center bg-black/50 text-lg font-semibold text-white"
+                  >+{count - 4}</span
+                >
+              {/if}
+            </button>
+            {#if licenseHash}
+              <ImageLicenseByHash hash={licenseHash} />
             {/if}
-          </button>
+          </div>
         {/each}
       </div>
     {/if}
