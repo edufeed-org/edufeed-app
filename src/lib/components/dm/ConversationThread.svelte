@@ -631,13 +631,10 @@
   <!-- Legacy (NIP-04) replies are allowed too: we send a kind-4 back so the
        correspondent's client (e.g. Primal, which only reads NIP-04) can see it.
        The insecure banner above keeps the metadata trade-off explicit. -->
-  <!-- Spacer for fixed input on mobile -->
-  <div class="h-28 shrink-0 lg:hidden"></div>
-
-  <!-- Input: fixed on mobile (above tab bar), relative on desktop -->
-  <div
-    class="fixed right-0 bottom-[4.5rem] left-0 z-40 bg-base-100 lg:relative lg:bottom-auto lg:z-auto lg:bg-transparent"
-  >
+  <!-- Last row of the thread's own column at every width: pinned to the
+       window it spanned the conversation list too between 768 and 1024 px,
+       and floated above a dock that an open thread hides. -->
+  <div class="shrink-0">
     <ChatComposer
       bind:this={messageInput}
       bind:value={newMessage}
