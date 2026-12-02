@@ -12,7 +12,7 @@
  * the plumbing that models can't: relay subscriptions, unlock flow, read state.
  */
 import { mapEventsToStore } from 'applesauce-core/observable';
-import { filter, tap, firstValueFrom, take } from 'rxjs';
+import { filter, firstValueFrom, take } from 'rxjs';
 import { GiftWrapsModel } from 'applesauce-common/models';
 import { WrappedMessagesModel } from 'applesauce-common/models';
 import { DmConversationsModel } from '$lib/models/wrapped-dm.js';
@@ -50,6 +50,7 @@ import {
 } from '$lib/services/relay-service.svelte.js';
 import { runtimeConfig } from '$lib/stores/config.svelte.js';
 import { authenticateOnce } from '$lib/groups/relay-auth.js';
+import { openLive } from '$lib/services/live-subscription.js';
 import { classifyDmConversations } from '$lib/helpers/dm-trust.js';
 import { getMutedPubkeys, getMutedWords } from '$lib/stores/mute-list.svelte.js';
 import { parseDirectPubkeys } from '$lib/services/curated-authors-service.svelte.js';
@@ -175,6 +176,9 @@ let activePubkey = null;
 
 /** @type {import('applesauce-core/helpers/encrypted-content').EncryptedContentSigner | null} */
 let activeSigner = null;
+
+/** What a reopened gift-wrap stream asks for again: 3 days, in seconds. */
+const REOPEN_LOOKBACK = 259_200;
 
 // Plain subscriptions (not reactive)
 /** @type {{ unsubscribe: () => void }[]} */
@@ -947,32 +951,35 @@ function addRelaysToGiftWrapSub(pubkey, relays) {
  * @param {string[]} relays
  */
 function subscribeToGiftWraps(pubkey, relays) {
-  // Explicit `group(relays)` without a liveness source: on fresh login the DM
+  // One leg per relay, without a liveness source: on fresh login the DM
   // relays were *just* created when kind 10050 arrived — none are connected
   // yet — and any health filtering here would drop them all and leave the
   // subscription silent forever (applesauce v6's `ignoreOffline` did exactly
   // that; v7 replaced it with the pool's opt-in liveness, which this pool does
-  // not configure). The RelayGroup's own connection lifecycle delivers events
-  // once the sockets come up.
+  // not configure). openLive reopens a leg after an outage or a sleep; the
+  // pool alone gives up after a few seconds and new messages then only
+  // arrived with the next reload.
   // Request NIP-17 gift wraps (#p=user) plus legacy NIP-04 kind-4 DMs in both
   // directions (#p=user for inbound, authors=user for the user's own historical
   // sends from other clients). All land in the EventStore; the respective
   // applesauce models split them back out.
-  const sub = pool
-    .group(relays)
-    .subscription([
-      { kinds: [1059], '#p': [pubkey] },
-      { kinds: [4], '#p': [pubkey] },
-      { kinds: [4], authors: [pubkey] }
-    ])
-    .pipe(
-      tap({
-        error: (err) => console.warn('[dm] gift-wrap stream error', err)
-      }),
-      mapEventsToStore(eventStore)
-    )
-    .subscribe();
-  subscriptions.push(sub);
+  // A reopen asks only for the recent past, not the whole history again.
+  // Gift wraps are back-dated by up to two days (NIP-59), hence the margin.
+  const stop = openLive(
+    relays,
+    (reopened) => {
+      const recent = reopened ? { since: Math.floor(Date.now() / 1000) - REOPEN_LOOKBACK } : {};
+      return [
+        { kinds: [1059], '#p': [pubkey], ...recent },
+        { kinds: [4], '#p': [pubkey], ...recent },
+        { kinds: [4], authors: [pubkey], ...recent }
+      ];
+    },
+    (event) => {
+      if (event && typeof event === 'object' && 'id' in event) eventStore.add(event);
+    }
+  );
+  subscriptions.push({ unsubscribe: stop });
 
   // NIP-42 auth: many DM relays (e.g. auth.nostr1.com, haven.*) require AUTH
   // before they will return events. Without this, req() parks indefinitely in

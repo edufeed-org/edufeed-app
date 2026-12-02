@@ -10,6 +10,7 @@ const group = vi.hoisted(() => ({ subscription: vi.fn(() => liveSubscription) })
 const pool = vi.hoisted(() => ({ group: vi.fn(() => group) }));
 const eventStore = vi.hoisted(() => ({ add: vi.fn(), model: vi.fn(), replaceable: vi.fn() }));
 
+vi.mock('$lib/services/live-subscription.js', () => import('../__mocks__/live-subscription.js'));
 vi.mock('$lib/stores/nostr-infrastructure.svelte', () => ({ eventStore, pool }));
 vi.mock('$lib/loaders/base.js', () => ({
   timedPool: vi.fn(),

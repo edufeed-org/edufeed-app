@@ -17,6 +17,7 @@ const noopObservable = { subscribe: vi.fn(() => noopSub) };
 /** Callbacks handed to eventStore.replaceable(...).subscribe() */
 let markerCallbacks = [];
 
+vi.mock('$lib/services/live-subscription.js', () => import('../__mocks__/live-subscription.js'));
 vi.mock('$lib/stores/nostr-infrastructure.svelte', () => ({
   eventStore: {
     add: vi.fn(),

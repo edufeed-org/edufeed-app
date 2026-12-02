@@ -47,6 +47,7 @@ import { getNip05ReadyCount } from '$lib/stores/nip05-ready-alert.svelte.js';
 import { parseAddressPointerFromATag } from '$lib/helpers/nostrUtils.js';
 import { watchNewFollowers } from '$lib/services/new-followers.svelte.js';
 import { authenticateOnce } from '$lib/groups/relay-auth.js';
+import { openLive } from '$lib/services/live-subscription.js';
 import { loadProfileBadgeLists } from '$lib/loaders/profile-badges.js';
 import { eventCoordinate } from '$lib/helpers/event-address.js';
 
@@ -305,7 +306,7 @@ let readItemIds = $state.raw(new Set());
  */
 let acceptedAwardIds = $state.raw(new Set());
 
-/** @type {import('rxjs').Subscription[]} */
+/** @type {{ unsubscribe: () => void }[]} */
 let subscriptions = [];
 
 /** "X folgt dir jetzt" — stable items from the follower ledger (new-followers.svelte.js). */
@@ -499,24 +500,25 @@ export function markItemsAsRead(eventIds) {
 /**
  * Open a standing REQ for live notifications and feed the event store; the
  * TimelineModel subscription in initializeInbox() sees them like loaded ones.
- * Explicit `group(relays)` with no health filtering: on a fresh login none of
- * the relays' sockets are ready yet (see subscribeToGiftWraps in dm-service
- * for the full story).
+ * One leg per relay with no health filtering (on a fresh login none of the
+ * relays' sockets are ready yet, see subscribeToGiftWraps in dm-service), and
+ * reopened after an outage or a sleep (live-subscription.js) — the pool alone
+ * gives up after a few seconds and the bell stayed quiet until a reload.
  * @param {string[]} relays
  * @param {import('nostr-tools').Filter[]} filters
+ * @param {{beforeReopen?: (url: string) => Promise<unknown>}} [opts]
  */
-function subscribeLive(relays, filters) {
+function subscribeLive(relays, filters, opts) {
   if (!relays.length) return;
-  const sub = pool
-    .group(relays)
-    .subscription(filters)
-    .subscribe({
-      next: (event) => {
-        if (event && typeof event === 'object' && 'id' in event) eventStore.add(event);
-      },
-      error: (err) => console.warn('[inbox] live notification stream error', err)
-    });
-  subscriptions.push(sub);
+  const stop = openLive(
+    relays,
+    filters,
+    (event) => {
+      if (event && typeof event === 'object' && 'id' in event) eventStore.add(event);
+    },
+    opts
+  );
+  subscriptions.push({ unsubscribe: stop });
 }
 
 /**
@@ -536,16 +538,21 @@ function openGroupsLeg(pubkey, filters, liveSince) {
   if (!relays.length) return;
   const history = filters.map((f) => ({ ...f, limit: 50 }));
   const live = filters.map((f) => ({ ...f, since: liveSince }));
-  const read = () => {
+  /** @param {{beforeReopen?: (url: string) => Promise<unknown>}} [opts] */
+  const read = (opts) => {
     subscriptions.push(fetchEvents(relays, history).subscribe());
-    subscribeLive(relays, live);
+    subscribeLive(relays, live, opts);
   };
   read();
   const signer = manager.active?.signer;
   if (!signer) return;
   Promise.all(relays.map((url) => authenticateOnce(pool.relay(url), signer))).then((results) => {
     if (activePubkey !== pubkey) return; // inbox was cleaned up or switched user
-    if (results.some((r) => r.ok)) read();
+    // A reopened connection is unauthenticated again: the handshake first.
+    // The anonymous leg above reopens without waiting and is what brings the
+    // socket (and its challenge) back.
+    if (results.some((r) => r.ok))
+      read({ beforeReopen: (url) => authenticateOnce(pool.relay(url), signer) });
   });
 }
 
@@ -799,6 +806,10 @@ export function loadRsvpNotifications(calendarEventCoords) {
     limit: 50
   }).subscribe();
   subscriptions.push(sub);
+  // …and the ones that come in while the app is open.
+  subscribeLive(getCalendarRelays(), [
+    { kinds: [31925], '#a': calendarEventCoords, since: Math.floor(Date.now() / 1000) }
+  ]);
 
   const pubkey = activePubkey;
   const modelSub = eventStore
@@ -830,6 +841,9 @@ export function loadPollResponseNotifications(pollIds) {
     limit: 100
   }).subscribe();
   subscriptions.push(sub);
+  subscribeLive(getCommunikeyRelays(), [
+    { kinds: [1018], '#e': pollIds, since: Math.floor(Date.now() / 1000) }
+  ]);
 
   const pubkey = activePubkey;
   const modelSub = eventStore

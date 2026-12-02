@@ -19,6 +19,7 @@ import { of, Subject } from 'rxjs';
 
 const mockGetReplaceable = vi.hoisted(() => vi.fn(() => /** @type {any} */ (undefined)));
 const mockReplaceable$ = vi.hoisted(() => /** @type {{ current: any }} */ ({ current: null }));
+vi.mock('$lib/services/live-subscription.js', () => import('../__mocks__/live-subscription.js'));
 vi.mock('$lib/stores/nostr-infrastructure.svelte', () => ({
   eventStore: {
     getReplaceable: mockGetReplaceable,
@@ -150,5 +151,25 @@ describe('waitForDmRelayCheck', () => {
     cleanup();
 
     await expect(pending).resolves.toBe('idle');
+  });
+});
+
+describe('gift-wrap stream', () => {
+  it('asks for everything on the first open and only for the last three days on a reopen', async () => {
+    const { liveCalls } = /** @type {any} */ (await import('$lib/services/live-subscription.js'));
+    liveCalls.length = 0;
+    vi.useFakeTimers();
+    initializeDMs(PUBKEY, SIGNER);
+    await vi.advanceTimersByTimeAsync(0);
+
+    const call = liveCalls.find((/** @type {any} */ c) => typeof c.filters === 'function');
+    expect(call.relays).toContain('wss://mine');
+    expect(call.filters(false)).toEqual([
+      { kinds: [1059], '#p': [PUBKEY] },
+      { kinds: [4], '#p': [PUBKEY] },
+      { kinds: [4], authors: [PUBKEY] }
+    ]);
+    const since = Math.floor(Date.now() / 1000) - 259_200;
+    for (const filter of call.filters(true)) expect(filter.since).toBe(since);
   });
 });
