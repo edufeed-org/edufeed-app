@@ -6,9 +6,15 @@ import { flushSync } from 'svelte';
 
 vi.mock('$app/navigation', () => ({ goto: vi.fn() }));
 vi.mock('$app/paths', () => ({ resolve: (p) => p }));
+const store = vi.hoisted(() => ({ events: /** @type {any[]} */ ([]) }));
 vi.mock('$lib/stores/nostr-infrastructure.svelte', () => ({
-  eventStore: { getReplaceable: () => undefined }
+  eventStore: { getReplaceable: () => undefined, getTimeline: () => store.events }
 }));
+vi.mock('$lib/groups/joined-unread.svelte.js', async () => {
+  const fakes = await import('./__mocks__/system-notifications-fakes.svelte.js');
+  return { incomingConversations: fakes.incomingConversations };
+});
+vi.mock('$lib/stores/config.svelte.js', () => ({ runtimeConfig: {} }));
 // helpers/inbox.js → forms.js → event-factory.js / relay-service → relay
 // pool; cut the chain at the same boundaries the inbox-service tests use.
 vi.mock('$lib/helpers/event-factory.js', () => ({
@@ -89,6 +95,7 @@ beforeEach(() => {
   FakeNotification.permission = 'granted';
   settings.systemNotificationsEnabled = true;
   fakes.reset();
+  store.events = [];
   vi.spyOn(window, 'focus').mockImplementation(() => {});
   window.history.replaceState({}, '', '/discover');
   setVisibility('visible');
@@ -268,5 +275,81 @@ describe('inbox toasts', () => {
     flushSync();
     created[0].instance.onclick();
     expect(goto).toHaveBeenCalledWith('/c/inbox');
+  });
+});
+
+describe('channel toasts', () => {
+  const pointer = { id: 'abc123', relay: 'wss://groups.example/' };
+  const row = (offset = 10) => ({ pointer, at: NOW + offset });
+  function away() {
+    setVisibility('hidden');
+  }
+
+  it('does not toast for messages already there when the service starts', () => {
+    away();
+    fakes.setIncoming([{ pointer, at: NOW - 100 }]);
+    startSystemNotifications(ME);
+    flushSync();
+    expect(created).toHaveLength(0);
+  });
+
+  it('toasts for a fresh channel message while away, named by the channel, with the app icon', () => {
+    away();
+    store.events = [
+      {
+        kind: 39000,
+        tags: [
+          ['d', 'abc123'],
+          ['name', 'arbeitszimmer']
+        ]
+      }
+    ];
+    startSystemNotifications(ME);
+    flushSync();
+    fakes.setIncoming([row()]);
+    flushSync();
+    expect(created).toHaveLength(1);
+    expect(created[0].title).toBe('#arbeitszimmer');
+    expect(created[0].options.tag).toBe('channel-abc123@wss://groups.example/');
+    expect(created[0].options.icon).toBe('/icon-192x192.png');
+    created[0].instance.onclick();
+    expect(goto).toHaveBeenCalledWith(expect.stringContaining('/groups/'));
+  });
+
+  it('stays quiet while the window is visible and focused: the dot is enough there', () => {
+    vi.spyOn(document, 'hasFocus').mockReturnValue(true);
+    startSystemNotifications(ME);
+    flushSync();
+    fakes.setIncoming([row()]);
+    flushSync();
+    expect(created).toHaveLength(0);
+  });
+
+  it('toasts in a visible window that lost the focus', () => {
+    vi.spyOn(document, 'hasFocus').mockReturnValue(false);
+    startSystemNotifications(ME);
+    flushSync();
+    fakes.setIncoming([row()]);
+    flushSync();
+    expect(created).toHaveLength(1);
+  });
+
+  it('a community chat message opens that community chat', () => {
+    away();
+    startSystemNotifications(ME);
+    flushSync();
+    fakes.setIncoming([{ chat: THIRD, at: NOW + 10 }]);
+    flushSync();
+    expect(created).toHaveLength(1);
+    expect(created[0].options.tag).toBe(`chat-${THIRD}`);
+    created[0].instance.onclick();
+    expect(goto).toHaveBeenCalledWith(expect.stringMatching(/^\/c\/npub1.*view=chat$/));
+  });
+
+  it('a DM toast carries the app icon too', () => {
+    startSystemNotifications(ME);
+    flushSync();
+    freshDm();
+    expect(created[0].options.icon).toBe('/icon-192x192.png');
   });
 });

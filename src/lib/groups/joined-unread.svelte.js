@@ -185,16 +185,17 @@ export function startJoinedUnread(pubkey) {
       alive = false;
       for (const sub of rosterSubs) sub.unsubscribe();
     });
-    // An unread channel's metadata goes to the store, once per channel: its
-    // `parent` tag is how a community's rail icon claims the channel's dot.
+    // A watched channel's metadata goes to the store, once per channel: its
+    // `parent` tag is how a community's rail icon claims the channel's dot,
+    // and its name is what the OS toast shows the moment a message arrives.
     /** @type {string[]} */
     const metadataAsked = [];
     $effect(() => {
       /** @type {Record<string, string[]>} */
       const byRelay = {};
-      for (const { pointer } of unreadConversations()) {
-        const key = pointer && flatChannelKey(pointer);
-        if (!pointer || !key || metadataAsked.includes(key)) continue;
+      for (const pointer of watched()) {
+        const key = flatChannelKey(pointer);
+        if (!key || metadataAsked.includes(key)) continue;
         metadataAsked.push(key);
         (byRelay[pointer.relay] ??= []).push(pointer.id);
       }
@@ -452,13 +453,33 @@ export function unreadConversations() {
  * @returns {number} unix seconds, 0 when there is none
  */
 export function latestIncomingAt() {
-  if (!me) return 0;
+  return Math.max(0, ...incomingConversations().map((row) => row.at));
+}
+
+/**
+ * Every watched channel and chat that is not muted and has a message from
+ * someone else, read or not, with when the newest one arrived. The OS toasts
+ * go by this, for the same reason as the sound.
+ * @returns {Array<{pointer?: Pointer, chat?: string, at: number}>}
+ */
+export function incomingConversations() {
+  if (!me) return [];
   const muted = mutedKeys();
-  let latest = 0;
-  for (const summaries of [channelSummaries, chatSummaries])
-    for (const [key, summary] of Object.entries(summaries))
-      if (!muted.has(key)) latest = Math.max(latest, summary.latestFromOthers);
-  return latest;
+  /** @type {Array<{pointer?: Pointer, chat?: string, at: number}>} */
+  const rows = [];
+  for (const [key, summary] of Object.entries(channelSummaries)) {
+    if (muted.has(key) || !summary.latestFromOthers) continue;
+    const at = key.lastIndexOf('@');
+    rows.push({
+      pointer: { id: key.slice(0, at), relay: key.slice(at + 1) },
+      at: summary.latestFromOthers
+    });
+  }
+  for (const [key, summary] of Object.entries(chatSummaries)) {
+    if (muted.has(key) || !summary.latestFromOthers) continue;
+    rows.push({ chat: key.slice('chat:'.length), at: summary.latestFromOthers });
+  }
+  return rows;
 }
 
 /** @param {string | null | undefined} communityPubkey */

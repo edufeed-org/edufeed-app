@@ -1,5 +1,6 @@
 /**
- * OS-level (browser Notification API) toasts for new DMs and inbox items.
+ * OS-level (browser Notification API) toasts for new DMs, inbox items and
+ * messages in the channels and community chats the user is in.
  *
  * Foreground only: the Notification API needs a running tab, there is no
  * service-worker push behind this (see the web-push initiative for that).
@@ -31,6 +32,11 @@ import {
   isNotificationUnread,
   getInboxPubkey
 } from '$lib/services/inbox-service.svelte.js';
+import { incomingConversations } from '$lib/groups/joined-unread.svelte.js';
+import { groupHref } from '$lib/groups/groups.js';
+import { metadataName } from '$lib/groups/unlinked-groups.js';
+import { hexToNpub } from '$lib/helpers/pubkey.js';
+import { runtimeConfig } from '$lib/stores/config.svelte.js';
 import { getNotificationType } from '$lib/helpers/inbox.js';
 import { getUserDisplayName } from '$lib/helpers/message-utils.js';
 import {
@@ -53,6 +59,7 @@ let startTime = 0;
  */
 let dmHighWater = 0;
 let inboxHighWater = 0;
+let channelHighWater = 0;
 /** Notification tag → Date.now() of the last toast (throttle). */
 // eslint-disable-next-line svelte/prefer-svelte-reactivity -- internal throttle bookkeeping, not reactive state
 let lastToastAt = new Map();
@@ -72,7 +79,9 @@ function displayNameFor(pubkey) {
 /**
  * Common gate for both sources. `surface` is the page the item lands on —
  * a visible tab already showing it gets the badge, not a toast.
- * @param {{createdAt: number, tag: string, surface: 'dm' | 'inbox'}} args
+ * A channel message has no such page test: it toasts whenever the window is
+ * hidden or not focused, like the sound, and the dot is enough otherwise.
+ * @param {{createdAt: number, tag: string, surface: 'dm' | 'inbox' | 'channel'}} args
  */
 function gate({ createdAt, tag, surface }) {
   const now = Date.now();
@@ -81,7 +90,10 @@ function gate({ createdAt, tag, surface }) {
     enabled: appSettings.systemNotificationsEnabled,
     permissionGranted: Notification.permission === 'granted',
     tabVisible: document.visibilityState === 'visible',
-    isActiveChannel: surfaceForPath(window.location.pathname) === surface,
+    isActiveChannel:
+      surface === 'channel'
+        ? document.hasFocus()
+        : surfaceForPath(window.location.pathname) === surface,
     marker: 0, // read state is checked per source before we get here
     startTime,
     lastToastAt: lastToastAt.get(tag) ?? 0,
@@ -96,7 +108,11 @@ function gate({ createdAt, tag, surface }) {
  * @param {string} href resolved app path to open on click
  */
 function show(title, body, tag, href) {
-  const notification = new Notification(title, { body, tag });
+  // The app's own icon instead of the browser's; a deployment with its own
+  // favicon shows that one.
+  const own = runtimeConfig.favicon?.png32;
+  const icon = own && own !== '/favicon-32x32.png' ? own : '/icon-192x192.png';
+  const notification = new Notification(title, { body, tag, icon });
   notification.onclick = () => {
     window.focus();
     goto(href);
@@ -125,6 +141,39 @@ function onDms(known) {
     const href =
       others.length === 1 ? resolve(`/c/messages?to=${others[0]}`) : resolve('/c/messages');
     show(displayNameFor(conv.lastMessage.pubkey), m.inbox_action_dm(), tag, href);
+  }
+}
+
+/** @param {Array<{pointer?: {id: string, relay: string}, chat?: string, at: number}>} rows */
+function onChannels(rows) {
+  const previous = channelHighWater;
+  for (const row of rows) if (row.at > channelHighWater) channelHighWater = row.at;
+  for (const row of rows) {
+    if (row.at <= previous) continue;
+    const { pointer, chat } = row;
+    const tag = pointer ? `channel-${pointer.id}@${pointer.relay}` : `chat-${chat}`;
+    if (!gate({ createdAt: row.at, tag, surface: 'channel' })) continue;
+    if (pointer) {
+      let name;
+      try {
+        name = metadataName(eventStore.getTimeline({ kinds: [39000], '#d': [pointer.id] })[0]);
+      } catch {
+        name = undefined;
+      }
+      show(
+        name ? `#${name}` : m.system_notif_channel_fallback(),
+        m.system_notif_channel_message(),
+        tag,
+        resolve(/** @type {any} */ (groupHref(pointer)))
+      );
+    } else if (chat) {
+      show(
+        displayNameFor(chat),
+        m.system_notif_chat_message(),
+        tag,
+        resolve(`/c/${hexToNpub(chat)}?view=chat`)
+      );
+    }
   }
 }
 
@@ -207,6 +256,10 @@ export function startSystemNotifications(pubkey) {
       const items = getNotifications();
       untrack(() => onInbox(items ?? []));
     });
+    $effect(() => {
+      const rows = incomingConversations();
+      untrack(() => onChannels(rows));
+    });
   });
 }
 
@@ -217,6 +270,7 @@ export function stopSystemNotifications() {
   startTime = 0;
   dmHighWater = 0;
   inboxHighWater = 0;
+  channelHighWater = 0;
   // eslint-disable-next-line svelte/prefer-svelte-reactivity -- internal throttle bookkeeping, not reactive state
   lastToastAt = new Map();
 }

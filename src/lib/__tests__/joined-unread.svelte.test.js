@@ -251,11 +251,13 @@ describe('joined unread', () => {
     groupsLeg().onValue(message('general', OTHER));
     flushSync();
     expect(channelUnread(general)).toBe(true);
-    // Its metadata goes to the store: the `parent` tag is what lets a
-    // community's rail icon claim the channel's dot.
-    expect(holders.rosterAsked.filter((r) => r.filter.kinds[0] === 39000)).toEqual([
-      { relays: [RELAY], filter: { kinds: [39000], '#d': ['general'] } }
-    ]);
+    // Every watched channel's metadata goes to the store, each asked once:
+    // the `parent` tag lets a community's rail icon claim the channel's dot,
+    // the name is what an OS toast shows.
+    const asked = holders.rosterAsked
+      .filter((r) => r.filter.kinds[0] === 39000)
+      .flatMap((r) => r.filter['#d']);
+    expect(asked.sort()).toEqual(['allgemein', 'general', 'redesign']);
   });
 
   it('asks the relay of a listed channel when the deployment names no groups relay', async () => {
