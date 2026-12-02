@@ -58,20 +58,24 @@ const toStore = (value) => {
 
 /**
  * One stream for one groups relay. Pyramid serves closed channels only to an
- * authenticated connection and never challenges by itself, so on the
- * deployment's own groups relays the stream is opened again once the active
- * signer has authenticated (same two steps as the inbox's groups leg). Other
- * hosts are read anonymously: the app does not identify the user to them
- * unasked.
+ * authenticated connection, and refuses a whole request that names one, the
+ * open channels beside it included. So on the deployment's own groups relays
+ * and on relays that list this account as a member, the stream is opened
+ * again once the active signer has authenticated (same two steps as the
+ * inbox's groups leg). Other hosts are read anonymously: the app does not
+ * identify the user to them unasked.
  * @param {string} relay
  * @param {import('nostr-tools').Filter} filter
+ * @param {string[]} memberRelays flat relays that list this account as a member
  * @returns {() => void} stop
  */
-function openChannelStream(relay, filter) {
+function openChannelStream(relay, filter, memberRelays) {
   let stop = openLive([relay], [filter], toStore);
   let stopped = false;
   const signer = manager.active?.signer;
-  const ours = getGroupsRelays().map(flatGroupsRelay).includes(flatGroupsRelay(relay));
+  const ours = [...getGroupsRelays().map(flatGroupsRelay), ...memberRelays].includes(
+    flatGroupsRelay(relay)
+  );
   if (signer && ours) {
     const auth = () => authenticateOnce(pool.relay(relay), /** @type {any} */ (signer));
     auth()
@@ -215,8 +219,16 @@ export function startJoinedUnread(pubkey) {
         .join('\n')
     );
 
+    // A member list that arrives later reopens the streams, now logged in.
+    const memberRelaysKey = $derived(
+      unique(rosterGroups.map((g) => flatGroupsRelay(g.relay)))
+        .sort()
+        .join('\n')
+    );
+
     $effect(() => {
       void groupsKey;
+      const memberRelays = memberRelaysKey ? memberRelaysKey.split('\n') : [];
       channelSummaries = {};
       /** @type {Map<string, Pointer[]>} */
       // eslint-disable-next-line svelte/prefer-svelte-reactivity -- local grouping, not state
@@ -242,7 +254,7 @@ export function startJoinedUnread(pubkey) {
             '#h': unique(pointers.map((p) => p.id)),
             since: unreadWindowSince(markers, keys, now)
           };
-          stops.push(openChannelStream(relay, filter));
+          stops.push(openChannelStream(relay, filter, memberRelays));
           const flat = flatGroupsRelay(relay);
           const sub = eventStore.model(TimelineModel, filter).subscribe((events) => {
             // Replace this relay's channels as a whole, keep the others'.

@@ -16,7 +16,8 @@ const holders = vi.hoisted(() => ({
   communities: /** @type {string[]} */ ([]),
   groupsRelays: /** @type {string[]} */ ([]),
   rosters: /** @type {any[]} */ ([]),
-  rosterAsked: /** @type {any[]} */ ([])
+  rosterAsked: /** @type {any[]} */ ([]),
+  manager: /** @type {{active: any}} */ ({ active: null })
 }));
 
 vi.mock('$lib/stores/nostr-infrastructure.svelte', async () => {
@@ -25,6 +26,7 @@ vi.mock('$lib/stores/nostr-infrastructure.svelte', async () => {
   eventStore.verifyEvent = () => true;
   const { of } = await import('rxjs');
   const pool = {
+    relay: (url) => ({ url }),
     request: (relays, filter) => {
       holders.rosterAsked.push({ relays, filter });
       return filter.kinds.includes(39002) ? of(...holders.rosters) : of();
@@ -33,8 +35,8 @@ vi.mock('$lib/stores/nostr-infrastructure.svelte', async () => {
   return { eventStore, pool };
 });
 vi.mock('$lib/services/live-subscription.js', () => ({
-  openLive: (relays, filters, onValue) => {
-    const call = { relays, filters, onValue, stopped: false };
+  openLive: (relays, filters, onValue, opts) => {
+    const call = { relays, filters, onValue, opts, stopped: false };
     holders.live.push(call);
     return () => (call.stopped = true);
   }
@@ -48,7 +50,10 @@ vi.mock('$lib/stores/joined-communities-list.svelte.js', () => ({
 vi.mock('$lib/services/app-relay-service.svelte.js', () => ({
   getAppRelaysForCategory: () => ['wss://communikey.example/']
 }));
-vi.mock('$lib/stores/accounts.svelte', () => ({ manager: { active: null } }));
+vi.mock('$lib/stores/accounts.svelte', () => ({ manager: holders.manager }));
+vi.mock('$lib/groups/relay-auth.js', () => ({
+  authenticateOnce: () => Promise.resolve({ ok: true })
+}));
 vi.mock('$lib/helpers/relay-helper.js', () => ({
   getGroupsRelays: () => holders.groupsRelays
 }));
@@ -96,6 +101,7 @@ beforeEach(() => {
   holders.groupsRelays = [];
   holders.rosters = [];
   holders.rosterAsked = [];
+  holders.manager.active = null;
 });
 afterEach(() => stopJoinedUnread());
 
@@ -264,6 +270,31 @@ describe('joined unread', () => {
     ];
     await start();
     expect([...groupsLeg().filters[0]['#h']].sort()).toEqual(['allgemein', 'general', 'redesign']);
+  });
+
+  it('logs in to a relay that lists me as a member, even when the deployment does not name it', async () => {
+    // Without the login the relay refuses the whole request as soon as one of
+    // the channels is private, and the open channels beside it stay silent.
+    holders.manager.active = { signer: {} };
+    holders.rosters = [
+      {
+        kind: 39002,
+        tags: [
+          ['d', 'allgemein'],
+          ['p', ME]
+        ]
+      }
+    ];
+    await start();
+    await settle();
+    expect(groupsLeg().opts?.beforeReopen).toBeTypeOf('function');
+  });
+
+  it('stays anonymous on a relay that neither the deployment names nor lists me as a member', async () => {
+    holders.manager.active = { signer: {} };
+    await start();
+    await settle();
+    expect(groupsLeg().opts?.beforeReopen).toBeUndefined();
   });
 
   it('asks the relay a joined community keeps its members on, and fetches its definition', async () => {
