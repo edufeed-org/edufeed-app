@@ -19,6 +19,8 @@ import { of, Subject } from 'rxjs';
 
 const mockGetReplaceable = vi.hoisted(() => vi.fn(() => /** @type {any} */ (undefined)));
 const mockReplaceable$ = vi.hoisted(() => /** @type {{ current: any }} */ ({ current: null }));
+/** One kind 10050 request per relay url: complete() = EOSE, error() = transport failure. */
+const relayRequests = vi.hoisted(() => /** @type {Map<string, any>} */ (new Map()));
 vi.mock('$lib/services/live-subscription.js', () => import('../__mocks__/live-subscription.js'));
 vi.mock('$lib/stores/nostr-infrastructure.svelte', () => ({
   eventStore: {
@@ -31,7 +33,15 @@ vi.mock('$lib/stores/nostr-infrastructure.svelte', () => ({
   pool: {
     request: vi.fn(() => of()),
     group: vi.fn(() => ({ subscription: vi.fn(() => of()) })),
-    relay: vi.fn(() => ({ challenge$: of(null), authenticated: false }))
+    relay: vi.fn((/** @type {string} */ url) => ({
+      challenge$: of(null),
+      authenticated: false,
+      request: () => {
+        const answer = new Subject();
+        relayRequests.set(url, answer);
+        return answer;
+      }
+    }))
   }
 }));
 
@@ -75,6 +85,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   mockGetReplaceable.mockReturnValue(undefined);
   mockReplaceable$.current = new Subject();
+  relayRequests.clear();
   mockWriteRelays.current = ['wss://mine'];
   mockLookupRelays.current = ['wss://index'];
 });
@@ -85,21 +96,66 @@ afterEach(() => {
 });
 
 describe('waitForDmRelayCheck', () => {
-  it('waits out the settle window instead of reporting the interim "checking"', async () => {
+  it('concludes "absent" only once every asked relay has answered', async () => {
     vi.useFakeTimers();
     initializeDMs(PUBKEY, SIGNER);
-
-    // Let the write/read relay lookups resolve so the settle deadline is armed.
     await vi.advanceTimersByTimeAsync(0);
-    expect(getDmRelayCheckStatus()).toBe('checking');
+    expect([...relayRequests.keys()].sort()).toEqual(['wss://index', 'wss://mine']);
 
     const pending = waitForDmRelayCheck();
-    await vi.advanceTimersByTimeAsync(5000);
+    relayRequests.get('wss://index').complete();
+    expect(getDmRelayCheckStatus()).toBe('checking');
+    relayRequests.get('wss://mine').complete();
 
     await expect(pending).resolves.toBe('absent');
   });
 
-  it('resolves "present" the moment a kind 10050 arrives, without waiting out the window', async () => {
+  it('never reads a silent relay as absence, however long it takes', async () => {
+    // The indexers answered 7-13 s after the REQ on a real page load while the
+    // old 5 s clock had long declared an existing list absent.
+    vi.useFakeTimers();
+    initializeDMs(PUBKEY, SIGNER);
+    await vi.advanceTimersByTimeAsync(0);
+    relayRequests.get('wss://mine').complete();
+
+    await vi.advanceTimersByTimeAsync(60_000);
+
+    expect(getDmRelayCheckStatus()).toBe('checking');
+  });
+
+  it('counts a failed relay as no answer: absent needs at least one real one', async () => {
+    vi.useFakeTimers();
+    initializeDMs(PUBKEY, SIGNER);
+    await vi.advanceTimersByTimeAsync(0);
+
+    relayRequests.get('wss://index').error(new Error('down'));
+    relayRequests.get('wss://mine').complete();
+    expect(getDmRelayCheckStatus()).toBe('absent');
+  });
+
+  it('stays "checking" when no relay answered at all', async () => {
+    vi.useFakeTimers();
+    initializeDMs(PUBKEY, SIGNER);
+    await vi.advanceTimersByTimeAsync(0);
+
+    relayRequests.get('wss://index').error(new Error('down'));
+    relayRequests.get('wss://mine').error(new Error('down'));
+    expect(getDmRelayCheckStatus()).toBe('checking');
+  });
+
+  it('puts the answer of a probed relay into the store', async () => {
+    const { eventStore } = /** @type {any} */ (
+      await import('$lib/stores/nostr-infrastructure.svelte')
+    );
+    vi.useFakeTimers();
+    initializeDMs(PUBKEY, SIGNER);
+    await vi.advanceTimersByTimeAsync(0);
+
+    relayRequests.get('wss://index').next(dmRelayList());
+    expect(eventStore.add).toHaveBeenCalledWith(dmRelayList());
+  });
+
+  it('resolves "present" the moment a kind 10050 arrives, without waiting for the relays', async () => {
     vi.useFakeTimers();
     initializeDMs(PUBKEY, SIGNER);
     await vi.advanceTimersByTimeAsync(0);
@@ -115,7 +171,8 @@ describe('waitForDmRelayCheck', () => {
     vi.useFakeTimers();
     initializeDMs(PUBKEY, SIGNER);
     await vi.advanceTimersByTimeAsync(0);
-    await vi.advanceTimersByTimeAsync(5000);
+    relayRequests.get('wss://index').complete();
+    relayRequests.get('wss://mine').complete();
     expect(getDmRelayCheckStatus()).toBe('absent');
 
     // No timer advance: an already-settled verdict must not make a caller wait.
@@ -127,8 +184,8 @@ describe('waitForDmRelayCheck', () => {
   });
 
   it('gives up with the interim verdict when the check never settles', async () => {
-    // Neither write relays nor indexers to query, so dm-service deliberately
-    // never arms the settle deadline — it cannot conclude absence. A caller
+    // Neither write relays nor indexers to query, so nothing can answer and
+    // dm-service cannot conclude absence. A caller
     // must not hang on that forever; it gets 'checking' and declines to write.
     vi.useFakeTimers();
     mockWriteRelays.current = [];
