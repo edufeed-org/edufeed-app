@@ -121,7 +121,19 @@ describe('isLearningFeedEvent', () => {
     const pub = (/** @type {string[][]} */ ...tags) => ({ kind: 30040, tags });
     const title = ['title', 'T'];
     const lang = ['inLanguage', 'de'];
-    expect(isLearningFeedEvent({ kind: 30142, tags: [] })).toBe(true);
+    expect(isLearningFeedEvent({ kind: 30142, tags: [['name', 'Bruchrechnen']] })).toBe(true);
+    // another app's kind 30142 (d = "nova-username", no AMB name) is not a resource
+    expect(
+      isLearningFeedEvent({
+        kind: 30142,
+        tags: [
+          ['d', 'nova-username'],
+          ['n', 'bob1']
+        ]
+      })
+    ).toBe(false);
+    expect(isLearningFeedEvent({ kind: 30142, tags: [['name', ' ']] })).toBe(false);
+    expect(isLearningFeedEvent({ kind: 30142 })).toBe(false);
     expect(isLearningFeedEvent(pub(title, ['type', 'academic'], lang))).toBe(true);
     expect(isLearningFeedEvent(pub(title, ['type', 'book'], lang))).toBe(true);
     // xray web capture, graph data, foreign book, empty values
