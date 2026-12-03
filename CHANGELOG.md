@@ -7,6 +7,15 @@ merge commits of the nostr PRs that landed since the previous tag.
 
 ## [Unreleased]
 
+## [0.19.1] - 2026-12-03
+
+### Fixed
+
+- Termi no longer shows "Direktnachrichten einrichten" to accounts that
+  already have a DM relay list. The check used to give up after 5 seconds;
+  it now waits for the relays' answers, and with no answer at all it shows
+  nothing and never publishes a default list over an existing one.
+
 ## [0.19.0] - 2026-12-02
 
 Unread messages show up everywhere: dots on channels and community chats, a
