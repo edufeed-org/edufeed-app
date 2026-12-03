@@ -38,10 +38,10 @@ export const DISCOVER_LEARNING_KINDS = Object.freeze([30142, 30040]);
  * @returns {boolean}
  */
 export function isLearningFeedEvent(event) {
-  if (event.kind !== 30040) return true;
-  return ['title', 'type', 'inLanguage'].every((name) =>
-    event.tags?.some((t) => t[0] === name && t[1])
-  );
+  // Kind 30142 is not exclusive either: another app stores usernames in it
+  // (d = "nova-username"). AMB requires `name`; without one the card is blank.
+  const required = event.kind === 30040 ? ['title', 'type', 'inLanguage'] : ['name'];
+  return required.every((name) => event.tags?.some((t) => t[0] === name && t[1]?.trim()));
 }
 
 /** Content types that are merged into the "All" feed. */
