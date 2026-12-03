@@ -587,12 +587,52 @@ describe('CommunityAMBResourceModel', () => {
     expect(result[0]).toHaveProperty('name');
   });
 
+  it('drops kind 30142 events without a name (another app uses the kind)', () => {
+    const foreign = mockEvent({
+      id: 'nova-direct',
+      kind: 30142,
+      tags: [
+        ['h', COMMUNITY_PUBKEY],
+        ['d', 'nova-username']
+      ]
+    });
+    const foreignShared = mockEvent({
+      id: 'nova-shared',
+      kind: 30142,
+      tags: [['d', 'nova-username']]
+    });
+    const repost = mockEvent({
+      kind: 16,
+      tags: [
+        ['h', COMMUNITY_PUBKEY],
+        ['e', 'nova-shared']
+      ]
+    });
+    const store = createMockEventStore({
+      direct: [foreign],
+      shares: [],
+      reposts: [repost],
+      all: [foreign, foreignShared]
+    });
+
+    /** @type {any} */
+    let result;
+    CommunityAMBResourceModel(COMMUNITY_PUBKEY)(/** @type {any} */ (store)).subscribe(
+      (items) => (result = items)
+    );
+
+    expect(result).toEqual([]);
+  });
+
   it('resolves shared AMB resources via targeted publications', () => {
     const resource = mockEvent({
       id: 'amb-shared',
       kind: 30142,
       pubkey: 'author1',
-      tags: [['d', 'shared-res']]
+      tags: [
+        ['d', 'shared-res'],
+        ['name', 'Shared']
+      ]
     });
     const share = mockEvent({
       kind: 30222,
@@ -624,7 +664,10 @@ describe('CommunityAMBResourceModel', () => {
       id: 'amb-reposted',
       kind: 30142,
       pubkey: 'author1',
-      tags: [['d', 'reposted-res']]
+      tags: [
+        ['d', 'reposted-res'],
+        ['name', 'Shared']
+      ]
     });
     const repost = mockEvent({
       kind: 16,
