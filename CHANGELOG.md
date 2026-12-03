@@ -7,6 +7,15 @@ merge commits of the nostr PRs that landed since the previous tag.
 
 ## [Unreleased]
 
+## [0.19.2] - 2026-12-03
+
+### Fixed
+
+- "Untitled Resource" cards by "Deleted account" no longer appear on the
+  learning tab of /discover. Another app stores usernames in the same event
+  kind (30142) on public relays; the learning feed now shows only resources
+  that carry a name.
+
 ## [0.19.1] - 2026-12-03
 
 ### Fixed
