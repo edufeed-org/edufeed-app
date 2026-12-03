@@ -125,9 +125,10 @@ const INITIAL_FETCH_DEADLINE_MS = 8000;
 /**
  * Settle-aware status of the user's own kind 10050 DM relay list lookup.
  * - 'idle'     : not checked (logged out, or nowhere to query)
- * - 'checking' : loaders fired, awaiting a 10050 or the settle deadline
+ * - 'checking' : relays asked, awaiting a 10050 or every relay's answer
  * - 'present'  : a kind 10050 exists for the user
- * - 'absent'   : settle deadline elapsed with no 10050 found
+ * - 'absent'   : every asked relay answered or failed, at least one answered,
+ *                and none had a 10050
  *
  * Drives the Termi assistant's dm hint. We only conclude 'absent' after querying the user's
  * own NIP-65 write relays + identity indexers (both gate-bypassing) and giving
@@ -137,10 +138,15 @@ const INITIAL_FETCH_DEADLINE_MS = 8000;
  * @type {'idle' | 'checking' | 'present' | 'absent'}
  */
 let dmRelayCheckStatus = $state('idle');
-/** @type {ReturnType<typeof setTimeout> | null} */
-let dmRelayCheckTimer = null;
-/** How long to wait for the user's 10050 before declaring it absent. */
-const DM_RELAY_CHECK_SETTLE_MS = 5000;
+/**
+ * The current session's own kind 10050 requests, one per relay. A clock is no
+ * evidence: the indexers answered 7-13 s after the REQ on a real page load
+ * while a 5 s timer had already declared an existing list absent (laoc,
+ * 2026-12-03). `armed` = the write relays are known and asked too.
+ * @typedef {{ asked: string[], pending: number, answered: number, armed: boolean }} DmRelayProbe
+ * @type {DmRelayProbe | null}
+ */
+let dmRelayProbe = null;
 /** Give the contact-list load this long before shelving strangers as requests. */
 const FOLLOWS_SETTLE_MS = 8000;
 /**
@@ -367,12 +373,12 @@ function releaseDmRelayCheckWaiters() {
  *
  * Resolves with the verdict at hand: 'present'/'absent' once concluded, 'idle'
  * when there is no session to conclude anything about, and 'checking' if the
- * check is still open when `timeoutMs` runs out (the deadline is deliberately
- * never armed when there was nowhere to query, so this can happen).
+ * check is still open when `timeoutMs` runs out (a relay that has not answered
+ * yet, or nowhere to query, keeps it open — so this can happen).
  *
  * @param {object} [opts]
  * @param {number} [opts.timeoutMs] - Cap on the wait. Default comfortably
- *   exceeds the settle window plus the relay lookups that precede it.
+ *   exceeds what healthy relays need to answer.
  * @returns {Promise<'idle' | 'checking' | 'present' | 'absent'>}
  */
 export function waitForDmRelayCheck({ timeoutMs = 15000 } = {}) {
@@ -391,13 +397,62 @@ export function waitForDmRelayCheck({ timeoutMs = 15000 } = {}) {
 }
 
 /**
- * Conclude the DM-relay check after the settle window: 'present' if a kind
- * 10050 landed in the store, otherwise 'absent'. Guarded against stale fires
- * from a session that has since switched.
+ * Ask each relay itself for the user's kind 10050, outside the batched address
+ * loader: its stages end on a timeout that looks like "nothing found". Events
+ * go to the store; the verdict waits for the answers.
+ * @param {string} pubkey
+ * @param {string[]} relays
+ */
+function probeDmRelayList(pubkey, relays) {
+  const probe = dmRelayProbe;
+  if (!probe) return;
+  for (const url of relays) {
+    if (probe.asked.includes(url)) continue;
+    probe.asked.push(url);
+    probe.pending++;
+    /** @param {boolean} answered EOSE; an error or timeout says nothing */
+    const done = (answered) => {
+      probe.pending--;
+      if (answered) probe.answered++;
+      maybeSettleDmRelayCheck(pubkey, probe);
+    };
+    try {
+      subscriptions.push(
+        pool
+          .relay(url)
+          .request({ kinds: [10050], authors: [pubkey] })
+          .subscribe({
+            next: (/** @type {any} */ event) => eventStore.add(event),
+            error: () => done(false),
+            complete: () => done(true)
+          })
+      );
+    } catch {
+      done(false);
+    }
+  }
+}
+
+/**
+ * Conclude once every asked relay has answered or failed. With no real answer
+ * at all the check stays 'checking': the hint stays hidden and nothing is
+ * backfilled over a list we could not see.
+ * shortcut: one EOSE beside failed relays is enough for 'absent'; raise the bar
+ * (majority, or the write relays) if a false hint shows up again.
+ * @param {string} pubkey
+ * @param {DmRelayProbe} probe
+ */
+function maybeSettleDmRelayCheck(pubkey, probe) {
+  if (probe !== dmRelayProbe || !probe.armed || probe.pending > 0 || probe.answered === 0) return;
+  settleDmRelayCheck(pubkey);
+}
+
+/**
+ * 'present' if a kind 10050 landed in the store, otherwise 'absent'. Guarded
+ * against stale fires from a session that has since switched.
  * @param {string} pubkey
  */
 function settleDmRelayCheck(pubkey) {
-  dmRelayCheckTimer = null;
   if (activePubkey !== pubkey) return;
   if (dmRelayCheckStatus !== 'checking') return;
   // Gate on relay COUNT, not mere existence: an empty 10050 (e.g. after removing
@@ -681,12 +736,11 @@ export function initializeDMs(pubkey, signer) {
   }, INITIAL_FETCH_DEADLINE_MS);
 
   // Begin the DM-relay self-check. Settles to 'present'/'absent' once a 10050
-  // arrives (2c) or the deadline elapses (armed in 2b once relays resolve).
+  // arrives (2c) or every asked relay has answered (probeDmRelayList).
   dmRelayCheckStatus = 'checking';
-  if (dmRelayCheckTimer) {
-    clearTimeout(dmRelayCheckTimer);
-    dmRelayCheckTimer = null;
-  }
+  /** @type {DmRelayProbe} */
+  const probe = { asked: [], pending: 0, answered: 0, armed: false };
+  dmRelayProbe = probe;
 
   // 1. Set up encrypted content persistence (survives page reloads)
   persistCleanup = persistEncryptedContent(eventStore, dmContentCache);
@@ -710,6 +764,7 @@ export function initializeDMs(pubkey, signer) {
       relays: lookupRelays
     }).subscribe();
     subscriptions.push(relayLoadSub);
+    probeDmRelayList(pubkey, lookupRelays);
   }
 
   // 2b. Subscribe immediately to NIP-65 read + write + app fallback relays —
@@ -747,16 +802,11 @@ export function initializeDMs(pubkey, signer) {
       subscriptions.push(writeRelay10050Sub);
     }
 
-    // Arm the settle deadline only once we know we actually queried somewhere.
-    // If neither write relays nor indexers are available, we can't conclude
-    // absence — leave status 'checking' so the hint stays hidden.
-    if (
-      dmRelayCheckStatus === 'checking' &&
-      !dmRelayCheckTimer &&
-      (writeRelays.length > 0 || lookupRelays.length > 0)
-    ) {
-      dmRelayCheckTimer = setTimeout(() => settleDmRelayCheck(pubkey), DM_RELAY_CHECK_SETTLE_MS);
-    }
+    // The verdict needs the write relays' answers too; with no relay to ask
+    // at all the status stays 'checking' and the hint hidden.
+    probeDmRelayList(pubkey, writeRelays);
+    probe.armed = true;
+    maybeSettleDmRelayCheck(pubkey, probe);
   })();
 
   // 2c. Watch kind 10050; merge any additional relays into the gift-wrap union.
@@ -765,14 +815,10 @@ export function initializeDMs(pubkey, signer) {
     const newRelays = getDmRelaysFromEvent(event);
     // Only a 10050 that actually lists relays satisfies the self-check. An empty
     // one leaves the user unreachable, so we leave the status 'checking' and let
-    // the settle timer conclude 'absent' (matches settleDmRelayCheck and
+    // the relays' answers conclude 'absent' (matches settleDmRelayCheck and
     // ensureDmRelayList, which now both gate on relay count, not existence).
     if (newRelays.length === 0) return;
     dmRelayCheckStatus = 'present';
-    if (dmRelayCheckTimer) {
-      clearTimeout(dmRelayCheckTimer);
-      dmRelayCheckTimer = null;
-    }
     releaseDmRelayCheckWaiters();
     hasDedicatedDmRelays = true;
     const additions = newRelays.filter((r) => !subscribedRelays.has(r));
@@ -923,10 +969,7 @@ export function cleanup() {
     initialFetchDeadlineTimer = null;
   }
   initialFetchInProgress = false;
-  if (dmRelayCheckTimer) {
-    clearTimeout(dmRelayCheckTimer);
-    dmRelayCheckTimer = null;
-  }
+  dmRelayProbe = null;
   dmRelayCheckStatus = 'idle';
   // Nothing more will ever be concluded for this session — a waiter left
   // parked here would hang until its own timeout.
