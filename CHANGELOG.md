@@ -7,6 +7,14 @@ merge commits of the nostr PRs that landed since the previous tag.
 
 ## [Unreleased]
 
+## [0.19.3] - 2026-12-03
+
+### Fixed
+
+- A kind 30142 event without a name is no longer treated as a learning
+  resource in a community's learning view, and its detail page shows the
+  generic event view instead of an empty resource page.
+
 ## [0.19.2] - 2026-12-03
 
 ### Fixed
