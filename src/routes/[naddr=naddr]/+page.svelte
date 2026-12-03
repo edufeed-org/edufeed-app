@@ -9,6 +9,7 @@
   import NIP51ListDetailView from '$lib/components/shared/NIP51ListDetailView.svelte';
   import ReaderView from '$lib/components/bookmarks/ReaderView.svelte';
   import GenericEventView from '$lib/components/shared/GenericEventView.svelte';
+  import { isLearningFeedEvent } from '$lib/helpers/discover-content-types.js';
   import BookmarkItem from '$lib/components/bookmarks/BookmarkItem.svelte';
   import { ExternalLinkIcon } from '$lib/components/icons';
   import { formatAMBResource } from '$lib/helpers/educational';
@@ -41,8 +42,9 @@
       };
     }
 
-    // AMB educational resource (kind 30142)
-    if (data.kind === 30142) {
+    // AMB educational resource (kind 30142). Without a name it is another
+    // app's use of the kind and falls through to the generic view.
+    if (data.kind === 30142 && isLearningFeedEvent(data.event)) {
       return {
         type: 'amb',
         event: data.event,

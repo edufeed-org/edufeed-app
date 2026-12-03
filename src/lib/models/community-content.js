@@ -12,6 +12,7 @@ import { map } from 'rxjs/operators';
 import { TimelineModel } from 'applesauce-core/models';
 import { getTagValue } from 'applesauce-core/helpers';
 import { formatAMBResource } from '$lib/helpers/educational/index.js';
+import { isLearningFeedEvent } from '$lib/helpers/discover-content-types.js';
 import { getCalendarEventMetadata } from '$lib/helpers/eventUtils';
 
 /**
@@ -20,11 +21,12 @@ import { getCalendarEventMetadata } from '$lib/helpers/eventUtils';
  * @param {number[]} contentKinds - Event kinds for this content type
  * @param {Object} [options]
  * @param {(event: any) => any} [options.transform] - Optional transform per event
+ * @param {(event: any) => boolean} [options.accept] - Events failing it are neither listed nor resolved
  * @returns {(communityPubkey: string) => (eventStore: any) => import('rxjs').Observable<any[]>}
  */
 export function createCommunityContentModel(contentKinds, options = {}) {
   const kTagStrings = contentKinds.map(String);
-  const { transform } = options;
+  const { transform, accept = () => true } = options;
 
   return function (communityPubkey) {
     return (eventStore) => {
@@ -61,6 +63,7 @@ export function createCommunityContentModel(contentKinds, options = {}) {
           // Build lookup map by ID and address
           const lookup = new Map();
           for (const event of allEvents || []) {
+            if (!accept(event)) continue;
             lookup.set(event.id, event);
             const dTag = getTagValue(event, 'd');
             if (dTag) {
@@ -91,6 +94,7 @@ export function createCommunityContentModel(contentKinds, options = {}) {
 
           // Add direct events first (highest priority)
           for (const event of directEvents) {
+            if (!accept(event)) continue;
             resultMap.set(event.id, fmt(event));
             bumpActivity(event.id, event.created_at);
           }
@@ -155,7 +159,9 @@ export const CommunityBoardModel = createCommunityContentModel([30301]);
 
 /** Community AMB resource model for kind 30142 educational content */
 export const CommunityAMBResourceModel = createCommunityContentModel([30142], {
-  transform: formatAMBResource
+  transform: formatAMBResource,
+  // another app uses kind 30142 too; an AMB resource has a name
+  accept: isLearningFeedEvent
 });
 
 /** Community calendar event model for kinds 31922/31923 */
