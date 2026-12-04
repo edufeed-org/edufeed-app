@@ -69,7 +69,7 @@ vi.mock('applesauce-common/helpers/groups', () => ({
   getPublicGroups: () => []
 }));
 
-import { useMyGroups } from '$lib/groups/unlinked-groups.svelte.js';
+import { useMyGroups, _resetGroupsListAskForTesting } from '$lib/groups/unlinked-groups.svelte.js';
 
 function mountHook() {
   const cleanup = $effect.root(() => {
@@ -87,6 +87,13 @@ describe('useMyGroups relay set', () => {
     holders.requestedRelays = [];
     holders.writeRelays = [];
     holders.writeRelaysError = null;
+    _resetGroupsListAskForTesting();
+  });
+
+  it('asks the relays once however many surfaces mount the hook', () => {
+    const cleanups = [mountHook(), mountHook(), mountHook(), mountHook(), mountHook()];
+    expect(holders.requestedRelays).toHaveLength(1);
+    cleanups.forEach((cleanup) => cleanup());
   });
 
   it('asks the lookup relays, not just the fallback list', () => {
