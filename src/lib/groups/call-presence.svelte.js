@@ -23,13 +23,21 @@ export function useCallPresence(getPointer) {
   let answered = $state(false);
   const getUser = useActiveUser();
 
-  // The standing 39004 watch for the current pointer.
-  $effect(() => {
+  // Relay + room as ONE string: a caller that rebuilds an equal `{id, relay}`
+  // on every re-render must not restart the watch (a chat page did, once per
+  // incoming message: 400+ REQs within a second).
+  const key = $derived.by(() => {
     const pointer = getPointer();
+    return pointer?.id && pointer.relay ? `${normalizeURL(pointer.relay)}\n${pointer.id}` : '';
+  });
+
+  // The standing 39004 watch for the current room.
+  $effect(() => {
+    const [relay, id] = key.split('\n');
     participants = [];
     answered = false;
-    if (!pointer?.id || !pointer.relay) return;
-    return watchRelayCalls(normalizeURL(pointer.relay), [pointer.id], {
+    if (!id) return;
+    return watchRelayCalls(relay, [id], {
       getSigner: () => getUser()?.signer,
       onParticipants: (_id, pubkeys) => {
         participants = pubkeys;
