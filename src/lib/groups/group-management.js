@@ -152,13 +152,11 @@ export function buildDeleteGroupTemplate(groupId) {
 /**
  * NIP-29 delete-event (9005): an admin removes someone else's event from the
  * group. The relay drops it from its store; clients drop it from view.
- * @param {string} groupId @param {string} eventId
+ * Several ids make one event (the relay deletes every `e` tag).
+ * @param {string} groupId @param {string | string[]} eventIds
  */
-export function buildDeleteEventTemplate(groupId, eventId) {
-  return template(DELETE_EVENT_KIND, [
-    ['h', groupId],
-    ['e', eventId]
-  ]);
+export function buildDeleteEventTemplate(groupId, eventIds) {
+  return template(DELETE_EVENT_KIND, [['h', groupId], ...[eventIds].flat().map((id) => ['e', id])]);
 }
 
 /**

@@ -191,6 +191,7 @@
   import { toArray } from 'rxjs/operators';
   import { stashExport } from '$lib/webxdc/export-share.js';
   import { runtimeConfig } from '$lib/stores/config.svelte.js';
+  import { formatMessagesForCopy } from '$lib/helpers/chat-selection.js';
   import { showToast } from '$lib/helpers/toast';
   import { groupHref } from '$lib/groups/groups.js';
   import {
@@ -1659,24 +1660,58 @@
     }
   }
 
-  // NIP-29 moderation: the message an admin asked to delete, pending the
-  // confirm dialog below. `$state.raw` — a whole applesauce event, never
+  // Multi-selection in the timeline: ids ticked for a bulk copy / delete.
+  // There is no separate mode flag — a selection exists while a ticked
+  // message is still on screen, so one deleted meanwhile just drops out.
+  /** @type {Set<string>} */
+  let selectedIds = $state.raw(new Set());
+  const selectedMessages = $derived(threads.timeline.filter((msg) => selectedIds.has(msg.id)));
+  const selecting = $derived(selectedMessages.length > 0);
+
+  /** @param {any} message */
+  function toggleSelected(message) {
+    const ids = selectedMessages.map((msg) => msg.id);
+    selectedIds = new Set(
+      ids.includes(message.id) ? ids.filter((id) => id !== message.id) : [...ids, message.id]
+    );
+  }
+
+  function copySelected() {
+    const text = formatMessagesForCopy(selectedMessages, (msg) => ({
+      name: getUserDisplayName(msg.pubkey, getProfiles().get(msg.pubkey)),
+      time: formatMessageTimestamp(msg.created_at),
+      text: quoteText(msg)
+    }));
+    navigator.clipboard.writeText(text).then(() => {
+      showToast(m.toast_copied(), 'info');
+      selectedIds = new Set();
+    });
+  }
+
+  // NIP-29 moderation: the messages an admin asked to delete, pending the
+  // confirm dialog below. `$state.raw` — whole applesauce events, never
   // deep-proxied (same reasoning as replyTo).
-  /** @type {any} */
-  let deleteTarget = $state.raw(null);
+  /** @type {any[]} */
+  let deleteTargets = $state.raw([]);
   let deleting = $state(false);
 
   async function confirmDeleteMessage() {
-    const target = deleteTarget;
-    if (!target || deleting) return;
+    const targets = deleteTargets;
+    if (!targets.length || deleting) return;
     deleting = true;
     try {
-      const signed = await signAndPublish(buildDeleteEventTemplate(pointer.id, target.id));
+      const signed = await signAndPublish(
+        buildDeleteEventTemplate(
+          pointer.id,
+          targets.map((msg) => msg.id)
+        )
+      );
       // Into the store like every other publish here: the deletions model
-      // above picks it up and the row disappears without waiting for the
+      // above picks it up and the rows disappear without waiting for the
       // relay to echo the 9005 back.
       eventStore.add(signed);
-      deleteTarget = null;
+      deleteTargets = [];
+      selectedIds = new Set();
     } catch (err) {
       console.error('group message delete failed', err);
       showToast(m.groups_message_delete_failed(), 'error');
@@ -2318,14 +2353,21 @@
     </div>
   {/if}
 
-  {#if deleteTarget}
+  {#if deleteTargets.length}
     <div class="modal-open modal" role="dialog">
       <div class="modal-box max-w-sm">
-        <h3 class="text-sm font-bold">{m.groups_message_delete_confirm_title()}</h3>
-        <p class="py-2 text-xs opacity-70">{m.groups_message_delete_confirm_body()}</p>
-        <p class="truncate rounded bg-base-200 px-2 py-1 text-xs">{deleteTarget.content}</p>
+        {#if deleteTargets.length === 1}
+          <h3 class="text-sm font-bold">{m.groups_message_delete_confirm_title()}</h3>
+          <p class="py-2 text-xs opacity-70">{m.groups_message_delete_confirm_body()}</p>
+          <p class="truncate rounded bg-base-200 px-2 py-1 text-xs">{deleteTargets[0].content}</p>
+        {:else}
+          <h3 class="text-sm font-bold">
+            {m.groups_messages_delete_confirm_title({ count: deleteTargets.length })}
+          </h3>
+          <p class="py-2 text-xs opacity-70">{m.groups_messages_delete_confirm_body()}</p>
+        {/if}
         <div class="modal-action">
-          <button class="btn btn-ghost btn-sm" onclick={() => (deleteTarget = null)}
+          <button class="btn btn-ghost btn-sm" onclick={() => (deleteTargets = [])}
             >{m.common_cancel()}</button
           >
           <button
@@ -2389,7 +2431,11 @@
       {onReply}
       replyTitle={m.groups_reply()}
       showContent={message.kind !== MEETING_KIND}
-      onDelete={isAdmin && message.kind !== MEETING_KIND ? (msg) => (deleteTarget = msg) : null}
+      onDelete={isAdmin && message.kind !== MEETING_KIND ? (msg) => (deleteTargets = [msg]) : null}
+      onSelect={offerThread && message.kind !== MEETING_KIND ? toggleSelected : null}
+      selectTitle={m.chat_select_message()}
+      {selecting}
+      selected={selectedIds.has(message.id)}
       deleteTitle={m.groups_message_delete()}
       onPin={isAdmin && message.kind !== MEETING_KIND ? togglePin : null}
       pinned={pinnedIdSet.has(message.id)}
@@ -2756,7 +2802,30 @@
                 {/if}
               </p>
             {/if}
-            {#if restricted}
+            {#if selecting}
+              <!-- takes the composer's place while messages are ticked -->
+              <div
+                class="flex items-center gap-2 rounded-xl border border-base-300 bg-base-100 px-4 py-2 text-sm"
+                data-testid="chat-selection-bar"
+              >
+                <span class="mr-auto" aria-live="polite"
+                  >{m.chat_selected_count({ count: selectedMessages.length })}</span
+                >
+                <button class="btn btn-sm" data-testid="chat-selection-copy" onclick={copySelected}
+                  >{m.common_copy()}</button
+                >
+                {#if isAdmin}
+                  <button
+                    class="btn btn-sm btn-error"
+                    data-testid="chat-selection-delete"
+                    onclick={() => (deleteTargets = selectedMessages)}>{m.common_delete()}</button
+                  >
+                {/if}
+                <button class="btn btn-ghost btn-sm" onclick={() => (selectedIds = new Set())}
+                  >{m.common_cancel()}</button
+                >
+              </div>
+            {:else if restricted}
               <div
                 class="flex items-center justify-between gap-3 rounded-xl border border-dashed border-base-300 px-4 py-3 text-sm text-base-content/70"
                 data-testid="group-restricted-note"

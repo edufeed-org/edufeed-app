@@ -197,6 +197,16 @@ describe('group management templates', () => {
     });
   });
 
+  it('delete-event names every message of a selection in one 9005', async () => {
+    const { buildDeleteEventTemplate } = await import('$lib/groups/group-management.js');
+    const ids = ['a'.repeat(64), 'b'.repeat(64)];
+    expect(buildDeleteEventTemplate(ID, ids).tags).toEqual([
+      ['h', ID],
+      ['e', ids[0]],
+      ['e', ids[1]]
+    ]);
+  });
+
   it('generateGroupId yields a lowercase v4 UUID, unique-ish', () => {
     // Buzz (relay, desktop, buzz-acp agents) only addresses channels by UUID.
     const a = generateGroupId();
