@@ -63,7 +63,11 @@ async function firstVisit(events, { fail = false } = {}) {
   cacheReads = 0;
 }
 
-/** @returns {Promise<any>} the filter of the first request of the next walk */
+/**
+ * @param {string} [relay]
+ * @param {any} [filter]
+ * @returns {Promise<any>} the filter of the first request of the next walk
+ */
 async function nextWalkFilter(relay = RELAY, filter = FILTER) {
   backwardPaginateRelay(relay, filter).subscribe();
   await pass();
