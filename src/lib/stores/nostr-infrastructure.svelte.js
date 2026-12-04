@@ -21,8 +21,10 @@ export const eventStore = Object.assign(new EventStore({ deleteManager }), { del
 // arriving from six relays was verified six times (2.4 s of a /discover load on
 // a slow device). An id the store holds was verified when it went in, and
 // add() hands back that stored instance, never the incoming copy.
-let verifySignature = eventStore.verifyEvent;
-eventStore.verifyEvent = (event) => eventStore.hasEvent(event.id) || verifySignature(event);
+/** @type {(event: any) => boolean} */
+let verifySignature = eventStore.verifyEvent ?? (() => true);
+eventStore.verifyEvent = (/** @type {any} */ event) =>
+  eventStore.hasEvent(event.id) || verifySignature(event);
 
 /**
  * Swap in the WebAssembly secp256k1 verifier: 5x faster than the JS one, which

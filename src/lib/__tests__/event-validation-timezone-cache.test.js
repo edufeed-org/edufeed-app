@@ -2,7 +2,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import { validateCalendarEvent } from '$lib/helpers/eventValidation.js';
 
-const event = (tz) => ({
+const event = (/** @type {string} */ tz) => ({
   kind: 31923,
   pubkey: 'a'.repeat(64),
   tags: [
