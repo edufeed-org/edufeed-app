@@ -7,6 +7,15 @@ merge commits of the nostr PRs that landed since the previous tag.
 
 ## [Unreleased]
 
+## [0.19.4] - 2026-12-04
+
+### Fixed
+
+- A reply from an account outside your network no longer shows in full when
+  it is the only comment under a note or article (seen with a lone spam
+  reply). Such replies now wait behind the "show more" button even when
+  nobody you know has commented.
+
 ## [0.19.3] - 2026-12-03
 
 ### Fixed
