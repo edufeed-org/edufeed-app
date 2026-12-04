@@ -1,4 +1,4 @@
-import { fetchEvents } from '$lib/loaders/base.js';
+import { fetchLicencesOf } from '$lib/loaders/base.js';
 import { eventStore } from '$lib/stores/nostr-infrastructure.svelte';
 import { getAllLookupRelays } from '$lib/helpers/relay-helper.js';
 
@@ -45,7 +45,10 @@ export function useLicenseStatus(getHash) {
     };
 
     const filter = { kinds: [1063], '#x': [hash], limit: 50 };
-    const loaderSub = fetchEvents(getAllLookupRelays(), filter).subscribe({ complete: settle });
+    const loaderSub = fetchLicencesOf(hash, getAllLookupRelays()).subscribe({
+      complete: settle,
+      error: settle
+    });
 
     const storeSub = eventStore.timeline(filter).subscribe((events) => {
       if (events && events.length > 0) {

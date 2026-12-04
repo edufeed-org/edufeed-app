@@ -269,6 +269,45 @@ const DELETION_LOADER_OPTIONS = {
 const deletionsByEventId = createTagValueLoader(loaderRequest, 'e', DELETION_LOADER_OPTIONS);
 const deletionsByAddress = createTagValueLoader(loaderRequest, 'a', DELETION_LOADER_OPTIONS);
 
+// Lookups a list asks once per card. One REQ per image licence and one per
+// calendar card's RSVPs were 78 and 61 REQs of a /discover load; collected for
+// 100 ms they are a handful per relay. Not a second like the deletions: a
+// licence badge and an RSVP count are waited for on screen.
+const licencesByHash = createTagValueLoader(loaderRequest, 'x', {
+  kinds: [1063],
+  eventStore,
+  bufferTime: 100,
+  bufferSize: 100,
+  maxConcurrentBatches: LOADER_CONCURRENT_BATCHES
+});
+const rsvpsByAddress = createTagValueLoader(loaderRequest, 'a', {
+  kinds: [31925],
+  eventStore,
+  cacheRequest,
+  bufferTime: 100,
+  // Few addresses per REQ: a relay caps the answer (strfry: 500 events), and
+  // that cap is shared by every event in the batch.
+  bufferSize: 20,
+  maxConcurrentBatches: LOADER_CONCURRENT_BATCHES
+});
+
+/**
+ * Kind 1063 licence events for an image hash, batched across callers.
+ * @param {string} hash SHA-256 of the file
+ * @param {string[]} relays
+ * @returns {import('rxjs').Observable<NostrEvent>}
+ */
+export const fetchLicencesOf = (hash, relays) => licencesByHash({ value: hash, relays });
+
+/**
+ * Kind 31925 RSVPs for a calendar event address, batched across callers and
+ * seeded from the IDB cache.
+ * @param {string} address `kind:pubkey:d` of the calendar event
+ * @param {string[]} relays
+ * @returns {import('rxjs').Observable<NostrEvent>}
+ */
+export const fetchRsvpsOf = (address, relays) => rsvpsByAddress({ value: address, relays });
+
 /**
  * `kind:pubkey:d` of an event or address pointer, null for a regular event.
  * @param {{ kind: number, pubkey: string, tags?: string[][], identifier?: string }} target

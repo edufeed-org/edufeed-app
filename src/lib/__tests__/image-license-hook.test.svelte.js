@@ -7,7 +7,7 @@ import { useLicenseForHash, useLicenseStatus } from '$lib/stores/image-license.s
 // Hoisted mocks (vi.mock is hoisted; reference must be inside the factory)
 vi.mock('$lib/loaders/base.js', () => ({
   timedPool: () => ({ subscribe: () => ({ unsubscribe: () => {} }) }),
-  fetchEvents: () => ({ subscribe: () => ({ unsubscribe: () => {} }) })
+  fetchLicencesOf: () => ({ subscribe: () => ({ unsubscribe: () => {} }) })
 }));
 vi.mock('$lib/helpers/relay-helper.js', () => ({
   getAllLookupRelays: () => ['wss://relay.example']
