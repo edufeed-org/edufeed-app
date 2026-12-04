@@ -17,6 +17,13 @@ import 'applesauce-common';
 const deleteManager = new LatestDeleteManager();
 export const eventStore = Object.assign(new EventStore({ deleteManager }), { deleteManager });
 
+// The store checks the signature BEFORE it looks for a duplicate, so one event
+// arriving from six relays was verified six times (2.4 s of a /discover load on
+// a slow device). An id the store holds was verified when it went in, and
+// add() hands back that stored instance, never the incoming copy.
+const verifySignature = eventStore.verifyEvent;
+eventStore.verifyEvent = (event) => eventStore.hasEvent(event.id) || verifySignature(event);
+
 // Svelte 5 deep-proxies every object whose prototype is Object.prototype (or
 // Array.prototype) when it lands in `$state`, and its proxy rejects the
 // non-enumerable symbol properties applesauce memoizes onto events

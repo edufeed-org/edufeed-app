@@ -1,0 +1,25 @@
+/** @vitest-environment node */
+import { describe, it, expect } from 'vitest';
+import { finalizeEvent, generateSecretKey } from 'nostr-tools/pure';
+import { eventStore } from '$lib/stores/nostr-infrastructure.svelte';
+
+const sign = (content) =>
+  finalizeEvent({ kind: 1, created_at: 1_700_000_000, tags: [], content }, generateSecretKey());
+// A second relay's copy: a fresh object, so nostr-tools' per-object verdict is gone.
+const copy = (event, patch = {}) => ({ ...JSON.parse(JSON.stringify(event)), ...patch });
+
+describe('eventStore signature checks', () => {
+  it('does not verify a copy of an event it already holds, and keeps the stored one', () => {
+    const stored = eventStore.add(sign('once'));
+    // Unverifiable on its own: only a skipped check lets this through.
+    const duplicate = copy(stored, { sig: '00'.repeat(64) });
+    expect(eventStore.add(duplicate)).toBe(stored);
+    expect(eventStore.getEvent(stored.id).sig).toBe(stored.sig);
+  });
+
+  it('still rejects an unknown event with a bad signature', () => {
+    const forged = copy(sign('forged'), { sig: '00'.repeat(64) });
+    expect(eventStore.add(forged)).toBeNull();
+    expect(eventStore.hasEvent(forged.id)).toBe(false);
+  });
+});
