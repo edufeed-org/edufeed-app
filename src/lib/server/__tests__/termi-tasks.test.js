@@ -1,7 +1,13 @@
 /** @vitest-environment node */
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { TERMI_TASKS, composePrompt, todayPreamble } from '../termi/tasks.js';
+import {
+  TERMI_TASKS,
+  composePrompt,
+  forceTextOnLastStep,
+  stopAfterActionStep,
+  todayPreamble
+} from '../termi/tasks.js';
 import { TOOL_REGISTRY } from '../../termi/tool-registry.js';
 
 const fixture = readFileSync(
@@ -110,7 +116,7 @@ describe('TERMI_TASKS.lesson / composePrompt("lesson")', () => {
     ]);
     expect(TERMI_TASKS.lesson.maxSteps).toBe(6);
     expect(TERMI_TASKS.lesson.stopWhen).toEqual([
-      { tool: 'propose_options', unlessKnowledge: true }
+      { tool: 'propose_options', unlessKnowledge: true, needsText: true }
     ]);
   });
 
@@ -228,5 +234,36 @@ describe('composePrompt with the tools a request really has', () => {
     expect(hint).toContain('problems');
     // the document rule comes first, the worksheet rule overrides it for worksheets
     expect(prompt.indexOf(hint)).toBeGreaterThan(prompt.indexOf('Markdown-Dokument'));
+  });
+});
+
+describe('a run never ends without text', () => {
+  const call = (/** @type {string} */ toolName) => ({ toolName });
+  const lessonStop = stopAfterActionStep(TERMI_TASKS.lesson.stopWhen);
+
+  it('propose_options ends the lesson run only once some step has written text', () => {
+    const silent = [
+      { text: '', toolCalls: [call('lesson_state')] },
+      { text: '  ', toolCalls: [call('propose_options')] }
+    ];
+    expect(lessonStop({ steps: silent })).toBe(false);
+    const spoken = [
+      { text: 'Passt der Plan so?', toolCalls: [call('lesson_state')] },
+      { text: '', toolCalls: [call('propose_options')] }
+    ];
+    expect(lessonStop({ steps: spoken })).toBe(true);
+  });
+
+  it('show_pages still ends the ask run without text (buttons are the answer)', () => {
+    const stop = stopAfterActionStep(TERMI_TASKS.ask.stopWhen);
+    expect(stop({ steps: [{ text: '', toolCalls: [call('show_pages')] }] })).toBe(true);
+  });
+
+  it('the last allowed step may not call tools when nothing was written before it', () => {
+    const force = forceTextOnLastStep(3);
+    const silent = [{ text: '', toolCalls: [call('search_content')] }, { toolCalls: [] }];
+    expect(force({ stepNumber: 1, steps: silent.slice(0, 1) })).toBeUndefined();
+    expect(force({ stepNumber: 2, steps: silent })).toEqual({ toolChoice: 'none' });
+    expect(force({ stepNumber: 2, steps: [{ text: 'Hier ist …' }, { text: '' }] })).toBeUndefined();
   });
 });
