@@ -2,7 +2,7 @@
  * Calendar domain loaders for NIP-52 calendar events.
  * Includes timeline loaders and factory functions for custom filtering.
  */
-import { from, merge, EMPTY, defer, of } from 'rxjs';
+import { from, merge, concat, EMPTY, defer, of } from 'rxjs';
 import { mergeMap, filter, tap, switchMap, catchError } from 'rxjs/operators';
 import { eventStore, pool } from '$lib/stores/nostr-infrastructure.svelte';
 import { authenticateOnce } from '$lib/groups/relay-auth.js';
@@ -148,43 +148,48 @@ export function createDateRangeCalendarLoader(dateRange, options = {}) {
     // Partition relays by actual NIP-52 support, then query appropriately
     return from(partitionRelaysByNip52Support(allRelays)).pipe(
       switchMap(({ nip52Relays, standardRelays }) => {
-        /** @type {import('rxjs').Observable<import('nostr-tools').NostrEvent>[]} */
-        const streams = [];
+        // Standard relays: backward-paginate per relay so older events surface
+        // even when a newer bulk-dump saturates the first page. Client-side
+        // overlap filter still narrows to the visible window.
+        const paged$ = () =>
+          merge(
+            ...standardRelays.map((relay) =>
+              backwardPaginateRelay(relay, baseFilter).pipe(
+                filter((event) => {
+                  const eventStart = getEventStartTimestamp(event);
+                  const eventEnd = getEventEndTimestamp(event) || eventStart;
+                  // Overlap: event.start <= rangeEnd AND event.end >= rangeStart
+                  return eventStart <= rangeEnd && eventEnd >= rangeStart;
+                }),
+                tap((e) => eventStore.add(e))
+              )
+            )
+          );
+        if (nip52Relays.length === 0) return paged$();
 
         // NIP-52 relays: server-side overlap filter
         // Events without an `end` tag are treated as point-in-time (end == start);
         // khatru's calendar index indexes these under both start and end, so `#end_after`
         // still matches them.
-        if (nip52Relays.length > 0) {
-          /** @type {any} */
-          const nip52Filter = {
-            ...baseFilter,
-            '#start_before': [String(rangeEnd)],
-            '#end_after': [String(rangeStart)]
-          };
-
-          streams.push(timedPool(nip52Relays, nip52Filter).pipe(tap((e) => eventStore.add(e))));
-        }
-
-        // Standard relays: backward-paginate per relay so older events surface
-        // even when a newer bulk-dump saturates the first page. Client-side
-        // overlap filter still narrows to the visible window.
-        for (const relay of standardRelays) {
-          streams.push(
-            backwardPaginateRelay(relay, baseFilter).pipe(
-              filter((event) => {
-                const eventStart = getEventStartTimestamp(event);
-                const eventEnd = getEventEndTimestamp(event) || eventStart;
-                // Overlap: event.start <= rangeEnd AND event.end >= rangeStart
-                return eventStart <= rangeEnd && eventEnd >= rangeStart;
-              }),
-              tap((e) => eventStore.add(e))
-            )
-          );
-        }
-
-        // Merge all streams - EventStore handles deduplication by event ID
-        return streams.length > 0 ? merge(...streams) : EMPTY;
+        /** @type {any} */
+        const nip52Filter = {
+          ...baseFilter,
+          '#start_before': [String(rangeEnd)],
+          '#end_after': [String(rangeStart)]
+        };
+        // A date-aware relay answers the window exactly, so the others are not
+        // paged (1.7 MB per load, and the walk stops after 1000 events). Only
+        // when it answers nothing (down, or an empty window) are they asked.
+        let answered = 0;
+        return concat(
+          timedPool(nip52Relays, nip52Filter).pipe(
+            tap((e) => {
+              answered++;
+              eventStore.add(e);
+            })
+          ),
+          defer(() => (answered === 0 ? paged$() : EMPTY))
+        );
       })
     );
   };
