@@ -12,15 +12,14 @@ import { of } from 'rxjs';
 /** @type {string[][]} */
 let fetchEventsCalls;
 /** @type {any[]} */
-let fetchEventsOpts;
-/** @type {any[]} */
 let fetchEventsFilters;
 
 vi.mock('$lib/loaders/base.js', () => ({
-  fetchEvents: vi.fn((relays, filter, opts) => {
+  // The batched lookup: one call per (address, relay set); the kind, the
+  // cache seed and the batching live in base.js.
+  fetchRsvpsOf: vi.fn((address, relays) => {
     fetchEventsCalls.push(relays);
-    fetchEventsFilters.push(filter);
-    fetchEventsOpts.push(opts);
+    fetchEventsFilters.push(address);
     return of();
   })
 }));
@@ -65,19 +64,17 @@ async function flush() {
 
 beforeEach(() => {
   fetchEventsCalls = [];
-  fetchEventsOpts = [];
   fetchEventsFilters = [];
   mockSeenRelays = undefined;
   mockReadRelays = [];
 });
 
 describe('calendarEventRsvpLoader', () => {
-  it('queries calendar relays with the #a filter and cache enabled', () => {
+  it('asks the calendar relays through the batched lookup', () => {
     const sub = calendarEventRsvpLoader(makeCalendarEvent()).subscribe();
     sub.unsubscribe();
 
     expect(fetchEventsCalls[0]).toEqual(['wss://calendar.example/']);
-    expect(fetchEventsOpts[0]).toEqual({ cache: true });
   });
 
   it("also queries the event's seen relays", async () => {
@@ -149,15 +146,11 @@ describe('calendarEventRsvpLoader', () => {
     expect(fetchEventsCalls).toHaveLength(1);
   });
 
-  it('builds the #a filter from the calendar event coordinate', () => {
+  it('asks by the calendar event coordinate', () => {
     calendarEventRsvpLoader(
       makeCalendarEvent({ kind: 31922, pubkey: 'abc', tags: [['d', 'xyz']] })
     ).subscribe();
 
-    expect(fetchEventsFilters[0]).toEqual({
-      kinds: [31925],
-      '#a': ['31922:abc:xyz'],
-      limit: 200
-    });
+    expect(fetchEventsFilters[0]).toBe('31922:abc:xyz');
   });
 });

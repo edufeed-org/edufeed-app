@@ -5,7 +5,7 @@
 import { EMPTY, from, merge } from 'rxjs';
 import { catchError, switchMap } from 'rxjs/operators';
 import { getSeenRelays, normalizeURL } from 'applesauce-core/helpers';
-import { fetchEvents } from '$lib/loaders/base.js';
+import { fetchRsvpsOf } from '$lib/loaders/base.js';
 import { getCalendarRelays } from '$lib/helpers/relay-helper.js';
 import { getReadRelays } from '$lib/services/relay-service.svelte.js';
 
@@ -80,19 +80,14 @@ export const calendarEventRsvpLoader = (calendarEvent) => {
   const dTag = calendarEvent.tags?.find((/** @type {string[]} */ t) => t[0] === 'd')?.[1];
   const eventCoordinate = `${calendarEvent.kind}:${calendarEvent.pubkey}:${dTag}`;
 
-  /** @type {import('nostr-tools').Filter} */
-  const filter = {
-    kinds: [31925], // NIP-52 Calendar Event RSVP kind
-    '#a': [eventCoordinate], // Filter by calendar event coordinate
-    limit: 200 // Allow for many attendees
-  };
-
   const calendarRelays = getCalendarRelays();
-  const base$ = fetchEvents(calendarRelays, filter, { cache: true });
+  const base$ = fetchRsvpsOf(eventCoordinate, calendarRelays);
 
   const askedRelays = new Set(calendarRelays.map(normalize));
   const extra$ = from(getExtraRsvpRelays(calendarEvent, askedRelays)).pipe(
-    switchMap((extraRelays) => (extraRelays.length > 0 ? fetchEvents(extraRelays, filter) : EMPTY)),
+    switchMap((extraRelays) =>
+      extraRelays.length > 0 ? fetchRsvpsOf(eventCoordinate, extraRelays) : EMPTY
+    ),
     catchError(() => EMPTY)
   );
 
