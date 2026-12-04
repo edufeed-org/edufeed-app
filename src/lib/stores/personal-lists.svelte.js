@@ -11,6 +11,7 @@
  *   const getList = useList(kinds.Mutelist);           // singleton
  *   const getSets = useAllLists(kinds.Followsets);     // addressable → reactive array
  */
+import { untrack } from 'svelte';
 import { TimelineModel } from 'applesauce-core/models';
 import { fetchEvents } from '$lib/loaders/base.js';
 import { eventStore } from '$lib/stores/nostr-infrastructure.svelte';
@@ -54,54 +55,59 @@ $effect.root(() => {
   let subs = [];
 
   $effect(() => {
-    const mgrSub = manager.active$.subscribe((user) => {
-      // tear down previous subscriptions
-      for (const s of subs) s.unsubscribe();
-      subs = [];
-      singletons = {};
-      sets = [];
+    // untrack: the callbacks below run synchronously on subscribe and read
+    // `singletons`; tracked, every list event that arrived re-ran this effect
+    // and asked the write relays again (eight rounds per page load).
+    const mgrSub = untrack(() => manager.active$).subscribe((user) =>
+      untrack(() => {
+        // tear down previous subscriptions
+        for (const s of subs) s.unsubscribe();
+        subs = [];
+        singletons = {};
+        sets = [];
 
-      if (!user?.pubkey) {
-        _loading = false;
-        return;
-      }
-
-      _loading = true;
-      const pubkey = user.pubkey;
-
-      // Per-kind singleton subscriptions (sync, EventStore only)
-      for (const kind of STANDARD_LIST_KINDS) {
-        subs.push(
-          eventStore.replaceable(kind, pubkey).subscribe((event) => {
-            singletons = { ...singletons, [kind]: event ?? null };
-          })
-        );
-      }
-
-      // Addressable sets — a single TimelineModel covers all parameterized kinds
-      subs.push(
-        eventStore
-          .model(TimelineModel, { kinds: PARAMETERIZED_LIST_KINDS, authors: [pubkey] })
-          .subscribe((events) => {
-            sets = /** @type {import('nostr-tools').Event[]} */ (events ?? []);
-            _loading = false;
-          })
-      );
-
-      // Network fetch — user's write relays, all list kinds at once
-      getWriteRelays(pubkey).then((relays) => {
-        if (!relays?.length) {
+        if (!user?.pubkey) {
           _loading = false;
           return;
         }
-        const allKinds = Object.keys(LIST_KINDS).map(Number);
+
+        _loading = true;
+        const pubkey = user.pubkey;
+
+        // Per-kind singleton subscriptions (sync, EventStore only)
+        for (const kind of STANDARD_LIST_KINDS) {
+          subs.push(
+            eventStore.replaceable(kind, pubkey).subscribe((event) => {
+              singletons = { ...singletons, [kind]: event ?? null };
+            })
+          );
+        }
+
+        // Addressable sets — a single TimelineModel covers all parameterized kinds
         subs.push(
-          fetchEvents(relays, { kinds: allKinds, authors: [pubkey], limit: 100 }).subscribe({
-            complete: () => (_loading = false)
-          })
+          eventStore
+            .model(TimelineModel, { kinds: PARAMETERIZED_LIST_KINDS, authors: [pubkey] })
+            .subscribe((events) => {
+              sets = /** @type {import('nostr-tools').Event[]} */ (events ?? []);
+              _loading = false;
+            })
         );
-      });
-    });
+
+        // Network fetch — user's write relays, all list kinds at once
+        getWriteRelays(pubkey).then((relays) => {
+          if (!relays?.length) {
+            _loading = false;
+            return;
+          }
+          const allKinds = Object.keys(LIST_KINDS).map(Number);
+          subs.push(
+            fetchEvents(relays, { kinds: allKinds, authors: [pubkey], limit: 100 }).subscribe({
+              complete: () => (_loading = false)
+            })
+          );
+        });
+      })
+    );
 
     return () => {
       mgrSub.unsubscribe();
