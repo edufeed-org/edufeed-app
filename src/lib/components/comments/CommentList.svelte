@@ -398,13 +398,19 @@
             />
           {/each}
         {:else}
-          <!-- Nobody known in the thread: no point in a split, show it all. -->
-          {@const isSplit = split.network.length > 0 && split.others.length > 0}
+          <!-- Strangers fold even when nobody known commented: a lone spam
+               reply under a note must not be the one thing on show. -->
+          {@const isSplit = split.others.length > 0}
           {#each isSplit ? split.network : displayComments as comment (comment.id)}
             {@render thread(comment)}
           {/each}
           {#if isSplit}
-            <div class="mt-4 flex justify-center border-t border-base-300 pt-4">
+            <div
+              class={[
+                'flex justify-center',
+                split.network.length > 0 && 'mt-4 border-t border-base-300 pt-4'
+              ]}
+            >
               <button
                 class="btn btn-ghost btn-sm"
                 onclick={() => (showOthers = !showOthers)}

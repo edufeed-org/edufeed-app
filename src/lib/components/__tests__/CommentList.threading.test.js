@@ -195,4 +195,24 @@ describe('CommentList NIP-10 nested threading', () => {
     button.click();
     await waitFor(() => expect(button.textContent.trim()).toBe('more 1'));
   });
+
+  it('folds a thread of strangers only: nothing known still means a button', async () => {
+    const root = makeEvent('5678aaaa', 1, [], 'd'.repeat(64));
+    const stranger = makeEvent('5678bbbb', 1, [['e', root.id, '', 'root']], '9'.repeat(64));
+    [root, stranger].forEach((e) => eventStore.add(e));
+    CommentThread.mockClear();
+
+    render(CommentList, { props: { rootEvent: root, activeUser: null } });
+
+    const button = await waitFor(() => {
+      const b = document.querySelector('[data-testid="comment-show-others"]');
+      expect(b?.textContent?.trim()).toBe('more 1');
+      return b;
+    });
+    const rendered = () => CommentThread.mock.calls.map(([, props]) => props.comment.id);
+    expect(rendered()).toEqual([]);
+
+    button.click();
+    await waitFor(() => expect(rendered()).toContain(stranger.id));
+  });
 });
