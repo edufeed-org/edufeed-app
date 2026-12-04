@@ -7,6 +7,26 @@ merge commits of the nostr PRs that landed since the previous tag.
 
 ## [Unreleased]
 
+## [0.19.6] - 2026-12-05
+
+### Changed
+
+- The calendar and `/discover` no longer download every calendar event again
+  on each visit. The first visit pages a relay as before (about 1.7 MB);
+  within a day, later visits take those events from the browser cache and ask
+  the relay only for newer ones. Measured on `/calendar`: 0.6 MB instead of
+  4.4 MB on a later visit, with the same events on screen. A full pass runs
+  again after a day, after a failed or interrupted pass, and when the browser
+  cache is empty.
+
+### Deploy notes
+
+- No new environment variables.
+- A relay that answers date-range queries for calendar events (NIP-52 in its
+  relay info) can be listed in `CALENDAR_RELAYS` next to the general relay:
+  it returns the events of a date window in one request, also those the
+  1000-event pass no longer reaches. The other relays are still read.
+
 ## [0.19.5] - 2026-12-04
 
 ### Changed
