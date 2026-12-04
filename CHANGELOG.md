@@ -7,6 +7,43 @@ merge commits of the nostr PRs that landed since the previous tag.
 
 ## [Unreleased]
 
+## [0.19.5] - 2026-12-04
+
+### Changed
+
+- Pages load with far fewer relay requests and less work in the browser.
+  Measured per page load: the group chat page sends about 210 requests
+  instead of 630 to 1,090, the dashboard about 200 instead of 290; on a slow
+  device the browser is busy about 5.5 s instead of 8.8 s while `/discover`
+  loads.
+  - Signatures are checked with WebAssembly, and an event that arrives from
+    several relays is checked once.
+  - Image licences and calendar RSVPs are asked for in batches instead of
+    once per card.
+  - Your groups list and your personal lists are asked for once per page
+    instead of five and eight times.
+  - The "who is in the call" watch of a channel no longer restarts with
+    every incoming chat message.
+
+### Fixed
+
+- The calendar page could fail with an error card when it was the first page
+  to contact a relay.
+
+### Added
+
+- A performance recorder for troubleshooting, off by default: run
+  `localStorage.setItem('perf', '1')` in the browser console, reload, then
+  `__perf.report()`. It stays in the browser. The scripts used to measure
+  this release are in `scripts/perf/`.
+
+### Deploy notes
+
+- No new environment variables.
+- strfry relays should allow more than 20 subscriptions per connection
+  (`maxSubsPerConnection`; edufeed.org runs 200 since 2026-12-04). At 20 the
+  relay silently stops live updates for the subscriptions above the limit.
+
 ## [0.19.4] - 2026-12-04
 
 ### Fixed
