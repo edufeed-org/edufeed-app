@@ -61,7 +61,10 @@ export function startConnectionStatus() {
         return list.length ? combineLatest(list.map(relayHealth$)) : of([]);
       })
     )
-    .subscribe((health) => (relays = health));
+    // Next microtask, never in the emitting call stack: the pool announces a
+    // new relay synchronously, and whoever first touched that relay may be
+    // inside a $derived (state_unsafe_mutation, the page throws).
+    .subscribe((health) => queueMicrotask(() => (relays = health)));
 
   subscribeSlowSigns((count) => (slowSigns = count));
 }
