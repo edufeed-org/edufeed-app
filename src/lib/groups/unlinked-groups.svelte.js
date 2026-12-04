@@ -16,6 +16,49 @@ import { useJoinedCommunikeyEvents } from '$lib/helpers/joined-communikey-events
 import { useChannelMetadata } from './channel-metadata.svelte.js';
 import { linkedChannelKeys, unlinkedGroups } from './unlinked-groups.js';
 
+/** @type {Record<string, number>} pubkey → when the relays were last asked for its kind 10009 */
+let askedAt = {};
+const ASK_AGAIN_MS = 30_000;
+
+/**
+ * Ask the relays for a user's kind-10009 groups list, once for every hook
+ * instance: five surfaces mount this hook on one page, and each asked every
+ * relay again (50 REQs per page load). The answer lands in the eventStore,
+ * which every instance reads, so the request belongs to no single instance
+ * and is not cancelled when one unmounts.
+ * @param {string} me
+ */
+function askRelaysForGroupsList(me) {
+  if (Date.now() - (askedAt[me] ?? 0) < ASK_AGAIN_MS) return;
+  askedAt[me] = Date.now();
+  const filter = { kinds: [GROUPS_LIST_KIND], authors: [me] };
+  // The same two-step the joined-communities store uses, and for the same
+  // reason: a kind-10009 is a USER-OWNED list, so it may live only on that
+  // user's own write relays and nowhere in the app's set. Asking just the
+  // fallback list made an unfound list look like an empty one.
+  /** @type {string[]} */
+  const relays = getAllLookupRelays();
+  const ask = (/** @type {string[]} */ where) =>
+    pool
+      .group(where)
+      .request(filter, { timeout: 8000 })
+      .pipe(storeEvents(eventStore))
+      .subscribe({ error: () => {} });
+
+  ask(relays);
+  // A mailbox lookup that fails must not take the first request with it.
+  getWriteRelays(me)
+    .then((writeRelays) => {
+      const extra = (writeRelays || []).filter((r) => !relays.includes(r));
+      if (extra.length > 0) ask(extra);
+    })
+    .catch(() => {});
+}
+
+export function _resetGroupsListAskForTesting() {
+  askedAt = {};
+}
+
 /**
  * The public entries of the active user's kind-10009 groups list.
  *
@@ -36,29 +79,7 @@ export function useMyGroups() {
       return;
     }
     const filter = { kinds: [GROUPS_LIST_KIND], authors: [me] };
-    // The same two-step the joined-communities store uses, and for the same
-    // reason: a kind-10009 is a USER-OWNED list, so it may live only on that
-    // user's own write relays and nowhere in the app's set. Asking just the
-    // fallback list made an unfound list look like an empty one.
-    /** @type {string[]} */
-    const relays = getAllLookupRelays();
-    /** @type {import('rxjs').Subscription | undefined} */
-    let writeRelaySub;
-    const ask = (/** @type {string[]} */ where) =>
-      pool
-        .group(where)
-        .request(filter, { timeout: 8000 })
-        .pipe(storeEvents(eventStore))
-        .subscribe({ error: () => {} });
-
-    const reqSub = ask(relays);
-    // A mailbox lookup that fails must not take the first request with it.
-    getWriteRelays(me)
-      .then((writeRelays) => {
-        const extra = (writeRelays || []).filter((r) => !relays.includes(r));
-        if (extra.length > 0) writeRelaySub = ask(extra);
-      })
-      .catch(() => {});
+    askRelaysForGroupsList(me);
     // Accumulate nowhere and only WRITE the reactive state — the same rule
     // the channel-metadata hook follows, for the same reason.
     const modelSub = eventStore.model(TimelineModel, filter).subscribe((events) => {
@@ -72,8 +93,6 @@ export function useMyGroups() {
       groups = list ? (getPublicGroups(/** @type {any} */ (list)) ?? []) : [];
     });
     return () => {
-      reqSub.unsubscribe();
-      writeRelaySub?.unsubscribe();
       modelSub.unsubscribe();
     };
   });

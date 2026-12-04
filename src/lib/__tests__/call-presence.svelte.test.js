@@ -87,6 +87,32 @@ describe('useCallPresence', () => {
     cleanup();
   });
 
+  it('keeps its one subscription when the pointer object is re-created with the same room', () => {
+    // A parent that rebuilds `{id, relay}` on every re-render (each incoming
+    // chat message) restarted the watch each time: 400+ REQs within a second.
+    let current = $state.raw({ id: 'room-1', relay: RELAY });
+    const cleanup = $effect.root(() => {
+      useCallPresence(() => current);
+    });
+    flushSync();
+    holders.info[RELAY].next({ self: KEY });
+    flushSync();
+    for (let i = 0; i < 5; i++) {
+      current = { id: 'room-1', relay: RELAY };
+      flushSync();
+      holders.info[RELAY].next({ self: KEY });
+    }
+    expect(holders.subs).toHaveLength(1);
+    expect(holders.subs[0].unsubscribed).toBe(false);
+
+    current = { id: 'room-2', relay: RELAY };
+    flushSync();
+    holders.info[RELAY].next({ self: KEY });
+    expect(holders.subs).toHaveLength(2);
+    expect(holders.subs[0].unsubscribed).toBe(true);
+    cleanup();
+  });
+
   it('subscribes only once the relay key is known, pinned to that key', () => {
     let read = () => ({ participants: [], answered: false });
     const cleanup = $effect.root(() => {
