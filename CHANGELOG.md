@@ -7,6 +7,22 @@ merge commits of the nostr PRs that landed since the previous tag.
 
 ## [Unreleased]
 
+## [0.19.7] - 2026-12-05
+
+### Fixed
+
+- Calendar events, lists and profiles stored in the browser cache during a
+  visit are found again in that same visit. The cache library indexed them
+  under the wrong key, so a page that had already looked once saw nothing new
+  until the next reload.
+
+### Deploy notes
+
+- No new environment variables.
+- `wss://amb-relay.edufeed.org` now answers a calendar date window in full
+  (all events, up to 2000) and announces NIP-52; edufeed.org and dev list it
+  in `CALENDAR_RELAYS` next to relay.edufeed.org.
+
 ## [0.19.6] - 2026-12-05
 
 ### Changed
