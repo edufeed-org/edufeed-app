@@ -48,17 +48,26 @@ import { createRevalidatingCacheRequest } from '$lib/helpers/cache-revalidate.js
  * resulting TimeoutError — or v7's RelayGroupError when every relay failed —
  * into clean completion so callers can treat "done" uniformly.
  *
+ * `onError`: told when the request ended by a timeout or a failure instead of
+ * the relays' answer, for a caller that must not take "done" for "complete".
+ *
  * @param {string[]} relays
  * @param {Filter[]} filters
+ * @param {{ onError?: (error: unknown) => void }} [options]
  * @returns {import('rxjs').Observable<any>}
  */
-export const timedPool = (relays, filters) =>
+export const timedPool = (relays, filters, { onError } = {}) =>
   pool
     // Relays the liveness tracker has parked (recent connection failures) are
     // left out so one dead relay does not hold this one-shot for the full cap;
     // never all of them — see skipParkedRelays.
     .request(skipParkedRelays(relayLiveness, relays), filters, { timeout: 10_000 })
-    .pipe(catchError(() => EMPTY));
+    .pipe(
+      catchError((error) => {
+        onError?.(error);
+        return EMPTY;
+      })
+    );
 
 /**
  * Upstream request of the event/address loaders below. A loader stage asks

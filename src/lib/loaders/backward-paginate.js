@@ -17,6 +17,7 @@
  * full walk was 1000 events (1.7 MB) on every load of /discover and /calendar.
  * A full walk runs again after a day (an event published late with an old
  * `created_at` is below the remembered mark) and whenever the cache is empty.
+ * A walk that ended by a timeout or a relay failure leaves no mark.
  */
 import { Observable } from 'rxjs';
 import { timedPool } from './base.js';
@@ -25,6 +26,29 @@ import { cacheRequest } from '$lib/stores/event-cache.svelte.js';
 const FULL_WALK_EVERY_MS = 24 * 3600 * 1000;
 // Asked again below the mark: relay clocks differ and an event can arrive late.
 const RESUME_MARGIN_S = 600;
+// The IDB cache has written a page load's events a few seconds after the walk
+// (measured: 2-3 s). The mark is made after that; a tab closed earlier leaves
+// no mark and the next visit walks in full.
+// shortcut: the mark does not know when the cache later drops calendar events
+// (it prunes above 20,000 events); such events stay missing until the daily
+// full walk. Compare against a count once the cache can be read reliably
+// within a session (a nostr-idb read keeps returning its first, empty answer).
+const MARK_DELAY_MS = 10_000;
+
+/** @type {Map<string, Promise<any[]>>} one cache read for walks that start together, while it is pending (a page starts several per relay) */
+const cacheReads = new Map();
+
+/** @param {object} filter */
+function readCache(filter) {
+  const key = JSON.stringify(filter);
+  let read = cacheReads.get(key);
+  if (!read) {
+    read = cacheRequest([/** @type {any} */ (filter)]).catch(() => []);
+    cacheReads.set(key, read);
+    read.finally(() => cacheReads.delete(key));
+  }
+  return read;
+}
 
 /** @param {string} relay @param {object} filter */
 function markKey(relay, filter) {
@@ -79,12 +103,16 @@ export function backwardPaginateRelay(relay, baseFilter, opts = {}) {
     let since;
     let newest = mark?.newest ?? -Infinity;
 
+    // A timeout or a dead relay ends a page like an exhausted relay does.
+    // Such a walk must not be remembered as complete.
+    let failed = false;
+
     function finish() {
-      if (newest > -Infinity) {
-        // A resumed walk keeps the time of the last FULL walk.
-        writeMark(key, { newest, at: since !== undefined && mark ? mark.at : Date.now() });
-      }
       subscriber.complete();
+      if (failed || newest === -Infinity) return;
+      // A resumed walk keeps the time of the last FULL walk.
+      const at = since !== undefined && mark ? mark.at : Date.now();
+      setTimeout(() => writeMark(key, { newest, at }), MARK_DELAY_MS);
     }
 
     function startRound() {
@@ -99,11 +127,13 @@ export function backwardPaginateRelay(relay, baseFilter, opts = {}) {
       let received = 0;
       let roundOldest = Infinity;
 
-      currentSub = timedPool([relay], filter).subscribe({
+      currentSub = timedPool([relay], filter, { onError: () => (failed = true) }).subscribe({
         next: (e) => {
           received++;
           if (e.created_at < roundOldest) roundOldest = e.created_at;
-          if (e.created_at > newest) newest = e.created_at;
+          // Never above now: an event stamped in the future would move the
+          // mark past events that are published before that time.
+          newest = Math.max(newest, Math.min(e.created_at, Math.floor(Date.now() / 1000)));
           subscriber.next(e);
         },
         error: (err) => subscriber.error(err),
@@ -117,16 +147,14 @@ export function backwardPaginateRelay(relay, baseFilter, opts = {}) {
     }
 
     if (mark && Date.now() - mark.at < FULL_WALK_EVERY_MS) {
-      cacheRequest([baseFilter])
-        .catch(() => [])
-        .then((cached) => {
-          if (torndown) return;
-          if (cached.length > 0) {
-            for (const e of cached) subscriber.next(e);
-            since = mark.newest - RESUME_MARGIN_S;
-          }
-          startRound();
-        });
+      readCache(baseFilter).then((cached) => {
+        if (torndown) return;
+        if (cached.length > 0) {
+          for (const e of cached) subscriber.next(e);
+          since = mark.newest - RESUME_MARGIN_S;
+        }
+        startRound();
+      });
     } else {
       startRound();
     }
