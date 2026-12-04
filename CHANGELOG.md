@@ -7,6 +7,20 @@ merge commits of the nostr PRs that landed since the previous tag.
 
 ## [Unreleased]
 
+## [0.19.8] - 2026-12-05
+
+### Added
+
+- Channel messages can be selected several at a time: the tick button on a
+  message starts a selection, a click on further messages adds them, and a
+  bar takes the composer's place. "Kopieren" copies the selection (several
+  messages with sender and time, oldest first); channel admins can also
+  delete all selected messages at once, with one confirmation.
+
+### Deploy notes
+
+- No new environment variables.
+
 ## [0.19.7] - 2026-12-05
 
 ### Fixed
