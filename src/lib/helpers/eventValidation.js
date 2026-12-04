@@ -82,6 +82,9 @@ function isValidDateString(value) {
   return date.toISOString().slice(0, 10) === value;
 }
 
+/** @type {Map<string, boolean>} constructing an Intl formatter per event cost 0.5 s of a /discover load */
+const timezoneVerdicts = new Map();
+
 /**
  * Validate IANA timezone identifier
  * @param {string | undefined} value - Timezone value to validate
@@ -89,15 +92,19 @@ function isValidDateString(value) {
  */
 function isValidTimezone(value) {
   if (!value || typeof value !== 'string') return false;
-
-  try {
-    // Try to use the timezone with Intl.DateTimeFormat
-    // This will throw if timezone is invalid
-    Intl.DateTimeFormat('en-US', { timeZone: value });
-    return true;
-  } catch {
-    return false;
+  let valid = timezoneVerdicts.get(value);
+  if (valid === undefined) {
+    try {
+      // Throws for an unknown timezone
+      Intl.DateTimeFormat('en-US', { timeZone: value });
+      valid = true;
+    } catch {
+      valid = false;
+    }
+    // shortcut: unbounded map keyed by tag values from the network, cap it if a feed ever carries thousands of distinct bogus zones
+    timezoneVerdicts.set(value, valid);
   }
+  return valid;
 }
 
 /**

@@ -17,6 +17,32 @@ import 'applesauce-common';
 const deleteManager = new LatestDeleteManager();
 export const eventStore = Object.assign(new EventStore({ deleteManager }), { deleteManager });
 
+// The store checks the signature BEFORE it looks for a duplicate, so one event
+// arriving from six relays was verified six times (2.4 s of a /discover load on
+// a slow device). An id the store holds was verified when it went in, and
+// add() hands back that stored instance, never the incoming copy.
+/** @type {(event: any) => boolean} */
+let verifySignature = eventStore.verifyEvent ?? (() => true);
+eventStore.verifyEvent = (/** @type {any} */ event) =>
+  eventStore.hasEvent(event.id) || verifySignature(event);
+
+/**
+ * Swap in the WebAssembly secp256k1 verifier: 5x faster than the JS one, which
+ * was the largest main-thread cost of a feed load. Until it has loaded (and if
+ * it fails to), the JS verifier keeps checking.
+ */
+export async function loadWasmVerifier() {
+  const [{ setNostrWasm, verifyEvent }, { initNostrWasm }] = await Promise.all([
+    import('nostr-tools/wasm'),
+    import('nostr-wasm/gzipped')
+  ]);
+  setNostrWasm(await initNostrWasm());
+  verifySignature = verifyEvent;
+}
+if (typeof window !== 'undefined') {
+  loadWasmVerifier().catch((err) => console.warn('[nostr] wasm verifier unavailable:', err));
+}
+
 // Svelte 5 deep-proxies every object whose prototype is Object.prototype (or
 // Array.prototype) when it lands in `$state`, and its proxy rejects the
 // non-enumerable symbol properties applesauce memoizes onto events
