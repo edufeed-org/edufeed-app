@@ -134,7 +134,7 @@ function curriculumTools(deps) {
     curriculum_competences: () =>
       tool({
         description:
-          'Liest die Kompetenzen eines Lehrplans aus find_curriculum (curriculumId = dessen id, unverändert).',
+          'Liest die Einträge eines Lehrplans aus find_curriculum (curriculumId = dessen id, unverändert): Kompetenzerwartungen und Inhalte, je mit ihrem Lernbereich (topic).',
         inputSchema: schema(
           {
             curriculumId: { type: 'string' },

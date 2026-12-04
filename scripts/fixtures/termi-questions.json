@@ -806,6 +806,18 @@
     }
   },
   {
+    "id": "q23-topics",
+    "text": "welche themen stehen im bayerischen lehrplan für evangelische religionslehre in klasse 6 am gymnasium?",
+    "locale": "de",
+    "tier2Only": true,
+    "maxMs": 60000,
+    "expect": {
+      "tools": ["find_curriculum", "curriculum_competences"],
+      "answerMatch": "Jesu|Feste|Beziehung",
+      "answerNotMatch": "nicht (auslesen|abrufen)|keine (Einträge|Inhalte)"
+    }
+  },
+  {
     "id": "q23-nostate",
     "text": "wo kommt nachhaltigkeit im lehrplan vor?",
     "locale": "de",

@@ -262,7 +262,7 @@ function ofFrame(e, f) {
 /**
  * Competences this session offered that the plan does not hold yet: the outputs of
  * `curriculum_competences`, the entries of `search_curriculum` that belong to the curriculum
- * the frame names (MEM's get_kompetenzen came back empty for Bayern live, 2026-11-12), plus the
+ * the frame names (the competence lookup can come back empty: a state or curriculum MEM has no tree for), plus the
  * options of a `propose_options` in the same message (the model offers the found competences as
  * a tick list; options of a message without a curriculum lookup are Bundesland/method choices,
  * not competences). Deduped by label.

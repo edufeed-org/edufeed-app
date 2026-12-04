@@ -3,7 +3,6 @@ import { describe, it, expect, vi } from 'vitest';
 import { createCurriculumTools, memMcpCaller, memMcpEnv } from '../termi/curriculum-tools.js';
 import bundeslaenderText from './fixtures/mem-mcp/list_bundeslaender.json';
 import lehrplaeneFixture from './fixtures/mem-mcp/find_lehrplaene.json';
-import kompetenzenFixture from './fixtures/mem-mcp/get_kompetenzen.json';
 
 const SCHULARTEN_TEXT = 'uri | label\n---\nhttps://w3id.org/schulart/RP_0000001 | Grundschule';
 const SCHULFAECHER_TEXT = 'uri | label\n---\nhttps://w3id.org/schulfach/RP_0000030 | Mathematik';
@@ -13,8 +12,7 @@ const FIXTURES = {
   list_bundeslaender: bundeslaenderText,
   list_schularten: SCHULARTEN_TEXT,
   list_schulfaecher: SCHULFAECHER_TEXT,
-  find_lehrplaene: lehrplaeneFixture.text,
-  get_kompetenzen: kompetenzenFixture.text
+  find_lehrplaene: lehrplaeneFixture.text
 };
 
 /** @param {(name: string, args: any) => Promise<string>} [impl] */
@@ -182,20 +180,82 @@ describe('createCurriculumTools', () => {
     expect(transport).toEqual({ curricula: [], sourcesUnavailable: ['mem'] });
   });
 
-  it('curriculumCompetences returns ≤ 12 {uri,label} with http(s) uris only', async () => {
-    const { tools } = setup();
+  // get_lehrplan_tree as answered live on 2026-12-04 (Bayern, Evangelische Religionslehre 6), shortened
+  const BY = 'https://w3id.org/lehrplan/resource/by/lis_live_isb.c.';
+  const TREE_TEXT = [
+    'parent | parentLabel | child | childLabel',
+    '---',
+    `${BY}22204.de | Zeit und Umwelt Jesu | ${BY}22196.de | beschreiben die geographische Struktur des Landes, in dem Jesus lebte.`,
+    `${BY}22204.de | Zeit und Umwelt Jesu | ${BY}22199.de | einzelne Landschaften<br>und Gebiete`,
+    `${BY}22224.de | Wer bin ich? | ${BY}22218.de | nehmen wahr, dass sie unterschiedliche Rollen haben.`,
+    `${BY}620.de | Evangelische Religionslehre 6 | ${BY}22204.de | Zeit und Umwelt Jesu`,
+    `${BY}620.de | Evangelische Religionslehre 6 | ${BY}22224.de | Wer bin ich?`,
+    '',
+    '(Tree shown to depth 4. Deeper levels may exist. Use get_children to explore further.)'
+  ].join('\n');
+
+  it("curriculumCompetences reads the chosen curriculum's own tree: leaves with their topic", async () => {
+    const { tools, callTool } = setup(async () => TREE_TEXT);
     const { competences, sourcesUnavailable } = await tools.curriculumCompetences({
-      curriculumId:
-        'Rheinland-Pfalz|Grundschule|Mathematik|https://w3id.org/lehrplan/resource/rp/lehrplan-184-1'
+      curriculumId: `Bayern||Evangelische Religionslehre|${BY}620.de`,
+      grade: '6'
     });
 
+    expect(callTool).toHaveBeenCalledWith('get_lehrplan_tree', {
+      lehrplanUri: `${BY}620.de`,
+      depth: 4
+    });
     expect(sourcesUnavailable).toEqual([]);
-    expect(competences.length).toBeLessThanOrEqual(12);
-    expect(competences.length).toBeGreaterThan(0);
-    for (const c of competences) {
-      expect(c.uri).toMatch(/^https?:\/\//);
-      expect(typeof c.label).toBe('string');
-    }
+    // the two topic nodes are parents, not competences
+    expect(competences).toEqual([
+      {
+        uri: `${BY}22196.de`,
+        label: 'beschreiben die geographische Struktur des Landes, in dem Jesus lebte.',
+        topic: 'Zeit und Umwelt Jesu'
+      },
+      {
+        uri: `${BY}22199.de`,
+        label: 'einzelne Landschaften und Gebiete',
+        topic: 'Zeit und Umwelt Jesu'
+      },
+      {
+        uri: `${BY}22218.de`,
+        label: 'nehmen wahr, dass sie unterschiedliche Rollen haben.',
+        topic: 'Wer bin ich?'
+      }
+    ]);
+  });
+
+  it('curriculumCompetences: a flat curriculum (entries directly under it) has no topic', async () => {
+    const { tools } = setup(
+      async () =>
+        `parent | parentLabel | child | childLabel\n---\n${BY}1.de | Mathematik 4 | ${BY}2.de | rechnen sicher`
+    );
+    const { competences } = await tools.curriculumCompetences({
+      curriculumId: `Bayern|||${BY}1.de`
+    });
+    expect(competences).toEqual([{ uri: `${BY}2.de`, label: 'rechnen sicher' }]);
+  });
+
+  it('curriculumCompetences: no tree, or an id without the curriculum URI → empty; an outage is reported', async () => {
+    const empty = setup(async () => 'No results.');
+    expect(await empty.tools.curriculumCompetences({ curriculumId: `Bayern|||${BY}1.de` })).toEqual(
+      { competences: [], sourcesUnavailable: [] }
+    );
+
+    const noUri = setup();
+    expect(
+      await noUri.tools.curriculumCompetences({ curriculumId: 'Bayern|Gymnasium|Mathe' })
+    ).toEqual({ competences: [], sourcesUnavailable: [] });
+    expect(noUri.callTool).not.toHaveBeenCalled();
+
+    const down = setup(async () => {
+      throw new Error('fetch failed');
+    });
+    expect(await down.tools.curriculumCompetences({ curriculumId: `Bayern|||${BY}1.de` })).toEqual({
+      competences: [],
+      sourcesUnavailable: ['mem']
+    });
   });
 
   it('curriculumCompetences with an empty curriculumId returns nothing without calling MEM', async () => {

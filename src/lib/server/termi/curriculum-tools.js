@@ -48,6 +48,11 @@
  *   exactly the plan's Review Focus #1 case (MEM answers nothing) and is
  *   why the `get_kompetenzen` fixture here is a synthetic example (clearly
  *   marked) rather than a captured response.
+ * - 2026-12-04: the tree is loaded now. `get_lehrplan_tree({ lehrplanUri, depth })`
+ *   answers `parent | parentLabel | child | childLabel`, one row per edge, and
+ *   `get_kompetenzen` changed to `lpLabel | typeLabel | nodeLabel | node` (URI
+ *   last), which the old `uri | label` reading dropped row by row — every
+ *   competence lookup came back empty. `curriculumCompetences` reads the tree.
  *
  * @typedef {{ id: string, title: string, state: string, schoolType: string, subject: string, grades: string[], topics: { id: string, label: string }[] }} Curriculum
  * @typedef {{ uri: string, label: string, topic?: string }} Competence
@@ -58,7 +63,9 @@ import { compact } from '../../termi/tool-registry.js';
 import { callNopeMcpTool } from '../nopeMcpClient.js';
 
 const MAX_CURRICULA = 5;
-const MAX_COMPETENCES = 12;
+// one Bavarian year plan has about 60 entries; a multi-year plan is cut here
+const MAX_COMPETENCES = 80;
+const TREE_DEPTH = 4;
 const MAX_ENTRIES = 15;
 const MAX_QUERY = 120;
 const CACHE_TTL_MS = 10 * 60 * 1000;
@@ -325,27 +332,42 @@ export function createCurriculumTools({ callTool }) {
   }
 
   /**
-   * @param {{ curriculumId?: string, topicId?: string, grade?: string|number, query?: string }} q
-   *   `topicId`/`query` are accepted for interface compatibility but unused:
-   *   `get_kompetenzen` has no per-topic or free-text filter.
+   * The chosen curriculum's own entries, read from its tree (`get_lehrplan_tree`):
+   * every leaf with the label of the node above it as `topic`. `get_kompetenzen`
+   * is not used: it merges every curriculum matching the filters (500 rows for
+   * one subject and grade in Bayern) and names no curriculum URI per row.
+   * @param {{ curriculumId?: string, grade?: string|number }} q
+   *   `grade` is accepted for interface compatibility but unused: the tree is one curriculum's.
    * @returns {Promise<{ competences: Competence[], sourcesUnavailable: string[] }>}
    */
-  async function curriculumCompetences({ curriculumId, grade } = {}) {
+  async function curriculumCompetences({ curriculumId } = {}) {
     const unavailable = new Set();
-    const [bundesland, schulart, schulfach] = String(curriculumId ?? '').split('|');
-    if (!bundesland) return { competences: [], sourcesUnavailable: [] };
+    const lehrplanUri = String(curriculumId ?? '').split('|')[3] ?? '';
+    if (!/^https?:\/\//i.test(lehrplanUri)) return { competences: [], sourcesUnavailable: [] };
 
-    const args = compact({
-      bundesland,
-      schulart: schulart || undefined,
-      schulfach: schulfach || undefined,
-      jahrgangsstufe: toGrade(grade)
-    });
-    const result = await safeCall(callTool, 'get_kompetenzen', args, unavailable);
-    const competences = parseRows(result)
-      .filter(([uri]) => /^https?:\/\//i.test(uri))
+    const result = await safeCall(
+      callTool,
+      'get_lehrplan_tree',
+      { lehrplanUri, depth: TREE_DEPTH },
+      unavailable
+    );
+    const rows = parseTable(result).filter((r) => /^https?:\/\//i.test(r.child ?? ''));
+    const parents = new Set(rows.map((r) => r.parent));
+    // shortcut: no kind per row — a leaf is a competence or a content line of its topic alike
+    // (the tree has no type column); upgrade when MEM's tree names the node class.
+    const competences = rows
+      .filter((r) => !parents.has(r.child))
       .slice(0, MAX_COMPETENCES)
-      .map(([uri, label]) => ({ uri, label }));
+      .map(
+        (r) =>
+          /** @type {Competence} */ (
+            compact({
+              uri: r.child,
+              label: cleanLabel(r.childLabel),
+              topic: r.parent === lehrplanUri ? undefined : cleanLabel(r.parentLabel) || undefined
+            })
+          )
+      );
 
     return { competences, sourcesUnavailable: [...unavailable] };
   }
