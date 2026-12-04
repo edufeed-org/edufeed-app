@@ -794,6 +794,18 @@
     }
   },
   {
+    "id": "q15-community",
+    "text": "welche termine hat die e-teaching.org community für die kommenden zwei wochen eingetragen?",
+    "locale": "de",
+    "tier2Only": true,
+    "maxMs": 60000,
+    "expect": {
+      "tools": ["find_community", "search_events"],
+      "toolInput": { "search_events": ["community"] },
+      "answerNotMatch": "nur einen Termin|kein(en)? (weiteren )?Termin"
+    }
+  },
+  {
     "id": "q23",
     "text": "wo kommt das thema nachhaltigkeit im bayerischen lehrplan vor?",
     "locale": "de",

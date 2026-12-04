@@ -248,10 +248,12 @@ export function createKnowledgeTools({ callTool, relays = DEFAULT_SEARCH_RELAYS,
 
     /**
      * @param {string} q
-     * @param {{ level?: string, from?: string, to?: string, tz?: string }} [opts]
-     *   level = KIM educationalLevel URI; from/to = YYYY-MM-DD (to inclusive) in `tz`
+     * @param {{ level?: string, from?: string, to?: string, tz?: string, community?: string }} [opts]
+     *   level = KIM educationalLevel URI; from/to = YYYY-MM-DD (to inclusive) in `tz`;
+     *   community = hex pubkey: the events shared into that community (then `q` may be empty)
      */
-    async searchEvents(q, { level, from, to, tz = 'UTC' } = {}) {
+    async searchEvents(q, { level, from, to, tz = 'UTC', community } = {}) {
+      const comm = validCommunity(community);
       // events running during the window: ending after its start, starting before its end
       const windowStart = zonedDayStart(from, tz);
       const nextDay =
@@ -262,11 +264,15 @@ export function createKnowledgeTools({ callTool, relays = DEFAULT_SEARCH_RELAYS,
               tz
             );
       const r = await callTool('search_calendar_events', {
-        query: q,
+        ...(q ? { query: q } : {}),
+        // shortcut: the community filter only (every event seen so far carries the h tag);
+        // add the authors leg as search_content does if a community posts events without it
+        ...(comm ? { community: comm } : {}),
         endAfter: windowStart ?? Math.floor(now() / 1000),
         // nope-mcp's startBefore is inclusive: the last second of `to`
         ...(nextDay === undefined ? {} : { startBefore: nextDay - 1 }),
-        limit: 10,
+        // a community's calendar is asked for as a whole ("alle Termine von …")
+        limit: comm ? 20 : 10,
         ...(level ? { educationalLevel: level } : {})
       });
       return toResult(r, normalizeEvent, r?.events);
