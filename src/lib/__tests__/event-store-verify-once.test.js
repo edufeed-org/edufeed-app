@@ -1,7 +1,7 @@
 /** @vitest-environment node */
 import { describe, it, expect } from 'vitest';
 import { finalizeEvent, generateSecretKey } from 'nostr-tools/pure';
-import { eventStore } from '$lib/stores/nostr-infrastructure.svelte';
+import { eventStore, loadWasmVerifier } from '$lib/stores/nostr-infrastructure.svelte';
 
 const sign = (content) =>
   finalizeEvent({ kind: 1, created_at: 1_700_000_000, tags: [], content }, generateSecretKey());
@@ -21,5 +21,14 @@ describe('eventStore signature checks', () => {
     const forged = copy(sign('forged'), { sig: '00'.repeat(64) });
     expect(eventStore.add(forged)).toBeNull();
     expect(eventStore.hasEvent(forged.id)).toBe(false);
+  });
+
+  it('judges the same way once the WebAssembly verifier has loaded', async () => {
+    await loadWasmVerifier();
+    const good = sign('wasm');
+    expect(eventStore.add(copy(good))).toMatchObject({ id: good.id });
+    expect(eventStore.add(copy(sign('wasm forged'), { sig: '00'.repeat(64) }))).toBeNull();
+    // A tampered body under a real id and signature: the id hash is checked too.
+    expect(eventStore.add(copy(sign('wasm body'), { content: 'changed' }))).toBeNull();
   });
 });
