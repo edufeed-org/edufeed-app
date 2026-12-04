@@ -202,6 +202,12 @@ const adminChatMessage = signWith(
   { kind: 9, content: 'spam in the admin channel', tags: [['h', 'adminchat']] },
   OTHER_SK
 );
+// A second one for the bulk-delete test, which runs first and removes it, so
+// the single-delete test still finds exactly one deletable row.
+const adminChatMessage2 = signWith(
+  { kind: 9, content: 'more spam', tags: [['h', 'adminchat']] },
+  OTHER_SK
+);
 // A relay-observed moderation deletion (kind 9005) for `modchat`'s only
 // message — the incoming-deletion test. Own fixture group rather than
 // beechat: a 9005 fed through the SHARED eventStore would hide the target
@@ -917,7 +923,7 @@ vi.mock('$lib/stores/nostr-infrastructure.svelte', async () => {
           // hangchat: the chat read hangs exactly like the roster read does.
           if (h === 'hangchat') return rxNever;
           // adminchat: one message from OTHER for the admin-deletion tests.
-          if (h === 'adminchat') return rxMerge(rxOf(adminChatMessage), rxNever);
+          if (h === 'adminchat') return rxMerge(rxOf(adminChatMessage, adminChatMessage2), rxNever);
           // modchat: two messages plus a relay-observed 9005 deleting one of
           // them — the incoming-moderation test.
           if (h === 'modchat')
@@ -1075,6 +1081,7 @@ vi.mock('$lib/components/icons', () => ({
   PeopleIcon: Stub,
   MoreIcon: Stub,
   TrashIcon: Stub,
+  CheckIcon: Stub,
   LinkIcon: Stub,
   PollIcon: Stub,
   SmilePlusIcon: Stub,
@@ -1337,6 +1344,15 @@ vi.mock('$lib/paraglide/messages', () => ({
   groups_call_channel_unread: () => 'New messages in the channel',
   groups_auth_required: () => 'auth required',
   groups_reply: () => 'Reply',
+  chat_select_message: () => 'Select',
+  chat_selected_count: (/** @type {{ count: number }} */ { count }) => `${count} selected`,
+  groups_messages_delete_confirm_title: (/** @type {{ count: number }} */ { count }) =>
+    `Delete ${count} messages?`,
+  groups_messages_delete_confirm_body: () =>
+    'The messages are removed from the channel for everyone.',
+  common_copy: () => 'Copy',
+  common_delete: () => 'Delete',
+  toast_copied: () => 'Copied',
   groups_message_delete: () => 'Delete message',
   groups_message_delete_confirm_title: () => 'Delete this message?',
   groups_message_delete_confirm_body: () => 'The message is removed from the channel for everyone.',
@@ -2821,6 +2837,30 @@ describe('GroupChat', () => {
     const bubbleTexts = (container) =>
       [...container.querySelectorAll('[data-testid="ncr-content"]')].map((el) => el.textContent);
 
+    it('deletes a selection with one confirmed 9005 and leaves selection mode', async () => {
+      const { container } = render(GroupChat, {
+        props: { pointer: { relay: GROUP_RELAY, id: 'adminchat' } }
+      });
+      await waitFor(() => expect(bubbleTexts(container)).toContain('more spam'));
+      const row = /** @type {HTMLElement} */ (
+        container.querySelector(`[data-message-id="${adminChatMessage2.id}"]`)
+      );
+      await fireEvent.click(within(row).getByTestId('chat-message-select'));
+      expect((await screen.findByTestId('chat-selection-bar')).textContent).toContain('1 selected');
+      // the composer makes room for the bar
+      expect(screen.queryByTestId('group-chat-input')).toBeNull();
+      await fireEvent.click(screen.getByTestId('chat-selection-delete'));
+      await fireEvent.click(await screen.findByTestId('group-message-delete-confirm'));
+      await waitFor(() => {
+        const deletion = publishMock.mock.calls.map(([e]) => e).find((e) => e?.kind === 9005);
+        expect(deletion?.tags).toEqual(expect.arrayContaining([['e', adminChatMessage2.id]]));
+      });
+      await waitFor(() => expect(screen.queryByTestId('chat-selection-bar')).toBeNull());
+      expect(bubbleTexts(container)).not.toContain('more spam');
+      // later tests look for "a 9005" in the shared publish log
+      publishMock.mockClear();
+    });
+
     it('lets an admin delete another member’s message with a confirmed 9005 to the group relay', async () => {
       const { container } = render(GroupChat, {
         props: { pointer: { relay: GROUP_RELAY, id: 'adminchat' } }
@@ -2844,6 +2884,18 @@ describe('GroupChat', () => {
       await waitFor(() =>
         expect(bubbleTexts(container)).not.toContain('spam in the admin channel')
       );
+    });
+
+    it('lets a plain member select and copy, but not delete', async () => {
+      const writeText = vi.fn(() => Promise.resolve());
+      Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+      const { container } = render(GroupChat, { props: { pointer } });
+      await waitFor(() => expect(bubbleTexts(container)).toContain('hello from armada'));
+      await fireEvent.click((await screen.findAllByTestId('chat-message-select'))[0]);
+      expect(screen.queryByTestId('chat-selection-delete')).toBeNull();
+      await fireEvent.click(screen.getByTestId('chat-selection-copy'));
+      expect(writeText).toHaveBeenCalledTimes(1);
+      await waitFor(() => expect(screen.queryByTestId('chat-selection-bar')).toBeNull());
     });
 
     it('offers no delete action to a plain member', async () => {

@@ -14,7 +14,7 @@
   import NostrContentRenderer from '$lib/components/shared/NostrContentRenderer.svelte';
   import LinkPreviewList from '$lib/components/shared/LinkPreviewList.svelte';
   import ProfileAvatar from '$lib/components/shared/ProfileAvatar.svelte';
-  import { LinkIcon, PinIcon, ReplyIcon, TrashIcon } from '$lib/components/icons';
+  import { CheckIcon, LinkIcon, PinIcon, ReplyIcon, TrashIcon } from '$lib/components/icons';
   import { profileLink } from '$lib/helpers/nostrUtils.js';
 
   /**
@@ -35,6 +35,10 @@
    * @property {((message: any) => void) | null} [onPin] - shows a hover-reveal pin/unpin button in the header when provided (caller owns permission checks; `pinned` says which way it toggles)
    * @property {string} [pinTitle] - title attribute for the pin button, or for the passive marker when `pinned` without `onPin` (override for i18n)
    * @property {boolean} [pinned] - the message is on the channel's pin list: the pin button stays visible and pressed; without `onPin` a passive marker shows instead
+   * @property {((message: any) => void) | null} [onSelect] - toggles this message in the caller's multi-selection: a hover-reveal select button, and while `selecting` the whole row
+   * @property {string} [selectTitle] - title attribute for the select button / checkbox (override for i18n)
+   * @property {boolean} [selecting] - a selection is in progress: a checkbox replaces the hover actions and a click anywhere on the row toggles it
+   * @property {boolean} [selected] - this message is part of the selection
    * @property {boolean} [stacked] - continues the row above (same sender, shortly after): no avatar, no name, pulled close; time and actions sit beside the bubble and show on hover
    * @property {boolean} [showLinkPreviews] - render LinkPreviewList below the message content (default false)
    * @property {boolean} [showContent] - render the message content in the bubble (default true; false when an attachment card shows it itself, e.g. a meeting's description)
@@ -65,6 +69,10 @@
     onPin = null,
     pinTitle = 'Pin',
     pinned = false,
+    onSelect = null,
+    selectTitle = 'Select',
+    selecting = false,
+    selected = false,
     stacked = false,
     showLinkPreviews = false,
     showContent = true,
@@ -80,15 +88,42 @@
   // The footer exists for reactions today; the thread affordance shares it so a
   // message with replies but no reactions still gets one.
   const showThreadLink = $derived(replyCount > 0 && !!onOpenThread);
+  const selectMode = $derived(selecting && !!onSelect);
+
+  // Capture phase: while selecting, nothing inside the row (links, reactions,
+  // the checkbox itself) acts on a click — it only toggles the selection.
+  // Keyboard users toggle through the checkbox, whose Space arrives here too.
+  /** @param {MouseEvent} e */
+  function toggleSelected(e) {
+    e.preventDefault();
+    e.stopPropagation();
+    onSelect?.(message);
+  }
 </script>
 
 <!-- data-message-id: DOM anchor for message deep links (?message= — see
      helpers/message-anchor.js), on every row of both chat engines. -->
 <!-- -mt-2: a stacked row takes back most of the list's gap-3 -->
 <div
-  class="group chat {isOwnMessage ? 'chat-end' : 'chat-start'} {stacked ? '-mt-2 pt-0' : ''}"
+  class="group chat {isOwnMessage ? 'chat-end' : 'chat-start'} {stacked
+    ? '-mt-2 pt-0'
+    : ''} {selectMode ? 'relative cursor-pointer rounded-lg pl-10' : ''} {selectMode && selected
+    ? 'bg-primary/10'
+    : ''}"
   data-message-id={message.id}
+  onclickcapture={selectMode ? toggleSelected : undefined}
 >
+  <!-- one fixed column at the row's left edge, whatever the bubble's width
+       or side; absolute, so the .chat grid lays out as before -->
+  {#if selectMode}
+    <input
+      type="checkbox"
+      class="checkbox absolute top-1/2 left-3 -translate-y-1/2 checkbox-sm checkbox-primary"
+      data-testid="chat-message-selected"
+      checked={selected}
+      aria-label={selectTitle}
+    />
+  {/if}
   {#if !isOwnMessage && stacked}
     <div class="chat-image w-8" aria-hidden="true"></div>
   {:else if !isOwnMessage}
@@ -102,6 +137,23 @@
   {/if}
 
   {#snippet headerActions()}
+    {#if !selectMode}
+      {@render hoverActions()}
+    {/if}
+  {/snippet}
+
+  {#snippet hoverActions()}
+    {#if onSelect}
+      <button
+        type="button"
+        data-testid="chat-message-select"
+        onclick={() => onSelect(message)}
+        class="mx-0.5 opacity-0 transition-opacity group-hover:opacity-70 hover:!opacity-100"
+        title={selectTitle}
+      >
+        <CheckIcon class_="h-3.5 w-3.5" />
+      </button>
+    {/if}
     {#if onReply}
       <button
         type="button"
