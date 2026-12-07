@@ -31,8 +31,7 @@ const RESUME_MARGIN_S = 600;
 // no mark and the next visit walks in full.
 // shortcut: the mark does not know when the cache later drops calendar events
 // (it prunes above 20,000 events); such events stay missing until the daily
-// full walk. Compare against a count once the cache can be read reliably
-// within a session (a nostr-idb read keeps returning its first, empty answer).
+// full walk. Upgrade: compare the cached count against the mark if users miss events.
 const MARK_DELAY_MS = 10_000;
 
 /** @type {Map<string, Promise<any[]>>} one cache read for walks that start together, while it is pending (a page starts several per relay) */

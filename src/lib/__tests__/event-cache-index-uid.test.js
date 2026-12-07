@@ -4,6 +4,7 @@
 // filter had been read (and its index cached), events written later for that
 // filter were looked up by the wrong key: every read in the same session came
 // back without them, until a reload rebuilt the index from the database.
+// nostr-idb 6 indexes by the storage key itself; this guards that it stays so.
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import 'fake-indexeddb/auto';
 import { EventStore } from 'applesauce-core';
