@@ -24,6 +24,8 @@ export const termiLauncher = $state({
   // an answer or a Werkbank run is still going (set by the window): closing then only hides the
   // window, so the request is not stopped; it is taken down once this is false again
   busy: false,
+  // an answer finished while the window was closed: the launcher shows a dot until the next open
+  answered: false,
   openCount: 0,
   available: false
 });
@@ -36,6 +38,12 @@ export function openTermi() {
 export function openDraft(id) {
   termiLauncher.open = true;
   termiLauncher.pendingId = id;
+}
+
+/** The window's busy report; an answer that ends behind a closed window is flagged. @param {boolean} busy */
+export function setTermiBusy(busy) {
+  if (termiLauncher.busy && !busy && !termiLauncher.open) termiLauncher.answered = true;
+  termiLauncher.busy = busy;
 }
 
 export function closeTermi() {
