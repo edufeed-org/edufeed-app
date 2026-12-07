@@ -4905,7 +4905,7 @@
   "termi_feedback_attach_hint": "The messages of this chat and the titles of the hits found. Uploaded files are not sent; what Termi quotes from them in its answers is. Long conversations are shortened.",
   "termi_feedback_named": "Send with my name",
   "termi_feedback_named_hint": "Without the tick the support team cannot see who the feedback is from and cannot reply.",
-  "termi_feedback_closing": "The edufeed support team reads your feedback to improve Termi. It is sent encrypted, cannot be recalled, and the relay deletes it after 90 days.",
+  "termi_feedback_closing": "The edufeed support team reads your feedback, also with the help of an AI assistant (Claude by Anthropic, USA), to improve Termi. It is sent encrypted, cannot be recalled, and the relay deletes it after 90 days.",
   "termi_feedback_send": "Send",
   "termi_feedback_error": "Sending failed. Please try again.",
   "termi_feedback_error_named": "You can untick “Send with my name” and try again.",
