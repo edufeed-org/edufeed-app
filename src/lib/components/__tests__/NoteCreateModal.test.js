@@ -2,9 +2,8 @@
 /**
  * NoteCreateModal Component Tests (issue #36)
  *
- * Kind 1 note composer: textarea + preview tab + paste-a-reference insertion,
- * publish via factory (NoteBlueprint) + publishEvent outbox, optional
- * community h-tag.
+ * Kind 1 note composer: textarea + preview tab, publish via factory
+ * (NoteBlueprint) + publishEvent outbox, community h-tag from the opener.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, fireEvent, screen, waitFor } from '@testing-library/svelte';
@@ -63,10 +62,6 @@ vi.mock('$lib/stores/nostr-infrastructure.svelte', () => ({
   pool: { request: vi.fn() }
 }));
 
-vi.mock('$lib/stores/joined-communities-list.svelte.js', () => ({
-  useJoinedCommunitiesList: () => () => []
-}));
-
 vi.mock('$lib/stores/profile-map.svelte.js', () => ({
   useProfileMap: () => () => new Map()
 }));
@@ -95,13 +90,6 @@ vi.mock(
   '$lib/components/shared/LicensedImageInput.svelte',
   () => import('./fixtures/LicensedImageInputPickStub.svelte')
 );
-
-const naddr = nip19.naddrEncode({
-  kind: 30142,
-  pubkey: PUBKEY,
-  identifier: 'res-1',
-  relays: []
-});
 
 describe('NoteCreateModal', () => {
   beforeEach(() => {
@@ -178,34 +166,10 @@ describe('NoteCreateModal', () => {
     ).toBe(true);
   });
 
-  it('inserts a valid pasted reference into the content as a nostr: URI', async () => {
-    render(NoteCreateModal, { props: {} });
-
-    const textarea = screen.getByTestId('note-content-input');
-    await typeInto(textarea, 'Check this out');
-
-    const refInput = screen.getByTestId('note-reference-input');
-    await fireEvent.input(refInput, { target: { value: `nostr:${naddr}` } });
-    await fireEvent.click(screen.getByTestId('note-reference-insert'));
-
-    // the two newlines render as <br><br>, which textContent does not carry;
-    // an naddr is not a profile pointer, so it stays text (no chip)
-    expect(textarea.textContent).toBe(`Check this outnostr:${naddr}`);
-    expect(/** @type {HTMLInputElement} */ (refInput).value).toBe('');
-  });
-
-  it('shows an error for an invalid reference and does not touch content', async () => {
-    render(NoteCreateModal, { props: {} });
-
-    const textarea = screen.getByTestId('note-content-input');
-    await typeInto(textarea, 'Original');
-
-    const refInput = screen.getByTestId('note-reference-input');
-    await fireEvent.input(refInput, { target: { value: 'garbage-input' } });
-    await fireEvent.click(screen.getByTestId('note-reference-insert'));
-
-    expect(screen.getByTestId('note-reference-error')).toBeTruthy();
-    expect(textarea.textContent).toBe('Original');
+  it('has no embed field and no community picker', () => {
+    render(NoteCreateModal, { props: { communityPubkey: COMMUNITY } });
+    expect(screen.queryByTestId('note-reference-input')).toBeNull();
+    expect(screen.queryByRole('combobox')).toBeNull();
   });
 
   it('switches to the preview tab', async () => {

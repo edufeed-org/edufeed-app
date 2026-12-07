@@ -1,11 +1,10 @@
 <!--
   NoteCreateModal — compose and publish a kind 1 short text note (issue #36).
-  Write/Preview tabs, paste-a-reference insertion (nostr: URIs render as
-  embedded cards in the feed), optional community h-tag targeting.
+  Write/Preview tabs; opened from a community, the note carries its h-tag.
 -->
 
 <script>
-  import { tick, untrack } from 'svelte';
+  import { tick } from 'svelte';
   import { NoteFactory } from 'applesauce-common/factories';
   import { getDisplayName } from 'applesauce-core/helpers';
   import { modalStore } from '$lib/stores/modal.svelte.js';
@@ -13,13 +12,7 @@
   import { publishEvent } from '$lib/services/publish-service.js';
   import { useActiveUser } from '$lib/stores/accounts.svelte.js';
   import { eventStore } from '$lib/stores/nostr-infrastructure.svelte';
-  import { useJoinedCommunitiesList } from '$lib/stores/joined-communities-list.svelte.js';
   import { useProfileMap } from '$lib/stores/profile-map.svelte.js';
-  import {
-    parseReferenceToken,
-    buildReferenceUri,
-    insertReferenceIntoContent
-  } from '$lib/helpers/noteReferences.js';
   import { pTagPubkeys } from '$lib/helpers/mention-autocomplete.js';
   import NostrContentRenderer from '$lib/components/shared/NostrContentRenderer.svelte';
   import ComposerInput from '$lib/components/shared/ComposerInput.svelte';
@@ -49,11 +42,8 @@
   let content = $state('');
   /** @type {'write' | 'preview'} */
   let activeTab = $state('write');
-  let referenceInput = $state('');
-  let referenceError = $state('');
   let isSubmitting = $state(false);
   let submitError = $state('');
-  let community = $state(untrack(() => communityPubkey));
   // NIP-70: off by default — a protected note reaches only relays that
   // authenticate the author, i.e. fewer readers.
   let isProtected = $state(false);
@@ -103,30 +93,12 @@
     };
   });
 
-  const getJoinedCommunities = useJoinedCommunitiesList();
-  let communities = $derived(getJoinedCommunities());
-  // + the author, for the license dialog's "I created this" credit
+  // the author, for the license dialog's "I created this" credit
   const getProfileMap = useProfileMap(() => {
     const own = getActiveUser()?.pubkey;
-    return own ? [...communities, own] : communities;
+    return own ? [own] : [];
   });
   let profileMap = $derived(getProfileMap());
-  let communityPubkeys = $derived(
-    communityPubkey && !communities.includes(communityPubkey)
-      ? [communityPubkey, ...communities]
-      : communities
-  );
-
-  function insertReference() {
-    const token = parseReferenceToken(referenceInput);
-    if (!token) {
-      referenceError = m.note_create_modal_reference_invalid();
-      return;
-    }
-    content = insertReferenceIntoContent(content, buildReferenceUri(token));
-    referenceInput = '';
-    referenceError = '';
-  }
 
   async function handleSubmit() {
     if (!canSubmit) return;
@@ -142,15 +114,15 @@
     try {
       /** @type {any | null} */
       let communityEvent = null;
-      if (community) {
-        communityEvent = eventStore.getReplaceable(10222, community) || null;
+      if (communityPubkey) {
+        communityEvent = eventStore.getReplaceable(10222, communityPubkey) || null;
       }
 
       const draft = await finalizeDraft(NoteFactory.create(content.trim()));
       draft.tags.push(...noteImetaTags(content, images));
 
       // NoteFactory doesn't add h-tags; append for community targeting.
-      if (community) draft.tags.push(['h', community]);
+      if (communityPubkey) draft.tags.push(['h', communityPubkey]);
       if (isProtected) draft.tags.push(['-']);
 
       const signed = await activeUser.signer.signEvent(draft);
@@ -280,57 +252,6 @@
         {/key}
       </div>
     </div>
-
-    <!-- Reference insertion -->
-    <div class="form-control mt-3">
-      <span class="label-text mb-1 block">{m.note_create_modal_reference_label()}</span>
-      <div class="flex gap-2">
-        <input
-          class="input-bordered input input-sm flex-1"
-          placeholder={m.note_create_modal_reference_placeholder()}
-          data-testid="note-reference-input"
-          bind:value={referenceInput}
-          onkeydown={(e) => {
-            if (e.key === 'Enter') {
-              e.preventDefault();
-              insertReference();
-            }
-          }}
-        />
-        <button
-          type="button"
-          class="btn btn-sm"
-          data-testid="note-reference-insert"
-          disabled={!referenceInput.trim()}
-          onclick={insertReference}
-        >
-          {m.note_create_modal_reference_insert()}
-        </button>
-      </div>
-      {#if referenceError}
-        <span class="mt-1 text-xs text-error" data-testid="note-reference-error">
-          {referenceError}
-        </span>
-      {/if}
-    </div>
-
-    <!-- Community targeting -->
-    {#if communityPubkeys.length > 0}
-      <label class="form-control mt-3">
-        <span class="label-text mb-1 block">{m.note_create_modal_community_label()}</span>
-        <select
-          class="select-bordered select select-sm"
-          bind:value={community}
-          aria-label={m.note_create_modal_community_label()}
-        >
-          <option value="">{m.note_create_modal_community_none()}</option>
-          {#each communityPubkeys as pubkey (pubkey)}
-            {@const profile = profileMap.get(pubkey)}
-            <option value={pubkey}>{getDisplayName(profile) || pubkey.slice(0, 8)}</option>
-          {/each}
-        </select>
-      </label>
-    {/if}
 
     <div class="mt-3">
       <ProtectedToggle bind:checked={isProtected} disabled={isSubmitting} />
