@@ -201,7 +201,7 @@ export const TOOL_REGISTRY = {
     persist: persistItems,
     defaultItemType: 'event',
     promptHint:
-      'Veranstaltungen suchst du mit search_events. Bei Zeitangaben berechne das Datumsfenster aus dem heutigen Datum und übergib es als from/to an search_events; antworte nie, dass du das Datum nicht kennst.'
+      'Veranstaltungen suchst du mit search_events. Bei Zeitangaben berechne das Datumsfenster aus dem heutigen Datum und übergib es als from/to an search_events; antworte nie, dass du das Datum nicht kennst. Für die Termine einer Community übergib ihren pubkey (hex) aus find_community als community und lass query weg, wenn alle ihre Termine gefragt sind.'
   },
   search_passages: {
     kind: 'knowledge',

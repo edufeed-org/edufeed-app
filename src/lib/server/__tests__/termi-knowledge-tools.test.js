@@ -255,6 +255,21 @@ describe('createKnowledgeTools', () => {
     });
   });
 
+  it('searchEvents with a community asks for the events shared into it, query optional', async () => {
+    const { callTool, tools } = setup();
+    const community = 'c'.repeat(64);
+    await tools.searchEvents('', { community, from: '2026-11-16', to: '2026-11-22' });
+    expect(callTool.mock.calls[0][1]).toEqual({
+      community,
+      endAfter: Date.UTC(2026, 10, 16) / 1000,
+      startBefore: Date.UTC(2026, 10, 23) / 1000 - 1,
+      limit: 20
+    });
+    // anything but a hex pubkey is ignored, as in search_content
+    await tools.searchEvents('KI', { community: 'e-teaching' });
+    expect(callTool.mock.calls[1][1]).toEqual({ query: 'KI', endAfter: NOW_MS / 1000, limit: 10 });
+  });
+
   it('searchPassages queries the five content kinds', async () => {
     const { callTool, tools } = setup();
     const out = await tools.searchPassages('Aktivierung im Seminar', { relay: 'oersi' });
@@ -460,6 +475,28 @@ describe("buildTermiTools('ask')", () => {
     expect(args.startBefore).toBe(Date.UTC(2026, 6, 1, 22) / 1000 - 1);
     expect(args.startAfter).toBeUndefined();
     expect(tools.search_events.description).toContain('in diesem Zeitraum stattfinden');
+  });
+
+  it('search_events takes a community and then hands the model up to 20 events', async () => {
+    const many = {
+      events: Array.from({ length: 15 }, (_, i) => ({
+        ...calendar.events[0],
+        identifier: `e${i}`,
+        naddr: undefined
+      }))
+    };
+    const callTool = vi.fn(async () => many);
+    const tools = /** @type {any} */ (
+      buildTermiTools('ask', { mcpUrl: 'https://mcp.example/mcp', callTool, getToken: vi.fn() })
+    );
+    const schema = tools.search_events.inputSchema.jsonSchema;
+    expect(schema.properties.community).toMatchObject({ pattern: '^[0-9a-f]{64}$' });
+    expect(schema.required).toEqual([]);
+    const inCommunity = await run(tools.search_events, { community: 'c'.repeat(64) });
+    expect(/** @type {any} */ (callTool.mock.calls[0])[0].args.community).toBe('c'.repeat(64));
+    expect(inCommunity.items).toHaveLength(15);
+    const plain = await run(tools.search_events, { query: 'KI' });
+    expect(plain.items).toHaveLength(8);
   });
 
   it('caps items for the model at 8 and descriptions at 300 chars', async () => {

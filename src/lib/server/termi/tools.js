@@ -7,7 +7,12 @@
  */
 import { jsonSchema, tool } from 'ai';
 import { callNopeMcpTool } from '../nopeMcpClient.js';
-import { createKnowledgeTools, DEFAULT_SEARCH_RELAYS, nopeMcpCaller } from './knowledge-tools.js';
+import {
+  createKnowledgeTools,
+  DEFAULT_SEARCH_RELAYS,
+  nopeMcpCaller,
+  validCommunity
+} from './knowledge-tools.js';
 import { createCurriculumTools, memMcpCaller } from './curriculum-tools.js';
 import { createWorksheetTools, worksheetMcpCaller } from './worksheet-tools.js';
 import { TERMI_TASKS } from './tasks.js';
@@ -31,15 +36,16 @@ const text = (v) => (typeof v === 'string' ? v.slice(0, 300) : '');
  * @param {Record<string, any>} properties
  * @param {string[]} required
  * @param {(input: any) => Promise<import('./knowledge-tools.js').ToolResult>} run
+ * @param {(input: any) => number} [max] how many items the model gets for this input
  */
-function knowledgeTool(description, properties, required, run) {
+function knowledgeTool(description, properties, required, run, max = () => MAX_MODEL_ITEMS) {
   return tool({
     description,
     inputSchema: schema(properties, required),
     execute: async (/** @type {any} */ input) => {
       const { items, sourcesUnavailable, note } = await run(input ?? {});
       return {
-        items: items.slice(0, MAX_MODEL_ITEMS),
+        items: items.slice(0, max(input ?? {})),
         sourcesUnavailable,
         ...(note ? { note } : {})
       };
@@ -495,16 +501,24 @@ function askTools({ mcpUrl, getToken, callTool = callNopeMcpTool, relays, now, t
             type: 'string',
             description:
               'KIM-Bildungsstufe als URI, z. B. https://w3id.org/kim/educationalLevel/level_C (Fortbildung)'
+          },
+          community: {
+            type: 'string',
+            pattern: '^[0-9a-f]{64}$',
+            description:
+              'Nur Termine, die in dieser Community geteilt wurden; pubkey (hex) aus find_community. Für alle Termine einer Community query weglassen.'
           }
         },
-        ['query'],
+        [],
         (i) =>
           k.searchEvents(text(i.query), {
             level: text(i.level) || undefined,
             from: text(i.from) || undefined,
             to: text(i.to) || undefined,
+            community: text(i.community) || undefined,
             tz
-          })
+          }),
+        (i) => (validCommunity(i.community) ? 20 : MAX_MODEL_ITEMS)
       ),
     search_passages: () =>
       knowledgeTool(
