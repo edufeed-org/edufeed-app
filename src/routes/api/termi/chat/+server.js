@@ -44,7 +44,8 @@ import {
   MAX_MATERIALS,
   TERMI_TASKS,
   composePrompt,
-  stopAfterActionStep
+  stopAfterActionStep,
+  forceTextOnLastStep
 } from '$lib/server/termi/tasks.js';
 import { PART_KEY, sanitizeLessonState } from '$lib/termi/lesson-state.js';
 import { buildTermiTools } from '$lib/server/termi/tools.js';
@@ -330,6 +331,7 @@ export async function POST({ request }) {
     // the short start cut only on the first step (set in prepareStep)
     let stepCutMs = START_CUT_MS[task];
     const appName = env.APP_NAME || 'Edufeed';
+    const forceText = forceTextOnLastStep(TERMI_TASKS[task].maxSteps);
     const result = streamText({
       model: withFallback({
         candidates: chosen.candidates.map((id) => ({ id, model: catalog.model(id) })),
@@ -369,10 +371,10 @@ export async function POST({ request }) {
       tools,
       // Each step is one SAIA call: charge it up front (failed calls count at
       // SAIA too) and stop once the quota is gone.
-      prepareStep: ({ stepNumber }) => {
+      prepareStep: ({ stepNumber, steps, messages: stepMessages }) => {
         stepCutMs = stepNumber === 0 ? START_CUT_MS[task] : LAST_CUT_MS[task];
         quota.charge(pubkey);
-        return undefined;
+        return forceText({ stepNumber, steps, messages: stepMessages });
       },
       // A task's own stop conditions (e.g. show_pages is a one-step answer:
       // the model may add a short sentence and calls it, then stops — no

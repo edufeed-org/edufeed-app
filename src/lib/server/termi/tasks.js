@@ -288,7 +288,8 @@ export const TERMI_TASKS = {
       'lesson_state'
     ],
     maxSteps: 6,
-    stopWhen: [{ tool: 'propose_options', unlessKnowledge: true }]
+    // needsText: chips without a question are no answer — the run goes on until it has said something
+    stopWhen: [{ tool: 'propose_options', unlessKnowledge: true, needsText: true }]
   }
 };
 
@@ -296,15 +297,44 @@ export const TERMI_TASKS = {
  * An AI SDK stop condition: the last step called one of `entries`' tools —
  * unless that entry is `unlessKnowledge` and the same step also called a
  * knowledge tool, whose results the model still has to answer from.
- * @param {{ tool: string, unlessKnowledge: boolean }[]} entries
- * @returns {(opts: { steps: { toolCalls?: { toolName: string }[] }[] }) => boolean}
+ * A `needsText` entry stops only once some step of the run has written text.
+ * @param {{ tool: string, unlessKnowledge: boolean, needsText?: boolean }[]} entries
+ * @returns {(opts: { steps: { text?: string, toolCalls?: { toolName: string }[] }[] }) => boolean}
  */
 export function stopAfterActionStep(entries) {
   return ({ steps }) => {
     const names = (steps.at(-1)?.toolCalls ?? []).map((c) => c.toolName);
     const searched = names.some(isKnowledgeTool);
-    return entries.some((e) => names.includes(e.tool) && !(e.unlessKnowledge && searched));
+    return entries.some(
+      (e) =>
+        names.includes(e.tool) &&
+        !(e.unlessKnowledge && searched) &&
+        !(e.needsText && isSilent(steps))
+    );
   };
+}
+
+/** No step has written text: the run so far is tool calls only. @param {{ text?: string }[]} steps */
+const isSilent = (steps) => !steps.some((s) => (s.text ?? '').trim());
+
+/** The last message of a forced text step: with the tools merely off, a model ends without any text. */
+const ANSWER_NOW =
+  'Du kannst jetzt keine Werkzeuge mehr aufrufen. Schreibe jetzt deine Antwort mit dem, was du bisher gefunden hast, und sage in einem Satz, was noch fehlt. Nenne keine Werkzeugnamen.';
+
+/**
+ * For `prepareStep`: a run that reaches its last allowed step without a word
+ * may not call another tool there — it ended as cards without an answer
+ * (Termi feedback, 2026-11). The step also gets the order to answer now as its
+ * last message: as prompt text it was ignored (real model, 2026-12-07).
+ * Undefined otherwise.
+ * @param {number} maxSteps
+ * @returns {(opts: { stepNumber: number, steps: { text?: string }[], messages: any[] }) => { toolChoice: 'none', messages: any[] } | undefined}
+ */
+export function forceTextOnLastStep(maxSteps) {
+  return ({ stepNumber, steps, messages }) =>
+    stepNumber >= maxSteps - 1 && isSilent(steps)
+      ? { toolChoice: 'none', messages: [...messages, { role: 'user', content: ANSWER_NOW }] }
+      : undefined;
 }
 
 /**
