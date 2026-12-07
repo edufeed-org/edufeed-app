@@ -86,7 +86,7 @@ const LIASCRIPT =
   ', jede `#`/`##`-Überschrift ist eine Folie, und am Ende jedes Abschnitts höchstens eine Verständnisfrage in LiaScript-Syntax: Einfachauswahl `[( )] falsch` / `[(X)] richtig`, Mehrfachauswahl `[[ ]]`/`[[X]]`, Lückentext `[[Antwort]]` — jede Frage in eigenen Zeilen mit Leerzeile davor und danach. Keine Makros (`@…`), kein HTML außer dem Kommentarblock. Ohne diese Stichworte bleibt es gewöhnliches Markdown.';
 
 const SEARCH_ONLY =
-  'Behaupte nie, etwas sei importiert, gespeichert oder veröffentlicht. Du zeigst nur Suchergebnisse.';
+  'Behaupte nie, etwas sei importiert, gespeichert oder veröffentlicht. Du zeigst nur Suchergebnisse. Die Unterhaltung selbst geht nicht verloren: sie steht später in der Liste der Unterhaltungen.';
 
 const NO_INVENTION =
   'Erfinde niemals Titel, Namen, Lizenzen oder Inhalte, die nicht in einem Werkzeugergebnis stehen.';
