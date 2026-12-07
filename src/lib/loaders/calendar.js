@@ -8,7 +8,7 @@ import { eventStore, pool } from '$lib/stores/nostr-infrastructure.svelte';
 import { authenticateOnce } from '$lib/groups/relay-auth.js';
 import { pointersByRelay } from '$lib/groups/channel-calendar.js';
 import { addressLoader, timedPool, fetchEvents } from './base.js';
-import { backwardPaginateRelay } from './backward-paginate.js';
+import { backwardPaginateRelay, resumeRequest } from './backward-paginate.js';
 import { getCalendarRelays } from '$lib/helpers/relay-helper.js';
 import { parseAddressPointerFromATag } from '$lib/helpers/nostrUtils.js';
 import {
@@ -28,8 +28,10 @@ import {
 let _prefetched = false;
 
 /**
- * Prefetch calendar data into EventStore. Safe to call multiple times — only runs once.
- * Warms relay NIP-52 capabilities cache and starts background timeline loader.
+ * Warm the calendar relays' NIP-52 capabilities, so the calendar's date-range
+ * loader can route without waiting for NIP-11. Safe to call multiple times —
+ * only runs once. No events: the latest 40 by publish date are not the visible
+ * month's (80 events / 137 kB on every visit, nothing shown from them).
  */
 export function prefetchCalendarData() {
   if (_prefetched) return;
@@ -37,7 +39,6 @@ export function prefetchCalendarData() {
   if (relays.length === 0) return;
   _prefetched = true;
   preWarmRelayCapabilitiesCache(relays);
-  calendarTimelineLoader().subscribe();
 }
 
 /**
@@ -163,7 +164,12 @@ export function createDateRangeCalendarLoader(dateRange, options = {}) {
             '#end_after': [String(rangeStart)]
           };
 
-          streams.push(timedPool(nip52Relays, nip52Filter).pipe(tap((e) => eventStore.add(e))));
+          // Resumed per relay: a later visit asks only for what was published since.
+          for (const relay of nip52Relays) {
+            streams.push(
+              resumeRequest(relay, nip52Filter, baseFilter).pipe(tap((e) => eventStore.add(e)))
+            );
+          }
         }
 
         // Standard relays: backward-paginate per relay so older events surface

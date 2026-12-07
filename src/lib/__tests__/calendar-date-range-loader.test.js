@@ -43,7 +43,8 @@ vi.mock('applesauce-loaders/loaders', async (importOriginal) => {
 });
 
 vi.mock('$lib/loaders/base.js', () => ({
-  timedPool: vi.fn((relays, filter) => {
+  timedPool: vi.fn((relays, filters) => {
+    const filter = Array.isArray(filters) ? filters[0] : filters;
     // Route based on the partitioning logic below.
     if (relays.includes('wss://nip52.example')) {
       capturedNip52Filters.push(filter);
