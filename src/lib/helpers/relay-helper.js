@@ -128,6 +128,21 @@ export function getCalendarRelays() {
 }
 
 /**
+ * Date-aware calendar relays the deployment vouches for (`CALENDAR_DATE_RELAYS`):
+ * each holds every calendar event of the deployment's `CALENDAR_RELAYS`, so a
+ * date window read from it needs no walk over those (`covered`). Stated in
+ * config on purpose: a NIP-11 "supports 52" says a relay can filter by date,
+ * not that it has everything.
+ * @returns {{ dateRelays: string[], covered: string[] }}
+ */
+export function getCalendarDateCoverage() {
+  return {
+    dateRelays: runtimeConfig.calendarDateRelays ?? [],
+    covered: runtimeConfig.appRelays?.calendar ?? []
+  };
+}
+
+/**
  * Get communikey relays with optional fallback
  * @returns {string[]}
  */

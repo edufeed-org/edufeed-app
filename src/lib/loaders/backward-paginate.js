@@ -177,9 +177,10 @@ export function backwardPaginateRelay(relay, baseFilter, opts = {}) {
  * @param {string} relay
  * @param {import('nostr-tools').Filter} filter
  * @param {import('nostr-tools').Filter} cacheFilter - a superset of `filter` the cache can read
+ * @param {{ onError?: (error: unknown) => void }} [options] - told when the relay failed or timed out
  * @returns {Observable<import('nostr-tools').NostrEvent>}
  */
-export function resumeRequest(relay, filter, cacheFilter) {
+export function resumeRequest(relay, filter, cacheFilter, { onError } = {}) {
   return new Observable((subscriber) => {
     const key = markKey(relay, filter);
     const mark = readMark(key);
@@ -193,7 +194,10 @@ export function resumeRequest(relay, filter, cacheFilter) {
       const askedAt = Math.floor(Date.now() / 1000);
       let failed = false;
       sub = timedPool([relay], [since === undefined ? filter : { ...filter, since }], {
-        onError: () => (failed = true)
+        onError: (error) => {
+          failed = true;
+          onError?.(error);
+        }
       }).subscribe({
         next: (e) => subscriber.next(e),
         error: (err) => subscriber.error(err),

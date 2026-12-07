@@ -7,7 +7,7 @@
  *
  * @vitest-environment jsdom
  */
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { of, firstValueFrom, toArray } from 'rxjs';
 
 // app-settings touches window.matchMedia at module load through relay-helper's
@@ -43,10 +43,15 @@ vi.mock('applesauce-loaders/loaders', async (importOriginal) => {
 });
 
 vi.mock('$lib/loaders/base.js', () => ({
-  timedPool: vi.fn((relays, filters) => {
+  timedPool: vi.fn((relays, filters, options) => {
     const filter = Array.isArray(filters) ? filters[0] : filters;
+    // A relay named "down" answers with a failure (timeout / dead relay).
+    if (relays.some((/** @type {string} */ r) => r.includes('down'))) {
+      options?.onError?.(new Error('timeout'));
+      return of();
+    }
     // Route based on the partitioning logic below.
-    if (relays.includes('wss://nip52.example')) {
+    if (relays.some((/** @type {string} */ r) => r.includes('nip52'))) {
       capturedNip52Filters.push(filter);
     } else {
       capturedStandardFilters.push(filter);
@@ -63,7 +68,8 @@ vi.mock('$lib/helpers/relay-helper.js', async (importOriginal) => {
   const orig = /** @type {any} */ (await importOriginal());
   return {
     ...orig,
-    getCalendarRelays: vi.fn(() => ['wss://nip52.example', 'wss://standard.example'])
+    getCalendarRelays: vi.fn(() => ['wss://nip52.example', 'wss://standard.example']),
+    getCalendarDateCoverage: vi.fn(() => ({ dateRelays: [], covered: [] }))
   };
 });
 
@@ -167,5 +173,47 @@ describe('createDateRangeCalendarLoader', () => {
     await firstValueFrom(loader().pipe(toArray()));
 
     expect(getCalendarRelays).toHaveBeenCalled();
+  });
+
+  describe('with a date relay the deployment vouches for (CALENDAR_DATE_RELAYS)', () => {
+    /** @param {string[]} dateRelays */
+    async function coverage(dateRelays) {
+      const { getCalendarDateCoverage } = await import('$lib/helpers/relay-helper.js');
+      /** @type {any} */ (getCalendarDateCoverage).mockReturnValue({
+        dateRelays,
+        covered: ['wss://standard.example/', ...dateRelays]
+      });
+    }
+    /** @param {string[]} relays */
+    async function load(relays) {
+      const loader = createDateRangeCalendarLoader({ rangeStart: 1, rangeEnd: 2 }, { relays });
+      await firstValueFrom(loader().pipe(toArray()));
+    }
+    afterEach(async () => coverage([]));
+
+    it('reads the window from it alone instead of walking the relays it covers', async () => {
+      await coverage(['wss://nip52.example/']);
+      await load(['wss://nip52.example', 'wss://standard.example']);
+      expect(capturedNip52Filters).toHaveLength(1);
+      expect(capturedStandardFilters).toHaveLength(0);
+    });
+
+    it('still walks relays it does not cover (fallback relays, user overrides)', async () => {
+      await coverage(['wss://nip52.example/']);
+      await load(['wss://nip52.example', 'wss://standard.example', 'wss://other.example']);
+      expect(capturedStandardFilters).toHaveLength(1);
+    });
+
+    it('walks the covered relays when it fails', async () => {
+      await coverage(['wss://nip52-down.example/']);
+      await load(['wss://nip52-down.example', 'wss://standard.example']);
+      expect(capturedStandardFilters).toHaveLength(1);
+    });
+
+    it('changes nothing when the date relay is not among the relays asked', async () => {
+      await coverage(['wss://nip52.example/']);
+      await load(['wss://standard.example']);
+      expect(capturedStandardFilters).toHaveLength(1);
+    });
   });
 });

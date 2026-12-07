@@ -2,14 +2,15 @@
  * Calendar domain loaders for NIP-52 calendar events.
  * Includes timeline loaders and factory functions for custom filtering.
  */
-import { from, merge, EMPTY, defer, of } from 'rxjs';
+import { from, merge, concat, EMPTY, defer, of } from 'rxjs';
 import { mergeMap, filter, tap, switchMap, catchError } from 'rxjs/operators';
 import { eventStore, pool } from '$lib/stores/nostr-infrastructure.svelte';
 import { authenticateOnce } from '$lib/groups/relay-auth.js';
 import { pointersByRelay } from '$lib/groups/channel-calendar.js';
 import { addressLoader, timedPool, fetchEvents } from './base.js';
 import { backwardPaginateRelay, resumeRequest } from './backward-paginate.js';
-import { getCalendarRelays } from '$lib/helpers/relay-helper.js';
+import { getCalendarRelays, getCalendarDateCoverage } from '$lib/helpers/relay-helper.js';
+import { normalizeURL } from 'applesauce-core/helpers';
 import { parseAddressPointerFromATag } from '$lib/helpers/nostrUtils.js';
 import {
   isEventStartAfter,
@@ -152,6 +153,31 @@ export function createDateRangeCalendarLoader(dateRange, options = {}) {
         /** @type {import('rxjs').Observable<import('nostr-tools').NostrEvent>[]} */
         const streams = [];
 
+        // A date relay the deployment vouches for (CALENDAR_DATE_RELAYS) holds
+        // every event of the deployment's calendar relays: those are not
+        // walked, unless it fails. Relays it does not cover still are.
+        const { dateRelays, covered } = getCalendarDateCoverage();
+        const vouched = new Set(dateRelays.map(normalizeURL));
+        const coveredSet = new Set(covered.map(normalizeURL));
+        const trusted = nip52Relays.some((r) => vouched.has(normalizeURL(r)));
+        const skipped = trusted
+          ? standardRelays.filter((r) => coveredSet.has(normalizeURL(r)))
+          : [];
+        const walked = standardRelays.filter((r) => !skipped.includes(r));
+        let dateRelayFailed = false;
+
+        /** @param {string} relay */
+        const walk = (relay) =>
+          backwardPaginateRelay(relay, baseFilter).pipe(
+            filter((event) => {
+              const eventStart = getEventStartTimestamp(event);
+              const eventEnd = getEventEndTimestamp(event) || eventStart;
+              // Overlap: event.start <= rangeEnd AND event.end >= rangeStart
+              return eventStart <= rangeEnd && eventEnd >= rangeStart;
+            }),
+            tap((e) => eventStore.add(e))
+          );
+
         // NIP-52 relays: server-side overlap filter
         // Events without an `end` tag are treated as point-in-time (end == start);
         // khatru's calendar index indexes these under both start and end, so `#end_after`
@@ -165,29 +191,23 @@ export function createDateRangeCalendarLoader(dateRange, options = {}) {
           };
 
           // Resumed per relay: a later visit asks only for what was published since.
-          for (const relay of nip52Relays) {
-            streams.push(
-              resumeRequest(relay, nip52Filter, baseFilter).pipe(tap((e) => eventStore.add(e)))
-            );
-          }
+          const dateLeg = merge(
+            ...nip52Relays.map((relay) =>
+              resumeRequest(relay, nip52Filter, baseFilter, {
+                onError: () => {
+                  if (vouched.has(normalizeURL(relay))) dateRelayFailed = true;
+                }
+              }).pipe(tap((e) => eventStore.add(e)))
+            )
+          );
+          const fallback = defer(() => (dateRelayFailed ? merge(...skipped.map(walk)) : EMPTY));
+          streams.push(concat(dateLeg, fallback));
         }
 
         // Standard relays: backward-paginate per relay so older events surface
         // even when a newer bulk-dump saturates the first page. Client-side
         // overlap filter still narrows to the visible window.
-        for (const relay of standardRelays) {
-          streams.push(
-            backwardPaginateRelay(relay, baseFilter).pipe(
-              filter((event) => {
-                const eventStart = getEventStartTimestamp(event);
-                const eventEnd = getEventEndTimestamp(event) || eventStart;
-                // Overlap: event.start <= rangeEnd AND event.end >= rangeStart
-                return eventStart <= rangeEnd && eventEnd >= rangeStart;
-              }),
-              tap((e) => eventStore.add(e))
-            )
-          );
-        }
+        for (const relay of walked) streams.push(walk(relay));
 
         // Merge all streams - EventStore handles deduplication by event ID
         return streams.length > 0 ? merge(...streams) : EMPTY;

@@ -24,6 +24,8 @@ const defaultConfig = {
   relayListLookupRelays: [],
   blockedPubkeys: [],
   calendarHiddenPubkeys: [],
+  // Date-aware relays that hold all of CALENDAR_RELAYS' events (CALENDAR_DATE_RELAYS)
+  calendarDateRelays: [],
   // Profile indexer relays for bulk profile lookups
   indexerRelays: [],
   // NIP-50 capable relays for free-text profile search (PROFILE_SEARCH_RELAYS)
@@ -343,6 +345,7 @@ export function initializeConfig(runtimeConfig) {
     blockedPubkeys: runtimeConfig.blockedPubkeys || defaultConfig.blockedPubkeys,
     calendarHiddenPubkeys:
       runtimeConfig.calendarHiddenPubkeys || defaultConfig.calendarHiddenPubkeys,
+    calendarDateRelays: runtimeConfig.calendarDateRelays || defaultConfig.calendarDateRelays,
     indexerRelays: runtimeConfig.indexerRelays || defaultConfig.indexerRelays,
     profileSearchRelays: runtimeConfig.profileSearchRelays || defaultConfig.profileSearchRelays,
     profileSearchObserver:
@@ -561,6 +564,10 @@ export const runtimeConfig = {
   /** @returns {string[]} */
   get calendarHiddenPubkeys() {
     return config.calendarHiddenPubkeys;
+  },
+  /** @returns {string[]} */
+  get calendarDateRelays() {
+    return config.calendarDateRelays;
   },
   get indexerRelays() {
     return config.indexerRelays;
