@@ -244,10 +244,16 @@
   /** @param {import('$lib/termi/items.d.js').Item} person */
   const searchAuthor = (person) => conv.searchAuthor(person, send);
 
-  // An answer or a Werkbank run is on its way: the launcher keeps a closed window alive for it.
+  // A finished tier-2 answer (streaming → ready) is recorded. Then the launcher hears whether an
+  // answer or a Werkbank run is on its way: it keeps a closed window alive for it, and takes the
+  // window down the moment it is idle — so the record comes first, in the same effect.
   $effect(() => {
+    const status = conv.assistant?.chat.status;
     const busy = conv.botTyping || conv.chatBusy || !!runState.writing;
-    untrack(() => onBusy?.(busy));
+    untrack(() => {
+      conv.observeChatStatus(status);
+      onBusy?.(busy);
+    });
   });
 
   $effect(() => () => {
@@ -268,12 +274,6 @@
   $effect(() => {
     void getActiveUser()?.pubkey;
     untrack(() => void conv.loadOpenModels());
-  });
-
-  // A finished tier-2 answer (streaming → ready) is recorded.
-  $effect(() => {
-    const status = conv.assistant?.chat.status;
-    untrack(() => conv.observeChatStatus(status));
   });
 
   // Conversation history (flag on): one store per account, recreated on a switch.

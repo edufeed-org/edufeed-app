@@ -199,6 +199,21 @@ describe('model button and outside state in the window', () => {
 });
 
 describe('waiting, stop and the waiting message', () => {
+  it('a finished answer is recorded before the window reports idle (a closed window goes at once)', async () => {
+    /** @type {string[]} */
+    const order = [];
+    render(TermiChatWindow, {
+      props: { ...windowProps(), onBusy: (/** @type {boolean} */ b) => order.push(`busy:${b}`) }
+    });
+    conv.observeChatStatus = (/** @type {string} */ status) => order.push(`status:${status}`);
+    conv.s.status = 'streaming';
+    await tick();
+    conv.s.status = 'ready';
+    await tick();
+    expect(order).toContain('status:ready');
+    expect(order.indexOf('status:ready')).toBeLessThan(order.lastIndexOf('busy:false'));
+  });
+
   it('the wait card on `waiting`: model, next, seconds; "Jetzt wechseln" switches, "Abbrechen" stops', async () => {
     const view = renderWindow();
     conv.s.status = 'streaming';
