@@ -67,6 +67,7 @@
    *   onToggleFull?: () => void,
    *   workbench?: boolean,
    *   onWorkbench?: (open: boolean) => void,
+   *   onBusy?: (busy: boolean) => void,
    *   pendingId?: string | null,
    *   onPendingHandled?: () => void,
    *   pendingStart?: 'material' | 'lesson' | 'import' | null,
@@ -90,6 +91,7 @@
     onToggleFull,
     workbench = false,
     onWorkbench,
+    onBusy,
     pendingId = null,
     onPendingHandled,
     pendingStart = null,
@@ -242,10 +244,23 @@
   /** @param {import('$lib/termi/items.d.js').Item} person */
   const searchAuthor = (person) => conv.searchAuthor(person, send);
 
+  // A finished tier-2 answer (streaming → ready) is recorded. Then the launcher hears whether an
+  // answer or a Werkbank run is on its way: it keeps a closed window alive for it, and takes the
+  // window down the moment it is idle — so the record comes first, in the same effect.
+  $effect(() => {
+    const status = conv.assistant?.chat.status;
+    const busy = conv.botTyping || conv.chatBusy || !!runState.writing;
+    untrack(() => {
+      conv.observeChatStatus(status);
+      onBusy?.(busy);
+    });
+  });
+
   $effect(() => () => {
     windowGone = true;
     imports.dispose();
     conv.dispose();
+    onBusy?.(false);
   });
 
   // An account switch ends the chat: it was signed, and gated, as the old account.
@@ -259,12 +274,6 @@
   $effect(() => {
     void getActiveUser()?.pubkey;
     untrack(() => void conv.loadOpenModels());
-  });
-
-  // A finished tier-2 answer (streaming → ready) is recorded.
-  $effect(() => {
-    const status = conv.assistant?.chat.status;
-    untrack(() => conv.observeChatStatus(status));
   });
 
   // Conversation history (flag on): one store per account, recreated on a switch.

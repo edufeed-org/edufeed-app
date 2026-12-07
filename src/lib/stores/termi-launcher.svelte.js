@@ -21,6 +21,9 @@ export const termiLauncher = $state({
   // this page session returns to it (module state, so a reload starts a new chat)
   lastId: /** @type {string | null} */ (null),
   lastWorkbench: false,
+  // an answer or a Werkbank run is still going (set by the window): closing then only hides the
+  // window, so the request is not stopped; it is taken down once this is false again
+  busy: false,
   openCount: 0,
   available: false
 });
@@ -39,6 +42,8 @@ export function closeTermi() {
   termiLauncher.pendingId = null;
   termiLauncher.lastWorkbench = termiLauncher.workbench;
   termiLauncher.open = false;
+  // a hidden window that is still answering keeps its layout (the Werkbank run writes into it)
+  if (termiLauncher.busy) return;
   termiLauncher.expanded = false;
   termiLauncher.workbench = false;
 }

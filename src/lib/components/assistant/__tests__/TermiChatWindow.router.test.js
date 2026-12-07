@@ -82,6 +82,32 @@ describe('TermiChatWindow router answers', () => {
     vi.useRealTimers();
   });
 
+  it('reports busy while an answer is on its way, and idle after it and when the window goes', async () => {
+    /** @type {(r: Response) => void} */
+    let answer = () => {};
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((/** @type {string} */ url) =>
+        url === '/api/termi'
+          ? new Promise((r) => (answer = r))
+          : Promise.resolve(new Response(JSON.stringify({ eligible: true, gated: true })))
+      )
+    );
+    const onBusy = vi.fn();
+    const view = render(TermiChatWindow, { props: { ...windowProps(), onBusy } });
+    await fireEvent.input(view.getByTestId('termi-input'), {
+      target: { value: 'wo ist mein profil' }
+    });
+    await fireEvent.click(view.getByTestId('termi-send'));
+    await waitFor(() => expect(onBusy).toHaveBeenLastCalledWith(true));
+    answer(new Response(JSON.stringify({ matches: [] })));
+    await waitFor(() => expect(onBusy).toHaveBeenLastCalledWith(false));
+
+    onBusy.mockClear();
+    view.unmount();
+    expect(onBusy).toHaveBeenLastCalledWith(false);
+  });
+
   it('confident navigate → one link to /c/', async () => {
     const fetchMock = stubRouter([
       { skill: 'home', score: 0.92 },

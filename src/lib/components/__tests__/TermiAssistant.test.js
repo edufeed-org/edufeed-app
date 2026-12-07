@@ -917,6 +917,35 @@ describe('TermiAssistant launcher + hints', () => {
     expect(termiLauncher.open).toBe(false);
   });
 
+  it('closing while an answer runs keeps the window alive, hidden; it goes once the answer is done', async () => {
+    const { termiLauncher, closeTermi } = await import('$lib/stores/termi-launcher.svelte.js');
+    mockActiveUser.value = signedUpNsecUser();
+    const { container, unmount } = render(TermiAssistant);
+    await openTermi(container);
+    const win = container.querySelector('[data-testid="termi-window"]');
+
+    termiLauncher.busy = true;
+    closeTermi();
+    flushSync();
+    // the same window, not a new one: its running request was never stopped
+    expect(container.querySelector('[data-testid="termi-window"]')).toBe(win);
+    expect(win.closest('[hidden]')).not.toBeNull();
+    expect(container.querySelector('[data-testid="termi-launcher"]')).not.toBeNull();
+
+    // reopened meanwhile: the same window again, visible
+    termiLauncher.open = true;
+    flushSync();
+    expect(container.querySelector('[data-testid="termi-window"]')).toBe(win);
+    expect(win.closest('[hidden]')).toBeNull();
+
+    closeTermi();
+    termiLauncher.busy = false;
+    flushSync();
+    expect(container.querySelector('[data-testid="termi-window"]')).toBeNull();
+    expect(termiLauncher).toMatchObject({ expanded: false, workbench: false });
+    unmount();
+  });
+
   it('an account switch forgets the remembered conversation, also while the window is closed', async () => {
     const { termiLauncher } = await import('$lib/stores/termi-launcher.svelte.js');
     mockActiveUser.value = extensionUser(EXT_PUBKEY);

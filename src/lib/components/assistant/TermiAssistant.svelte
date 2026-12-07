@@ -36,7 +36,7 @@
     if (!getActiveUser() || !capabilities.settled) return;
     const cards = capabilities.cards;
     untrack(() => {
-      if (termiLauncher.open || modalStore.activeModal !== 'none') return;
+      if (termiLauncher.open || termiLauncher.busy || modalStore.activeModal !== 'none') return;
       try {
         const seen = JSON.parse(localStorage.getItem(SEEN_KEY) || '[]');
         const next = pendingAnnouncement(ANNOUNCEMENTS, seen, null);
@@ -111,6 +111,13 @@
       if (pubkey !== rememberedFor) termiLauncher.lastId = null;
       rememberedFor = pubkey;
     });
+  });
+
+  // The answer of a hidden window is done: the window goes, and with it the layout closeTermi kept.
+  $effect(() => {
+    if (termiLauncher.open || termiLauncher.busy) return;
+    termiLauncher.expanded = false;
+    termiLauncher.workbench = false;
   });
 
   /** @type {import('$lib/termi/host.js').TermiHost} */
@@ -205,43 +212,48 @@
   </button>
 {/if}
 
-{#if termiLauncher.open}
-  {#if termiLauncher.expanded || termiLauncher.full}
-    <button
-      type="button"
-      class="fixed inset-0 z-[65] cursor-default bg-(--c-scrim)"
-      aria-label={m.aria_close_modal()}
-      onclick={closeWindow}
-    ></button>
-  {/if}
-  <TermiChatWindow
-    expanded={termiLauncher.expanded}
-    workbench={termiLauncher.workbench}
-    onWorkbench={setWorkbench}
-    pendingId={termiLauncher.pendingId}
-    onPendingHandled={() => (termiLauncher.pendingId = null)}
-    pendingStart={termiLauncher.pendingStart}
-    onStartHandled={() => (termiLauncher.pendingStart = null)}
-    resumeId={termiLauncher.lastId}
-    resumeWorkbench={termiLauncher.lastWorkbench}
-    onConversation={(id) => (termiLauncher.lastId = id)}
-    full={termiLauncher.full}
-    onToggleExpand={() => {
-      termiLauncher.expanded = !(termiLauncher.expanded || termiLauncher.full);
-      termiLauncher.full = false;
-    }}
-    onToggleFull={() => {
-      termiLauncher.full = !termiLauncher.full;
-      termiLauncher.expanded = true; // leaving the full view lands in the side panel
-    }}
-    onClose={closeWindow}
-    hints={getHints()}
-    openCount={getOpenCount()}
-    {runHint}
-    {customizeHint}
-    {dismissHint}
-    {host}
-  />
+{#if termiLauncher.open && (termiLauncher.expanded || termiLauncher.full)}
+  <button
+    type="button"
+    class="fixed inset-0 z-[65] cursor-default bg-(--c-scrim)"
+    aria-label={m.aria_close_modal()}
+    onclick={closeWindow}
+  ></button>
+{/if}
+<!-- Closed while an answer runs: the window stays, hidden, so its request goes on and the answer
+     is saved; reopening shows it as it is. Idle and closed, it is taken down as before. -->
+{#if termiLauncher.open || termiLauncher.busy}
+  <div hidden={!termiLauncher.open}>
+    <TermiChatWindow
+      onBusy={(busy) => (termiLauncher.busy = busy)}
+      expanded={termiLauncher.expanded}
+      workbench={termiLauncher.workbench}
+      onWorkbench={setWorkbench}
+      pendingId={termiLauncher.pendingId}
+      onPendingHandled={() => (termiLauncher.pendingId = null)}
+      pendingStart={termiLauncher.pendingStart}
+      onStartHandled={() => (termiLauncher.pendingStart = null)}
+      resumeId={termiLauncher.lastId}
+      resumeWorkbench={termiLauncher.lastWorkbench}
+      onConversation={(id) => (termiLauncher.lastId = id)}
+      full={termiLauncher.full}
+      onToggleExpand={() => {
+        termiLauncher.expanded = !(termiLauncher.expanded || termiLauncher.full);
+        termiLauncher.full = false;
+      }}
+      onToggleFull={() => {
+        termiLauncher.full = !termiLauncher.full;
+        termiLauncher.expanded = true; // leaving the full view lands in the side panel
+      }}
+      onClose={closeWindow}
+      hints={getHints()}
+      openCount={getOpenCount()}
+      {runHint}
+      {customizeHint}
+      {dismissHint}
+      {host}
+    />
+  </div>
 {/if}
 
 <style>
