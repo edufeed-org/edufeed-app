@@ -253,6 +253,21 @@ export function initialProfileTab(searchParams, visibleTabIds, fallback) {
 }
 
 /**
+ * Which tab to show as tab counts arrive. Counts load progressively, so the
+ * wanted tab (default, ?tab= or the visitor's click) can be hidden for a
+ * moment; return to it once it shows instead of sticking to the fallback.
+ * @param {string} wanted
+ * @param {string} active
+ * @param {string[]} visibleIds
+ * @returns {string}
+ */
+export function resolveActiveTab(wanted, active, visibleIds) {
+  if (visibleIds.length === 0) return active;
+  if (visibleIds.includes(wanted)) return wanted;
+  return visibleIds.includes(active) ? active : visibleIds[0];
+}
+
+/**
  * Tabs whose panels render from the start: posts (the default) plus the
  * initial tab, so a ?tab= deep link doesn't open an empty, never-activated panel.
  * @param {string} activeTab
