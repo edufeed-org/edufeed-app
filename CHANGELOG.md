@@ -7,6 +7,33 @@ merge commits of the nostr PRs that landed since the previous tag.
 
 ## [Unreleased]
 
+## [0.19.11] - 2026-12-07
+
+### Changed
+
+- The kind 1 composer is called "Post verfassen" ("Write a post") in the
+  create menu and in its own title, instead of "Notiz verfassen". Its "Inhalt
+  einbetten" field and community picker are gone: a `nostr:` link pasted
+  into the text still shows as a card, and a post started inside a community
+  still goes to that community.
+- The EKKW metadata profile in the resource form is named
+  "Religionspädagogisch" ("Entwickelt in Kooperation mit der EKKW-EKHN").
+- Termi can find the events of a community (`search_events` takes
+  `community`, the query is optional).
+
+### Fixed
+
+- Termi: closing the window while an answer is running no longer stops it;
+  reopening shows the finished answer.
+- Termi: curriculum competences come from the chosen curriculum's tree
+  again (MEM changed the shape of `get_kompetenzen`, which returned nothing).
+- Termi: a run no longer ends as tool calls without an answer; the last
+  allowed step is told to answer in text.
+
+### Deploy notes
+
+- No new environment variables.
+
 ## [0.19.10] - 2026-12-07
 
 ### Fixed
