@@ -7,6 +7,27 @@ merge commits of the nostr PRs that landed since the previous tag.
 
 ## [Unreleased]
 
+## [0.19.10] - 2026-12-07
+
+### Fixed
+
+- A profile link such as edufeed.org/p/<npub> (used by the WordPress
+  nostr-feed plugin) sometimes opened the "Communities" tab instead of
+  "Beiträge": when the communities count loaded before the posts count, the
+  page fell back to Communities and stayed there. It now returns to the tab
+  the visitor asked for once that tab has entries.
+
+### Changed
+
+- Browser cache upgraded to nostr-idb 6, which indexes replaceable and
+  addressable events by their storage key itself; the v0.19.7 patch for
+  stale same-session reads is gone. Existing browser caches are migrated in
+  place and keep their events.
+
+### Deploy notes
+
+- No new environment variables.
+
 ## [0.19.9] - 2026-12-07
 
 ### Changed
