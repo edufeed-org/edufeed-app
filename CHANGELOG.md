@@ -7,6 +7,26 @@ merge commits of the nostr PRs that landed since the previous tag.
 
 ## [Unreleased]
 
+## [0.19.9] - 2026-12-07
+
+### Changed
+
+- The calendar loads much less on later visits. A month, week or day view
+  remembers when a relay last answered its date window in full; for a day
+  afterwards it shows the stored events at once and asks only for newer ones
+  (second visit on edufeed.org: 1.1 MB to about 160 kB). The "latest 40
+  events" request that ran on every app start is gone.
+- New setting `CALENDAR_DATE_RELAYS`: relays the deployment trusts to hold
+  every calendar event. When one of them answers a date window, the calendar
+  no longer walks the full history of the other calendar relays; if it fails,
+  the walk runs as before (first visit on edufeed.org: 2.8 MB to 0.9 MB).
+
+### Deploy notes
+
+- New optional `CALENDAR_DATE_RELAYS` (comma list). Set
+  `CALENDAR_DATE_RELAYS=wss://amb-relay.edufeed.org` on edufeed.org and
+  dev.edufeed.org. Not on RPI: amb-relay does not hold relay-rpi's events.
+
 ## [0.19.8] - 2026-12-05
 
 ### Added
