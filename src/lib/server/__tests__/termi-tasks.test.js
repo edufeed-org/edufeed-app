@@ -262,8 +262,19 @@ describe('a run never ends without text', () => {
   it('the last allowed step may not call tools when nothing was written before it', () => {
     const force = forceTextOnLastStep(3);
     const silent = [{ text: '', toolCalls: [call('search_content')] }, { toolCalls: [] }];
-    expect(force({ stepNumber: 1, steps: silent.slice(0, 1) })).toBeUndefined();
-    expect(force({ stepNumber: 2, steps: silent })).toEqual({ toolChoice: 'none' });
-    expect(force({ stepNumber: 2, steps: [{ text: 'Hier ist …' }, { text: '' }] })).toBeUndefined();
+    const messages = [{ role: 'user', content: 'Frage' }];
+    expect(force({ stepNumber: 1, steps: silent.slice(0, 1), messages })).toBeUndefined();
+    // tools off alone ends the run with no text at all (seen with a real model, 2026-12-07):
+    // the step also gets the order to answer now, as the message after the tool results
+    const forced = force({ stepNumber: 2, steps: silent, messages });
+    expect(forced?.toolChoice).toBe('none');
+    expect(forced?.messages.slice(0, 1)).toEqual(messages);
+    expect(forced?.messages.at(-1)).toMatchObject({
+      role: 'user',
+      content: expect.stringMatching(/keine Werkzeuge/)
+    });
+    expect(
+      force({ stepNumber: 2, steps: [{ text: 'Hier ist …' }, { text: '' }], messages })
+    ).toBeUndefined();
   });
 });

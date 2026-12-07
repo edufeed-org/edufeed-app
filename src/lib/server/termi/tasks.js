@@ -317,16 +317,24 @@ export function stopAfterActionStep(entries) {
 /** No step has written text: the run so far is tool calls only. @param {{ text?: string }[]} steps */
 const isSilent = (steps) => !steps.some((s) => (s.text ?? '').trim());
 
+/** The last message of a forced text step: with the tools merely off, a model ends without any text. */
+const ANSWER_NOW =
+  'Du kannst jetzt keine Werkzeuge mehr aufrufen. Schreibe jetzt deine Antwort mit dem, was du bisher gefunden hast, und sage in einem Satz, was noch fehlt. Nenne keine Werkzeugnamen.';
+
 /**
  * For `prepareStep`: a run that reaches its last allowed step without a word
  * may not call another tool there — it ended as cards without an answer
- * (Termi feedback, 2026-11). Undefined otherwise.
+ * (Termi feedback, 2026-11). The step also gets the order to answer now as its
+ * last message: as prompt text it was ignored (real model, 2026-12-07).
+ * Undefined otherwise.
  * @param {number} maxSteps
- * @returns {(opts: { stepNumber: number, steps: { text?: string }[] }) => { toolChoice: 'none' } | undefined}
+ * @returns {(opts: { stepNumber: number, steps: { text?: string }[], messages: any[] }) => { toolChoice: 'none', messages: any[] } | undefined}
  */
 export function forceTextOnLastStep(maxSteps) {
-  return ({ stepNumber, steps }) =>
-    stepNumber >= maxSteps - 1 && isSilent(steps) ? { toolChoice: 'none' } : undefined;
+  return ({ stepNumber, steps, messages }) =>
+    stepNumber >= maxSteps - 1 && isSilent(steps)
+      ? { toolChoice: 'none', messages: [...messages, { role: 'user', content: ANSWER_NOW }] }
+      : undefined;
 }
 
 /**

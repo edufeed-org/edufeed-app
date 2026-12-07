@@ -371,10 +371,10 @@ export async function POST({ request }) {
       tools,
       // Each step is one SAIA call: charge it up front (failed calls count at
       // SAIA too) and stop once the quota is gone.
-      prepareStep: ({ stepNumber, steps }) => {
+      prepareStep: ({ stepNumber, steps, messages: stepMessages }) => {
         stepCutMs = stepNumber === 0 ? START_CUT_MS[task] : LAST_CUT_MS[task];
         quota.charge(pubkey);
-        return forceText({ stepNumber, steps });
+        return forceText({ stepNumber, steps, messages: stepMessages });
       },
       // A task's own stop conditions (e.g. show_pages is a one-step answer:
       // the model may add a short sentence and calls it, then stops — no
