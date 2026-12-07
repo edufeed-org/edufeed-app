@@ -1,6 +1,6 @@
 /** @vitest-environment node */
 import { describe, it, expect } from 'vitest';
-import { termiLauncher, closeTermi } from '$lib/stores/termi-launcher.svelte.js';
+import { termiLauncher, closeTermi, setTermiBusy } from '$lib/stores/termi-launcher.svelte.js';
 
 describe('termiLauncher remembers the window for the next open of this page session', () => {
   it('closing keeps the conversation id and whether the Werkbank was open, and resets the window', () => {
@@ -30,5 +30,23 @@ describe('termiLauncher remembers the window for the next open of this page sess
       lastWorkbench: true
     });
     Object.assign(termiLauncher, { busy: false, expanded: false, workbench: false });
+  });
+});
+
+describe('an answer that finished while the window was closed', () => {
+  it('is flagged for the launcher; not when the window was open at the end', () => {
+    Object.assign(termiLauncher, { open: true, busy: false, answered: false });
+    setTermiBusy(true);
+    closeTermi();
+    setTermiBusy(false);
+    expect(termiLauncher).toMatchObject({ busy: false, answered: true });
+
+    Object.assign(termiLauncher, { open: true, answered: false });
+    setTermiBusy(true);
+    setTermiBusy(false);
+    // an idle report without a running answer before it (the window going) flags nothing either
+    termiLauncher.open = false;
+    setTermiBusy(false);
+    expect(termiLauncher.answered).toBe(false);
   });
 });

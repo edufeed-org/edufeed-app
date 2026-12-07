@@ -15,7 +15,12 @@
   import { runCreateAction } from '$lib/helpers/run-create-action.js';
   import { skillsAsHostActions } from '$lib/termi/host.js';
   import { skillAction } from './termi-router.js';
-  import { termiLauncher, closeTermi, openDraft } from '$lib/stores/termi-launcher.svelte.js';
+  import {
+    termiLauncher,
+    closeTermi,
+    openDraft,
+    setTermiBusy
+  } from '$lib/stores/termi-launcher.svelte.js';
   import TermiChatWindow from './TermiChatWindow.svelte';
   import { modalStore } from '$lib/stores/modal.svelte.js';
   import { pendingAnnouncement } from '$lib/termi/capabilities.js';
@@ -188,6 +193,11 @@
       closeTermi();
     };
   });
+
+  // she is looking at the window again: the "answered" dot has done its job
+  $effect(() => {
+    if (termiLauncher.open) termiLauncher.answered = false;
+  });
 </script>
 
 <svelte:document onpointerdown={closeOnOutsidePress} />
@@ -201,6 +211,14 @@
     onclick={() => (termiLauncher.open = true)}
   >
     <img src="/termi.png" alt="" class="h-9 w-9 object-contain" />
+    {#if termiLauncher.answered}
+      <span
+        data-testid="termi-answered"
+        class="absolute -top-0.5 -left-0.5 box-content h-3 w-3 rounded-full border-2 border-base-100 bg-primary"
+      >
+        <span class="sr-only">{m.termi_launcher_answered()}</span>
+      </span>
+    {/if}
     {#if getOpenCount() > 0}
       <span
         data-testid="termi-badge"
@@ -225,7 +243,7 @@
 {#if termiLauncher.open || termiLauncher.busy}
   <div hidden={!termiLauncher.open}>
     <TermiChatWindow
-      onBusy={(busy) => (termiLauncher.busy = busy)}
+      onBusy={setTermiBusy}
       expanded={termiLauncher.expanded}
       workbench={termiLauncher.workbench}
       onWorkbench={setWorkbench}

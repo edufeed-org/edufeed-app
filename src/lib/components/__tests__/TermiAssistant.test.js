@@ -946,6 +946,23 @@ describe('TermiAssistant launcher + hints', () => {
     unmount();
   });
 
+  it('the launcher shows a dot for an answer that finished while closed; opening clears it', async () => {
+    const { termiLauncher } = await import('$lib/stores/termi-launcher.svelte.js');
+    mockActiveUser.value = extensionUser(EXT_PUBKEY);
+    const { container, unmount } = render(TermiAssistant);
+    flushSync();
+    expect(container.querySelector('[data-testid="termi-answered"]')).toBeNull();
+    termiLauncher.answered = true;
+    flushSync();
+    expect(container.querySelector('[data-testid="termi-answered"]')).not.toBeNull();
+    termiLauncher.open = true;
+    flushSync();
+    await tick();
+    expect(termiLauncher.answered).toBe(false);
+    termiLauncher.open = false;
+    unmount();
+  });
+
   it('an account switch forgets the remembered conversation, also while the window is closed', async () => {
     const { termiLauncher } = await import('$lib/stores/termi-launcher.svelte.js');
     mockActiveUser.value = extensionUser(EXT_PUBKEY);
