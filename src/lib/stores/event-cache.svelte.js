@@ -61,6 +61,7 @@ export function isCacheableEvent(event) {
  * import-safe during SvelteKit prerender. All exported functions early-return
  * a graceful fallback when the singleton is unavailable.
  */
+/** @type {NostrIDB<import('nostr-tools').Event> | undefined} */
 export const nostrIDB =
   typeof indexedDB !== 'undefined'
     ? new NostrIDB(undefined, {
@@ -70,17 +71,6 @@ export const nostrIDB =
         maxEvents: 20_000
       })
     : undefined;
-
-// nostr-idb 5 stores a replaceable or addressable event under its address
-// (getEventUID) but indexed its plain id in the in-memory index cache, so a
-// filter read once in a session never found events of those kinds written
-// later (calendar, lists, profiles) until a reload. Index by the storage key.
-// shortcut: patches a nostr-idb 5 internal; nostr-idb 6 does this itself — drop it on that upgrade.
-if (nostrIDB) {
-  const addToIndexes = nostrIDB.indexCache.addEventToIndexes.bind(nostrIDB.indexCache);
-  nostrIDB.indexCache.addEventToIndexes = (event) =>
-    addToIndexes({ ...event, id: getEventUID(event) });
-}
 
 /**
  * Resolves when the cache is ready to accept reads and writes.

@@ -121,7 +121,7 @@ describe('event-cache initialization', () => {
     await new Promise((r) => setTimeout(r, 2500));
 
     const calledKinds = addSpy.mock.calls.map(
-      (/** @type {[import('nostr-tools').Event]} */ c) => c[0].kind
+      (/** @type {[import('nostr-tools').Event, unknown?]} */ c) => c[0].kind
     );
     expect(calledKinds).toContain(0);
     expect(calledKinds).not.toContain(7);

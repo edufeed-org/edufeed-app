@@ -108,8 +108,8 @@ importers:
         specifier: ^0.18.12
         version: 0.18.12
       nostr-idb:
-        specifier: ^5.0.0
-        version: 5.0.0
+        specifier: ^6.2.0
+        version: 6.2.0
       nostr-tools:
         specifier: ^2.24.1
         version: 2.24.1(typescript@5.9.3)
@@ -2823,8 +2823,8 @@ packages:
     engines: {node: '>=18'}
     hasBin: true
 
-  idb@8.0.3:
-    resolution: {integrity: sha512-LtwtVyVYO5BqRvcsKuB2iUMnHwPVByPCXFXOpuU96IZPPoPN6xjOGxZQ74pgSVVLQWtUOYgyeL4GE98BY5D3wg==}
+  idb@8.0.4:
+    resolution: {integrity: sha512-jd0ITCrN+Zah4J7R/Z2jnR3W7A4BXDAjmo62MwWuSjxCiueUAf7X5rbodEdidWzeknwXHmLpdZkoiiCppNi30Q==}
 
   ieee754@1.2.1:
     resolution: {integrity: sha512-dcyqhDvX1C46lXZcVqCpK+FtMRQVdIMN6/Df5js2zouUsqG7I6sFxitIC+7KYK29KdXOLHdu9zL4sFnoVQnqaA==}
@@ -3313,8 +3313,8 @@ packages:
     resolution: {integrity: sha512-dRB78srN/l6gqWulah9SrxeYnxeddIG30+GOqK/9OlLVyLg3HPnr6SqOWTWOXKRwC2eGYCkZ59NNuSgvSrpgOA==}
     engines: {node: ^12.20.0 || ^14.13.1 || >=16.0.0}
 
-  nostr-idb@5.0.0:
-    resolution: {integrity: sha512-w5y4AnHefZIwCCL11NryfM2xp3U0Ka4qVNQEYAjnQbPwyoV+bZTdwuPXHCdRDWvhOFP2bZr1WBegcsAmkBjrxQ==}
+  nostr-idb@6.2.0:
+    resolution: {integrity: sha512-WM2E9ZTcPEBpmFn0jYusMIhdJJCjFHCShYMGvzWnl5iGb35L8t2VrelYB0B/QhukAViq0WsbD0urJmxSUzmHeg==}
 
   nostr-signer-capacitor-plugin@0.0.5:
     resolution: {integrity: sha512-/EvqWz71HZ5cWmzvfXWTm48AWZtbeZDbOg3vLwXyXPjnIp1DR7Wurww/Mo41ORNu1DNPlqH20l7kIXKO6vR5og==}
@@ -6667,7 +6667,7 @@ snapshots:
 
   husky@9.1.7: {}
 
-  idb@8.0.3: {}
+  idb@8.0.4: {}
 
   ieee754@1.2.1: {}
 
@@ -7233,12 +7233,9 @@ snapshots:
       fetch-blob: 3.2.0
       formdata-polyfill: 4.0.10
 
-  nostr-idb@5.0.0:
+  nostr-idb@6.2.0:
     dependencies:
-      debug: 4.4.3
-      idb: 8.0.3
-    transitivePeerDependencies:
-      - supports-color
+      idb: 8.0.4
 
   nostr-signer-capacitor-plugin@0.0.5:
     optional: true
