@@ -52,6 +52,7 @@ import {
  *   isLatest?: (turnId: string) => boolean,
  *   openLessonPublish?: () => void,
  *   planLesson?: () => void,
+ *   say?: (text: string) => void,
  *   workbench?: boolean,
  *   feedback?: { send: (turn: Turn, choices: FeedbackChoices) => Promise<void>, open: (turn: Turn) => void },
  *   links?: ReturnType<typeof import('$lib/termi/links.js').linkKit> & { open?: (href: string) => void }
@@ -59,6 +60,7 @@ import {
  *   `task` … `replaceTurnText`: the lesson task's drafts (`confirm` = the window's modal);
  *   `lessonState` … `openLessonPublish`: phase 7 (`isLatest`: the latest assistant turn);
  *   `planLesson`: starts the lesson planner from a general chat (set by the window);
+ *   `say`: sends a message as the person (set by the window);
  *   `workbench`: the Werkbank saves and loads drafts by itself, so no buttons for it;
  *   `links`: the conversation's link rules (`linkKit`) — text that leaves the app goes through `links.exported`;
  *   `feedback`: set only when the deployment takes answer feedback (`open` = the thumbs-down dialog)
@@ -124,6 +126,26 @@ export const ANSWER_ACTIONS = [
       detectTask(turn.text ?? '') === 'lesson',
     async run(_turn, ctx) {
       ctx.planLesson?.();
+    }
+  },
+  {
+    // The planner asks for „Passt so“ at a phase's exit: one click instead of typing it
+    // (Termi feedback, 2026-11). Not beside chips: they already are the answer.
+    id: 'confirm_phase',
+    label: () => m.termi_lesson_confirm(),
+    when: (turn, ctx) =>
+      ctx.task === 'lesson' &&
+      !!ctx.say &&
+      turn.role === 'assistant' &&
+      !turn.pending &&
+      !turn.options &&
+      !!ctx.isLatest?.(/** @type {string} */ (turn.id)) &&
+      // the planner's own words, or the label in her language
+      ['passt so', m.termi_lesson_confirm().toLowerCase()].some((w) =>
+        (turn.text ?? '').toLowerCase().includes(w)
+      ),
+    async run(_turn, ctx) {
+      ctx.say?.(m.termi_lesson_confirm());
     }
   },
   {

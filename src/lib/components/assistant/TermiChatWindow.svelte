@@ -923,6 +923,7 @@
       },
       close: () => onClose(),
       planLesson: () => void conv.planLesson(),
+      say: (/** @type {string} */ text) => send(text),
       getState: conv.actionStateOf,
       setState: conv.setActionState,
       setArtifacts: conv.setArtifacts,

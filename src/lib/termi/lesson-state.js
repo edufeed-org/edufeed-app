@@ -269,7 +269,8 @@ export function renderLessonState(state, locale = 'de') {
     f.state,
     count !== undefined && (de ? `${count} Stunden` : `${count} lessons`),
     f.minutes !== undefined && (de ? `à ${f.minutes} Minuten` : `of ${f.minutes} minutes`),
-    f.topic && (de ? `Thema: ${f.topic}` : `topic: ${f.topic}`)
+    f.topic && (de ? `Thema: ${f.topic}` : `topic: ${f.topic}`),
+    f.goal && (de ? `Reihenziel: ${f.goal}` : `Series goal: ${f.goal}`)
   ]
     .filter(Boolean)
     .join(', ');
