@@ -19,4 +19,16 @@ describe('termiLauncher remembers the window for the next open of this page sess
     closeTermi();
     expect(termiLauncher).toMatchObject({ open: false, expanded: false, full: true });
   });
+
+  it('closing while an answer runs keeps the layout: the hidden window goes on in it', () => {
+    Object.assign(termiLauncher, { open: true, expanded: true, workbench: true, busy: true });
+    closeTermi();
+    expect(termiLauncher).toMatchObject({
+      open: false,
+      expanded: true,
+      workbench: true,
+      lastWorkbench: true
+    });
+    Object.assign(termiLauncher, { busy: false, expanded: false, workbench: false });
+  });
 });

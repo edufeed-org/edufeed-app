@@ -67,6 +67,7 @@
    *   onToggleFull?: () => void,
    *   workbench?: boolean,
    *   onWorkbench?: (open: boolean) => void,
+   *   onBusy?: (busy: boolean) => void,
    *   pendingId?: string | null,
    *   onPendingHandled?: () => void,
    *   pendingStart?: 'material' | 'lesson' | 'import' | null,
@@ -90,6 +91,7 @@
     onToggleFull,
     workbench = false,
     onWorkbench,
+    onBusy,
     pendingId = null,
     onPendingHandled,
     pendingStart = null,
@@ -242,10 +244,17 @@
   /** @param {import('$lib/termi/items.d.js').Item} person */
   const searchAuthor = (person) => conv.searchAuthor(person, send);
 
+  // An answer or a Werkbank run is on its way: the launcher keeps a closed window alive for it.
+  $effect(() => {
+    const busy = conv.botTyping || conv.chatBusy || !!runState.writing;
+    untrack(() => onBusy?.(busy));
+  });
+
   $effect(() => () => {
     windowGone = true;
     imports.dispose();
     conv.dispose();
+    onBusy?.(false);
   });
 
   // An account switch ends the chat: it was signed, and gated, as the old account.
