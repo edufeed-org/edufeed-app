@@ -34,7 +34,8 @@
     withAutoTabs,
     tabsToSave,
     initialProfileTab,
-    initialActivatedTabs
+    initialActivatedTabs,
+    resolveActiveTab
   } from '$lib/helpers/profile-tabs.js';
   import { saveProfileTabs } from '$lib/services/profile-tabs-service.js';
   import { pinnedPointersFromEvent } from '$lib/helpers/profile-feed.js';
@@ -64,6 +65,8 @@
   // once the owner's real tab config/counts arrive.
   const initialTab = initialProfileTab($page.url.searchParams, PROFILE_TAB_IDS, 'posts');
   let activeTab = $state(initialTab);
+  // The tab the visitor asked for; the fallback effect returns to it.
+  let wantedTab = initialTab;
   let activatedTabs = new SvelteSet(initialActivatedTabs(initialTab));
   let loadingState = $state(/** @type {'loading' | 'found' | 'notFound'} */ ('loading'));
   let timeoutId = /** @type {ReturnType<typeof setTimeout> | null} */ (null);
@@ -302,6 +305,7 @@
 
   /** @param {string} tab */
   function switchTab(tab) {
+    wantedTab = tab;
     activeTab = tab;
     activatedTabs.add(tab);
   }
@@ -419,11 +423,14 @@
     tabsAnchor?.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' });
   }
 
-  // If the active tab got hidden (config arrived or owner hid it), fall back
-  // to the first visible tab.
+  // If the active tab got hidden (config arrived, owner hid it, or its count
+  // hasn't loaded yet), fall back to the first visible tab; return to the
+  // wanted tab once it shows (posts often count in after communities).
   $effect(() => {
-    if (visibleTabs.length > 0 && !visibleTabs.some((t) => t.id === activeTab)) {
-      switchTab(visibleTabs[0].id);
+    const next = resolveActiveTab(wantedTab, activeTab, visibleTabs.map((t) => t.id));
+    if (next !== activeTab) {
+      activeTab = next;
+      activatedTabs.add(next);
     }
   });
 

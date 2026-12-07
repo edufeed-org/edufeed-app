@@ -18,6 +18,7 @@ import {
   buildProfileTabsTags,
   tabCountsFromEvents,
   tabForPostsStat,
+  resolveActiveTab,
   autoTabIds,
   withAutoTabs,
   tabsToSave,
@@ -454,5 +455,25 @@ describe('wikis tab (kind 30818)', () => {
     ]);
     expect(autoTabIds(event)).toContain('wikis');
     expect(parseProfileTabsEvent(event).order).toContain('wikis');
+  });
+});
+
+describe('resolveActiveTab', () => {
+  it('returns to the wanted tab once its late count arrives', () => {
+    // communities loaded first, posts were still 0 → fell back to communities
+    expect(resolveActiveTab('posts', 'communities', ['communities'])).toBe('communities');
+    expect(resolveActiveTab('posts', 'communities', ['posts', 'communities'])).toBe('posts');
+  });
+
+  it('keeps a visible active tab when the wanted one is gone', () => {
+    expect(resolveActiveTab('posts', 'badges', ['communities', 'badges'])).toBe('badges');
+  });
+
+  it('falls back to the first visible tab', () => {
+    expect(resolveActiveTab('posts', 'posts', ['content', 'communities'])).toBe('content');
+  });
+
+  it('keeps the active tab while nothing is visible yet', () => {
+    expect(resolveActiveTab('posts', 'posts', [])).toBe('posts');
   });
 });
