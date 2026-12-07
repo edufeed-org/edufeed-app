@@ -191,6 +191,8 @@ export function GET() {
 
     // App-specific relays (content goes here IN ADDITION to user's outbox)
     calendarRelays: parseArray(env.CALENDAR_RELAYS),
+    // Of those, the date-aware relays that hold every event of the others
+    calendarDateRelays: parseArray(env.CALENDAR_DATE_RELAYS),
     communikeyRelays: parseArray(env.COMMUNIKEY_RELAYS),
     ambRelays: parseArray(env.AMB_RELAYS),
     longformContentRelays: parseArray(env.LONGFORM_CONTENT_RELAY),

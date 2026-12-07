@@ -268,6 +268,7 @@ The `.env.example` file contains all available configuration options. Key catego
 
 - `FALLBACK_RELAYS`: Fallback relays for event discovery (used when gated mode is off)
 - `CALENDAR_RELAYS`: App-specific relays for calendar events (kinds 31922-31925)
+- `CALENDAR_DATE_RELAYS`: Optional. Relays among `CALENDAR_RELAYS` that filter by date (NIP-52) and hold every event of the others; month views read from them instead of paging the others
 - `COMMUNIKEY_RELAYS`: App-specific relays for community events (kinds 10222, 30222)
 - `AMB_RELAYS`: Educational content relays with NIP-50 search support (kind 30142)
 - `LONGFORM_CONTENT_RELAY`: App-specific relay for articles (kind 30023)
