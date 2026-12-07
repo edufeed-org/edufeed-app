@@ -164,3 +164,61 @@ export function backwardPaginateRelay(relay, baseFilter, opts = {}) {
     };
   });
 }
+
+/**
+ * One request that later visits resume, for a relay that answers a filter in
+ * full at once (a NIP-52 date window). Within a day of the last full answer
+ * the events come from the IDB cache (`cacheFilter`, which the cache can
+ * evaluate) and the relay is asked only for events published since then.
+ * Same marks, margin and limits as backwardPaginateRelay.
+ * shortcut: one localStorage mark per window ever opened (a month view adds
+ * one per month); prune them if that list ever matters.
+ *
+ * @param {string} relay
+ * @param {import('nostr-tools').Filter} filter
+ * @param {import('nostr-tools').Filter} cacheFilter - a superset of `filter` the cache can read
+ * @returns {Observable<import('nostr-tools').NostrEvent>}
+ */
+export function resumeRequest(relay, filter, cacheFilter) {
+  return new Observable((subscriber) => {
+    const key = markKey(relay, filter);
+    const mark = readMark(key);
+    /** @type {import('rxjs').Subscription | undefined} */
+    let sub;
+    let torndown = false;
+
+    /** @param {number} [since] */
+    function ask(since) {
+      if (torndown) return;
+      const askedAt = Math.floor(Date.now() / 1000);
+      let failed = false;
+      sub = timedPool([relay], [since === undefined ? filter : { ...filter, since }], {
+        onError: () => (failed = true)
+      }).subscribe({
+        next: (e) => subscriber.next(e),
+        error: (err) => subscriber.error(err),
+        complete: () => {
+          subscriber.complete();
+          if (failed) return;
+          // A resumed answer keeps the time of the last FULL answer.
+          const at = since !== undefined && mark ? mark.at : Date.now();
+          setTimeout(() => writeMark(key, { newest: askedAt, at }), MARK_DELAY_MS);
+        }
+      });
+    }
+
+    if (mark && Date.now() - mark.at < FULL_WALK_EVERY_MS) {
+      readCache(cacheFilter).then((cached) => {
+        if (torndown) return;
+        for (const e of cached) subscriber.next(e);
+        ask(cached.length > 0 ? mark.newest - RESUME_MARGIN_S : undefined);
+      });
+    } else {
+      ask();
+    }
+    return () => {
+      torndown = true;
+      sub?.unsubscribe();
+    };
+  });
+}
