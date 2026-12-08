@@ -159,8 +159,14 @@
     {/if}
   {:else if n === 3}
     {@const d = lessonState?.didactics ?? {}}
-    {#if d.phasing || d.methods?.length || d.differentiation}
+    {#if frame.goal || d.phasing || d.methods?.length || d.differentiation}
       <dl class="flex flex-col gap-3 text-sm">
+        {#if frame.goal}
+          <div data-testid="werkbank-series-goal">
+            <dt class="font-semibold">{m.termi_werkbank_series_goal()}</dt>
+            <dd>{frame.goal}</dd>
+          </div>
+        {/if}
         {#if d.phasing}
           <div>
             <dt class="font-semibold">{m.termi_werkbank_didactics_phasing()}</dt>

@@ -293,7 +293,7 @@ export function createCurriculumTools({ callTool }) {
 
   /**
    * @param {{ state?: string, schoolType?: string, subject?: string, grade?: string|number }} q
-   * @returns {Promise<{ curricula: Curriculum[], sourcesUnavailable: string[] }>}
+   * @returns {Promise<{ curricula: Curriculum[], sourcesUnavailable: string[], note?: string }>}
    */
   async function findCurriculum({ state, schoolType, subject, grade } = {}) {
     const unavailable = new Set();
@@ -328,7 +328,15 @@ export function createCurriculumTools({ callTool }) {
       topics: []
     }));
 
-    return { curricula, sourcesUnavailable: [...unavailable] };
+    // Without a school type MEM lists one plan per school type under the same
+    // title ("Mathematik 3/4" six times in Bayern): the model cannot tell them apart.
+    const sameTitle = new Set(rows.map(([, label]) => label)).size < rows.length;
+    const note =
+      !schulart && sameTitle
+        ? `Mehrere Lehrpläne tragen denselben Titel, sie gehören zu verschiedenen Schularten. Wähle keinen davon: frage nach der Schulart und rufe find_curriculum mit schoolType erneut auf. Schularten: ${schularten.map((/** @type {{ label: string }} */ a) => a.label).join(', ')}.`
+        : undefined;
+
+    return { curricula, sourcesUnavailable: [...unavailable], ...(note ? { note } : {}) };
   }
 
   /**
