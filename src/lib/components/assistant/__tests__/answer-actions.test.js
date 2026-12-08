@@ -95,6 +95,35 @@ describe('plan_lesson: from an ask answer into the planner', () => {
   });
 });
 
+describe('confirm_phase: "Passt so" as a button in the lesson planner', () => {
+  const ASK =
+    'Hier ist der Stundenplan. Passt der Plan so? Antworte mit „Passt so“ oder nenne Änderungen.';
+  /** @param {object} extra */
+  const ctxWith = (extra) => ({ ...setup().ctx, task: 'lesson', isLatest: () => true, ...extra });
+  const when = (/** @type {any} */ t, /** @type {any} */ c) => action('confirm_phase').when(t, c);
+  const turn = /** @type {any} */ ({ id: 't1', role: 'assistant', tier: 2, text: ASK });
+
+  it('offered under the latest planner answer that asks for it; sends the words', async () => {
+    const say = vi.fn();
+    const ctx = /** @type {any} */ (ctxWith({ say }));
+    expect(when(turn, ctx)).toBe(true);
+    expect(action('confirm_phase').label(ctx)).toBe(m.termi_lesson_confirm());
+    await action('confirm_phase').run(turn, ctx);
+    expect(say).toHaveBeenCalledWith(m.termi_lesson_confirm());
+  });
+
+  it('not without the question, beside chips, on older turns or outside the planner', () => {
+    const say = vi.fn();
+    expect(when({ ...turn, text: 'Hier ist Stunde 1.' }, ctxWith({ say }))).toBe(false);
+    expect(when({ ...turn, options: { question: 'x', options: [] } }, ctxWith({ say }))).toBe(
+      false
+    );
+    expect(when(turn, ctxWith({ say, isLatest: () => false }))).toBe(false);
+    expect(when(turn, ctxWith({ say, task: 'ask' }))).toBe(false);
+    expect(when(turn, ctxWith({}))).toBe(false);
+  });
+});
+
 describe('which actions a turn offers', () => {
   it('a document answer: copy, download, article, liascript; logged out only copy and download', () => {
     const { conv, ctx } = setup();

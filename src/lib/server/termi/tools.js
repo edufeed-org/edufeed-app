@@ -322,7 +322,8 @@ const LESSON_STATE_SCHEMA = {
         lessons: { type: 'integer' },
         minutes: { type: 'integer' },
         profile: { type: 'string' },
-        topic: { type: 'string' }
+        topic: { type: 'string' },
+        goal: { type: 'string' }
       },
       additionalProperties: false
     },

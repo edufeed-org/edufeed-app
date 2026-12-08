@@ -147,6 +147,20 @@ describe('mergeLessonState: plan rows without n', () => {
 });
 
 describe('renderLessonState', () => {
+  it('names the series goal once it is set', () => {
+    const state = {
+      ...emptyLessonState(),
+      frame: { subject: 'Religion', goal: 'Die Lernenden deuten Gleichnisse.' }
+    };
+    expect(renderLessonState(state, 'de')).toContain(
+      'Reihenziel: Die Lernenden deuten Gleichnisse.'
+    );
+    expect(renderLessonState(state, 'en')).toContain(
+      'Series goal: Die Lernenden deuten Gleichnisse.'
+    );
+    expect(renderLessonState(emptyLessonState(), 'de')).not.toContain('Reihenziel');
+  });
+
   it('mentions phase name, subject, grade, lesson count and competence labels, under 1 200 chars', () => {
     const state = mergeLessonState(emptyLessonState(), {
       phase: 2,

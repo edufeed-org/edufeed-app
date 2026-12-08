@@ -518,7 +518,7 @@
     },
     "expect": {
       "tools": ["lesson_state"],
-      "answerMatch": "(?=[\\s\\S]*(Einstieg|Erarbeitung|Sicherung))(?=[\\s\\S]*Differenz)"
+      "answerMatch": "(?=[\\s\\S]*(Einstieg|Erarbeitung|Sicherung))(?=[\\s\\S]*Differenz)(?=[\\s\\S]*Reihenziel)"
     }
   },
   {

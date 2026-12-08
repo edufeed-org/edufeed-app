@@ -3392,6 +3392,7 @@
   "termi_cap_lesson_q": "I would like to plan a lesson series.",
   "termi_plan_lesson": "Plan a lesson series",
   "termi_plan_lesson_q": "Let us plan the lesson series.",
+  "termi_lesson_confirm": "That works",
   "termi_cap_import_title": "Events from a file",
   "termi_cap_import_text": "Pick a PDF, Word file or spreadsheet, or drop it here",
   "termi_cap_more_title": "Plan lessons, events from files",
