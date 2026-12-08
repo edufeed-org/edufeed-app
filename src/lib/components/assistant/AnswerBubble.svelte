@@ -202,7 +202,8 @@
           {@html html}
         </div>
       {/if}
-      {@const answerActions = lines ? [] : actionsFor(turn, ctx.actionCtx)}
+      <!-- part lines stand for the document: only actions that are not about it remain -->
+      {@const answerActions = actionsFor(turn, ctx.actionCtx).filter((a) => !lines || a.withParts)}
       {#if answerActions.length && turn.id}
         {@const id = turn.id}
         <div class="mt-2 flex flex-wrap gap-2" data-testid="termi-doc-actions">

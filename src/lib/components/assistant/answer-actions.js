@@ -68,8 +68,10 @@ import {
  *   label: (ctx: AnswerActionCtx, state?: ActionState) => string,
  *   when: (turn: Turn, ctx: AnswerActionCtx) => boolean,
  *   run: (turn: Turn, ctx: AnswerActionCtx, prev?: ActionState) => Promise<Partial<Turn> | void>,
- *   ghost?: boolean
- * }} AnswerAction `prev`: the action's state before this click
+ *   ghost?: boolean,
+ *   withParts?: boolean
+ * }} AnswerAction `withParts`: also offered when the Werkbank shows the answer as part lines;
+ *   `prev`: the action's state before this click
  */
 
 // Sources: what the cards show, minus people/communities (not sources of a text).
@@ -110,6 +112,7 @@ export const ANSWER_ACTIONS = [
   {
     // The general chat cannot plan a series; its answer points here and the planner takes over.
     id: 'plan_lesson',
+    withParts: true,
     label: () => m.termi_plan_lesson(),
     when: (turn, ctx) =>
       ctx.task === 'ask' &&
