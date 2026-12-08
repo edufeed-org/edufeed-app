@@ -74,7 +74,7 @@ describe('plan_lesson: from an ask answer into the planner', () => {
   it('offered under the latest ask answer that talks about a lesson series; runs planLesson', async () => {
     const planLesson = vi.fn();
     const ctx = /** @type {any} */ (ctxWith({ planLesson }));
-    const turn = { id: 't1', role: 'assistant', tier: 2, text: HINT };
+    const turn = /** @type {any} */ ({ id: 't1', role: 'assistant', tier: 2, text: HINT });
     expect(action('plan_lesson').when(turn, ctx)).toBe(true);
     expect(action('plan_lesson').label(ctx)).toBe(m.termi_plan_lesson());
     await action('plan_lesson').run(turn, ctx);
@@ -83,7 +83,7 @@ describe('plan_lesson: from an ask answer into the planner', () => {
 
   it('not on other answers, older turns, the lesson task or a window without the planner', () => {
     const planLesson = vi.fn();
-    const turn = { id: 't1', role: 'assistant', tier: 2, text: HINT };
+    const turn = /** @type {any} */ ({ id: 't1', role: 'assistant', tier: 2, text: HINT });
     const when = (/** @type {any} */ t, /** @type {any} */ c) => action('plan_lesson').when(t, c);
     expect(when({ ...turn, text: 'Hier sind drei Materialien.' }, ctxWith({ planLesson }))).toBe(
       false
