@@ -101,7 +101,7 @@ describe('confirm_phase: "Passt so" as a button in the lesson planner', () => {
   /** @param {object} extra */
   const ctxWith = (extra) => ({ ...setup().ctx, task: 'lesson', isLatest: () => true, ...extra });
   const when = (/** @type {any} */ t, /** @type {any} */ c) => action('confirm_phase').when(t, c);
-  const turn = { id: 't1', role: 'assistant', tier: 2, text: ASK };
+  const turn = /** @type {any} */ ({ id: 't1', role: 'assistant', tier: 2, text: ASK });
 
   it('offered under the latest planner answer that asks for it; sends the words', async () => {
     const say = vi.fn();
