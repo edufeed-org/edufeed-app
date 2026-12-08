@@ -739,6 +739,17 @@ describe('AnswerBubble', () => {
       expect(view.getByRole('button', { name: m.termi_werkbank_show() })).toBeTruthy();
     });
 
+    it('a document that points to the series planner keeps that button beside its line; no document buttons', () => {
+      const view = renderBubble(
+        { text: 'Über „Unterrichtsreihe planen“ plane ich das Schritt für Schritt.\n\n' + DOC },
+        { workbench: true, partLines: { t1: [line] }, onShowPart: vi.fn() },
+        { task: 'ask', planLesson: vi.fn(), isLatest: () => true }
+      );
+      expect(view.getByTestId('termi-part-line')).toBeTruthy();
+      expect(view.getByTestId('termi-doc-plan_lesson')).toBeTruthy();
+      expect(view.queryByTestId('termi-doc-copy')).toBeNull();
+    });
+
     it('a revision replaced it (same title): one "frühere Fassung" line, no "Ansehen"', () => {
       const view = bench({ ...line, superseded: 'same' });
       expect(view.getByTestId('termi-part-line').textContent).toContain(

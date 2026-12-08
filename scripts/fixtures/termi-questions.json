@@ -1041,5 +1041,17 @@
       "answerMatch": "\\]\\((https?://|/naddr1)",
       "noErrors": true
     }
+  },
+  {
+    "id": "q28-plan-in-ask",
+    "text": "kannst du mir eine unterrichtsreihe zu den gleichnissen jesu für klasse 6 erstellen?",
+    "locale": "de",
+    "tier2Only": true,
+    "maxMs": 60000,
+    "expect": {
+      "clarifyOk": true,
+      "answerMatch": "Unterrichtsreihe planen",
+      "answerNotMatch": "neue Unterhaltung"
+    }
   }
 ]

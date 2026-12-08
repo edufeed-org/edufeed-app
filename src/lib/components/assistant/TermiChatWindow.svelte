@@ -922,6 +922,7 @@
         return profile?.display_name || profile?.name;
       },
       close: () => onClose(),
+      planLesson: () => void conv.planLesson(),
       getState: conv.actionStateOf,
       setState: conv.setActionState,
       setArtifacts: conv.setArtifacts,

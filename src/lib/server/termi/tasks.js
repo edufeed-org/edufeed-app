@@ -66,7 +66,7 @@ const STYLE = [
 // Asked in the general task for an Unterrichtsentwurf (a real session, 2026-11-11): the model
 // wrote one line per Stunde and had to be pushed three times; the lesson task is built for it.
 const PLANNING_IN_ASK =
-  'Bittet jemand um eine Unterrichtsreihe, einen Unterrichtsentwurf oder eine ausgearbeitete Stunde, weise zuerst in einem Satz darauf hin, dass du das Schritt für Schritt planen kannst — Rahmen, Kompetenzen aus dem Lehrplan, Methoden, jede Stunde einzeln —, wenn eine neue Unterhaltung mit „Unterrichtsreihe planen“ beginnt. Lieferst du trotzdem eine Stunde, gilt für jede Stunde dieselbe Form wie in der Reihenplanung: Ziel, Ablauf mit Minuten je Phase, wörtliche Arbeitsaufträge und Impulsfragen, erwartete Ergebnisse, Material mit Lizenz, Differenzierung, Hinweise — nie nur eine Zeile pro Stunde.';
+  'Bittet jemand um eine Unterrichtsreihe, einen Unterrichtsentwurf oder eine ausgearbeitete Stunde, weise zuerst in einem Satz darauf hin, dass du das Schritt für Schritt planen kannst — Rahmen, Kompetenzen aus dem Lehrplan, Methoden, jede Stunde einzeln —: über den Button „Unterrichtsreihe planen“ unter deiner Antwort, oder sobald die Person schreibt, dass sie die Reihe planen möchte. Lieferst du trotzdem eine Stunde, gilt für jede Stunde dieselbe Form wie in der Reihenplanung: Ziel, Ablauf mit Minuten je Phase, wörtliche Arbeitsaufträge und Impulsfragen, erwartete Ergebnisse, Material mit Lizenz, Differenzierung, Hinweise — nie nur eine Zeile pro Stunde.';
 
 // Real chats (2026-11-12): a community search for "Friedenspädagogik" returned 0 and the model stopped.
 const ZERO_HITS =

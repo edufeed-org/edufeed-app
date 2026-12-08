@@ -642,6 +642,44 @@ describe('the tier-2 chat', () => {
     );
   });
 
+  it('a planning request inside an ask chat starts the planner: a new lesson chat that gets the earlier turns', async () => {
+    const conv = make();
+    await chatted(conv, Q);
+    expect(conv.task).toBe('ask');
+    chatAnswer = () => assistantMsg('Gern. Für welche Klasse planst du?');
+    await chatted(conv, 'bitte tu das, lass uns die Reihe planen');
+    expect(chatFactory).toHaveBeenCalledTimes(2);
+    expect(chatFactory).toHaveBeenLastCalledWith(
+      expect.objectContaining({ task: 'lesson', user: ALICE })
+    );
+    expect(conv.task).toBe('lesson');
+    expect(chats[0].reset).toHaveBeenCalled();
+    // she still sees the exchange that led here, and the planner reads it as context
+    expect(lines(conv).map((/** @type {any} */ l) => l.text)).toEqual([
+      Q,
+      'Hier sind Treffer.',
+      'bitte tu das, lass uns die Reihe planen',
+      'Gern. Für welche Klasse planst du?'
+    ]);
+    const prior = chatFactory.mock.calls[1][0].getPrior();
+    expect(prior.map((/** @type {any} */ x) => x.parts[0].text)).toEqual([
+      Q,
+      expect.stringContaining('Hier sind Treffer.')
+    ]);
+    const sent = chats[1].chat.messages.filter((/** @type {any} */ x) => x.role === 'user');
+    expect(sent).toHaveLength(1);
+  });
+
+  it('planLesson() starts the planner from an ask chat with the stock sentence; not while an answer runs', async () => {
+    const conv = make();
+    await chatted(conv, Q);
+    expect(conv.planLesson()).toBe(true);
+    await until(() => conv.task === 'lesson' && !conv.botTyping);
+    expect(lines(conv).at(-2)).toEqual({ role: 'user', text: m.termi_plan_lesson_q() });
+    conv.assistant.chat.status = 'streaming';
+    expect(conv.planLesson()).toBe(false);
+  });
+
   it('an eligible lesson sentence skips the router: no create reply, a lesson chat', async () => {
     routerAnswer = [{ skill: 'create.publication', score: 0.95 }];
     const conv = make();

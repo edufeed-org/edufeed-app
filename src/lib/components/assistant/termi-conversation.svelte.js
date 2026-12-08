@@ -308,6 +308,8 @@ export function createConversation({
     if (!q.trim() || botTyping) return false;
     if (assistant) {
       if (chatBusy()) return false;
+      // a planning request in the general chat: the planner takes over (Termi feedback, 2026-11)
+      if (task === 'ask' && detectTask(q) === 'lesson') return planLesson(q.trim());
       inflight = talk((chat) => chat.sendMessage({ text: q.trim() }));
       return true;
     }
@@ -1180,6 +1182,24 @@ export function createConversation({
     history?.startNew();
   }
 
+  /**
+   * From a general chat into the lesson planner: a new conversation (the chat stays in the list)
+   * that shows the turns so far and hands them to the planner as earlier messages.
+   * @param {string} [text] her request; the stock sentence for the button
+   */
+  function planLesson(text = m.termi_plan_lesson_q()) {
+    if (botTyping || chatBusy()) return false;
+    const user = getUser();
+    const ctx = skillCtx(user?.pubkey);
+    const carried = turnsNow().map((t) => readOnlyTurn(t, ctx));
+    newConversation();
+    local = carried;
+    append({ role: 'user', text });
+    botTyping = true;
+    inflight = startAssistant(text, user, 'lesson');
+    return true;
+  }
+
   /** @param {string} id */
   async function removeConversation(id) {
     if (!history) return;
@@ -1568,6 +1588,7 @@ export function createConversation({
     patchLesson,
     openConversation,
     newConversation,
+    planLesson,
     removeConversation,
     append,
     importPrompt,

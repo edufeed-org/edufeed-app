@@ -14,6 +14,7 @@ import * as m from '$lib/paraglide/messages';
 import { goto } from '$app/navigation';
 import { resolve } from '$app/paths';
 import { keepItem } from './cards/filter.js';
+import { detectTask } from './termi-router.js';
 import { partKey } from '$lib/termi/lesson-state.js';
 import { isRateable } from '$lib/termi/feedback.js';
 import {
@@ -50,12 +51,14 @@ import {
  *   lessonState?: import('$lib/termi/lesson-state.js').LessonState | null,
  *   isLatest?: (turnId: string) => boolean,
  *   openLessonPublish?: () => void,
+ *   planLesson?: () => void,
  *   workbench?: boolean,
  *   feedback?: { send: (turn: Turn, choices: FeedbackChoices) => Promise<void>, open: (turn: Turn) => void },
  *   links?: ReturnType<typeof import('$lib/termi/links.js').linkKit> & { open?: (href: string) => void }
  * }} AnswerActionCtx `author`: the signed-in user's name for a LiaScript header's empty `author:`;
  *   `task` … `replaceTurnText`: the lesson task's drafts (`confirm` = the window's modal);
  *   `lessonState` … `openLessonPublish`: phase 7 (`isLatest`: the latest assistant turn);
+ *   `planLesson`: starts the lesson planner from a general chat (set by the window);
  *   `workbench`: the Werkbank saves and loads drafts by itself, so no buttons for it;
  *   `links`: the conversation's link rules (`linkKit`) — text that leaves the app goes through `links.exported`;
  *   `feedback`: set only when the deployment takes answer feedback (`open` = the thumbs-down dialog)
@@ -65,8 +68,10 @@ import {
  *   label: (ctx: AnswerActionCtx, state?: ActionState) => string,
  *   when: (turn: Turn, ctx: AnswerActionCtx) => boolean,
  *   run: (turn: Turn, ctx: AnswerActionCtx, prev?: ActionState) => Promise<Partial<Turn> | void>,
- *   ghost?: boolean
- * }} AnswerAction `prev`: the action's state before this click
+ *   ghost?: boolean,
+ *   withParts?: boolean
+ * }} AnswerAction `withParts`: also offered when the Werkbank shows the answer as part lines;
+ *   `prev`: the action's state before this click
  */
 
 // Sources: what the cards show, minus people/communities (not sources of a text).
@@ -104,6 +109,23 @@ const isDocument = (turn) =>
 
 /** @type {AnswerAction[]} */
 export const ANSWER_ACTIONS = [
+  {
+    // The general chat cannot plan a series; its answer points here and the planner takes over.
+    id: 'plan_lesson',
+    withParts: true,
+    label: () => m.termi_plan_lesson(),
+    when: (turn, ctx) =>
+      ctx.task === 'ask' &&
+      !!ctx.planLesson &&
+      turn.role === 'assistant' &&
+      turn.tier === 2 &&
+      !turn.pending &&
+      !!ctx.isLatest?.(/** @type {string} */ (turn.id)) &&
+      detectTask(turn.text ?? '') === 'lesson',
+    async run(_turn, ctx) {
+      ctx.planLesson?.();
+    }
+  },
   {
     id: 'copy',
     label: (_ctx, state) =>
