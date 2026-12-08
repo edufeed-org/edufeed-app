@@ -638,10 +638,10 @@ describe('AnswerBubble', () => {
     it('after a fallback it names the chosen model and why', () => {
       expect(
         line({ model: 'saia:llama', fallback: { from: 'saia:glm-5.3', reason: 'capacity' } })
-      ).toBe('llama · SAIA (GWDG) — GLM 5.3 war ausgelastet.');
+      ).toBe('llama · SAIA (GWDG) — eingesprungen, weil GLM 5.3 ausgelastet war.');
       expect(
         line({ model: 'saia:llama', fallback: { from: 'saia:glm-5.3', reason: 'no_start' } })
-      ).toBe('llama · SAIA (GWDG) — GLM 5.3 hat nicht geantwortet.');
+      ).toBe('llama · SAIA (GWDG) — eingesprungen, weil GLM 5.3 nicht geantwortet hat.');
     });
   });
 
