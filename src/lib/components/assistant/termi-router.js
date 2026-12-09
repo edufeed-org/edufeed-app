@@ -135,6 +135,30 @@ export function detectTask(text) {
     : 'ask';
 }
 
+// A planning request by itself, whatever else the message says.
+const PLAN_PHRASE = /(?:^|[^a-z0-9])(?:reihe planen|unterricht planen|plan a unit)/;
+const PLAN_VERB =
+  /(?:^|[^a-z0-9])(?:plan|erstell|entwickl|entwirf|entwerf|ausarbeit|arbeite\b.*\baus\b|konzipier|vorbereit|ich mochte|lass uns|creat|design|develop|prepar|build|i want|i would like|let us|let's)/;
+// She is looking for something that exists, not asking to plan.
+const SEARCH_VERB =
+  /(?:^|[^a-z0-9])(?:find|such|gibt es|zeig|empfiehl|empfehl|kennst du|material(?:ien)? fur|search|show|look for|are there|is there|materials? for)/;
+
+/**
+ * In a running general chat: does this message ask to plan a series? Narrower than
+ * `detectTask`, which reads a first message: there a keyword is enough, here the chat already
+ * has a topic and "Finde Material für meine Unterrichtsreihe" must stay a search. A message that
+ * only mentions a series stays in the chat; the answer then offers the planner button.
+ * @param {string} text
+ */
+export function wantsPlanner(text) {
+  if (detectTask(text) !== 'lesson') return false;
+  const folded = fold(text);
+  if (PLAN_PHRASE.test(folded)) return true;
+  // "lesson plan" and "unit plan" are nouns, not the verb
+  const rest = folded.replace(new RegExp(LESSON_KEYWORDS.join('|'), 'g'), ' ');
+  return PLAN_VERB.test(rest) && !SEARCH_VERB.test(rest);
+}
+
 /** Levenshtein distance ≤ 1 between `a` and `b` (or `a` begins with such a variant of `b`). @param {string} a @param {string} b */
 function withinOneEdit(a, b) {
   if (a.length > b.length + 1) a = a.slice(0, b.length + 1); // plural/compound tails
