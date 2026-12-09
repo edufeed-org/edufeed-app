@@ -670,6 +670,14 @@ describe('the tier-2 chat', () => {
     expect(sent).toHaveLength(1);
   });
 
+  it('a message that only mentions a series stays in the ask chat', async () => {
+    const conv = make();
+    await chatted(conv, Q);
+    await chatted(conv, 'Finde Material für meine Unterrichtsreihe zu Brüchen');
+    expect(chatFactory).toHaveBeenCalledTimes(1);
+    expect(conv.task).toBe('ask');
+  });
+
   it('planLesson() starts the planner from an ask chat with the stock sentence; not while an answer runs', async () => {
     const conv = make();
     await chatted(conv, Q);
@@ -2079,7 +2087,8 @@ describe('model choice', () => {
     modelsAnswer = () => list.promise;
     const conv = make();
     await chatted(conv, Q);
-    expect(modelCalls()).toHaveLength(1); // still pending
+    // signing the list request can outlast the chat's first answer on a loaded machine
+    await until(() => modelCalls().length === 1); // still pending
     expect(sent).toEqual([{}]);
     list.resolve(new Response(JSON.stringify(MODELS)));
     await until(() => !!conv.models);

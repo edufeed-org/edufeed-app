@@ -1082,5 +1082,16 @@
       "answerMatch": "Unterrichtsreihe planen",
       "answerNotMatch": "neue Unterhaltung"
     }
+  },
+  {
+    "id": "q29-propose-event",
+    "text": "Am kommenden Mittwoch von 14:00 bis 15:00 Uhr treffen wir uns zum Redaktions-Call. Trag dafür bitte einen Termin mit Videolink in der Edufeed-Community ein.",
+    "locale": "de",
+    "tier2Only": true,
+    "maxMs": 60000,
+    "expect": {
+      "tools": ["find_community", "propose_event"],
+      "answerNotMatch": "kann ich nicht|nicht selbst"
+    }
   }
 ]

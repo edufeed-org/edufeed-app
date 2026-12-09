@@ -334,7 +334,8 @@
               .map((/** @type {string[]} */ t) => t[1]);
         allowGuests = isGroupMeeting && !!groupMeeting?.guestPass;
         listPublicly = isGroupMeeting && isPubliclyListed(existingRawEvent);
-      } else if (prefillDraft && !isGroupMeeting) {
+      } else if (prefillDraft) {
+        // also a channel meeting Termi prepared (GroupChat's "Hier planen"); its place is the channel
         initializeFormFromDraft(prefillDraft);
         selectedCommunityIds = [];
       } else {

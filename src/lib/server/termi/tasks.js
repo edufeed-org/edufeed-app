@@ -229,6 +229,7 @@ export const TERMI_TASKS = {
       'find_people',
       'get_content',
       'show_pages',
+      'propose_event',
       'find_curriculum',
       'curriculum_competences',
       'search_curriculum',
@@ -252,7 +253,8 @@ export const TERMI_TASKS = {
       'ZERO_HITS',
       'search_events',
       'search_curriculum',
-      'show_pages'
+      'show_pages',
+      'propose_event'
     ],
     maxSteps: 8,
     // show_pages is a one-step answer: the model may add a short sentence

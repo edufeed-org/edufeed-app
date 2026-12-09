@@ -396,12 +396,13 @@ describe("buildTermiTools('ask')", () => {
   /** @param {any} t @param {any} args @returns {Promise<any>} */
   const run = (t, args) => t.execute(args, { toolCallId: 'c', messages: [] });
 
-  it('exposes the six knowledge tools plus get_content and show_pages', () => {
+  it('exposes the six knowledge tools plus get_content, show_pages and propose_event', () => {
     expect(Object.keys(ask(vi.fn())).sort()).toEqual(
       [
         'find_community',
         'find_people',
         'get_content',
+        'propose_event',
         'search_content',
         'search_events',
         'search_passages',
@@ -409,6 +410,24 @@ describe("buildTermiTools('ask')", () => {
         'show_pages'
       ].sort()
     );
+  });
+
+  it('propose_event answers the cleaned proposal and never publishes', async () => {
+    const callTool = vi.fn();
+    const out = await ask(callTool).propose_event.execute(
+      { title: 'Call', start: '2026-12-02T10:30', end: 'later', community: 'a'.repeat(64) },
+      /** @type {any} */ ({})
+    );
+    expect(out).toEqual({
+      event: { title: 'Call', start: '2026-12-02T10:30' },
+      community: 'a'.repeat(64)
+    });
+    expect(callTool).not.toHaveBeenCalled();
+    const bad = await ask(callTool).propose_event.execute(
+      { title: 'Call', start: 'morgen' },
+      /** @type {any} */ ({})
+    );
+    expect(bad.problems).toBeTruthy();
   });
 
   it('search_content takes lessFitting from the model and passes it on', async () => {
