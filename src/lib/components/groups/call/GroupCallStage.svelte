@@ -34,6 +34,7 @@
     setAudioProcessingLive,
     canSelectSpeaker,
     setHandRaised,
+    setCallTimer,
     lowerHand,
     sendReaction,
     setCameraBackground
@@ -358,6 +359,10 @@
   const BreakoutPanelLazy = lazyComponent(() => import('./BreakoutPanel.svelte'));
   const BreakoutBannerLazy = lazyComponent(() => import('./BreakoutBanner.svelte'));
   let breakoutDialogOpen = $state(false);
+  // The phase timer (groups/call-timer.js): everyone sees the pill, a host
+  // or co-host opens the dialog from it or from the clock in the title row.
+  const CallTimerDialogLazy = lazyComponent(() => import('./CallTimerDialog.svelte'));
+  let timerDialogOpen = $state(false);
   // The side column's tab: the participant list or, while hosting a
   // session, the breakout panel. Both stay reachable (the host needs a
   // participant's row menu while rooms are open); the tab is remembered for
@@ -974,6 +979,12 @@
   const elapsed = $derived(
     lk.isConnected && joinStamp ? formatCountdown((now - joinStamp) / 1000) : ''
   );
+  // A new timer shows its full time at once, not the stage clock's stale second.
+  $effect(() => {
+    if (lk.timer) now = Date.now();
+  });
+  /** Whole seconds left on the call timer; 0 while "time is up" shows. */
+  const timerLeft = $derived(lk.timer ? Math.max(0, Math.ceil((lk.timer.end - now) / 1000)) : null);
 
   // --- The floating top layer (title row, status pills, breakout banner)
   // lies over the tiles; the tiles frame reserves its rendered height, so a
@@ -1008,6 +1019,7 @@
       chatOpen ||
       handsOpen ||
       breakoutDialogOpen ||
+      timerDialogOpen ||
       removeTarget !== null ||
       dockHover ||
       dockFocus ||
@@ -1024,6 +1036,7 @@
   const chromeHidden = $derived(idleCtl.idle);
   const statusRow = $derived(
     lk.connectionState === 'reconnecting' ||
+      timerLeft !== null ||
       breakout.currentRoom !== null ||
       (hostsBreakout && breakout.remaining !== null) ||
       showBreakoutBanner ||
@@ -1426,6 +1439,18 @@
             {myRole === 'host' ? m.groups_call_host_badge() : m.groups_call_cohost_badge()}
           </span>
         {/if}
+        {#if myRole}
+          <button
+            type="button"
+            class="btn pointer-events-auto btn-circle shrink-0 btn-ghost btn-xs"
+            onclick={() => (timerDialogOpen = true)}
+            title={m.groups_call_timer_open()}
+            aria-label={m.groups_call_timer_open()}
+            data-testid="group-call-timer-open"
+          >
+            <ClockIcon class_="h-4 w-4" title="" />
+          </button>
+        {/if}
       </div>
       <span class="grow"></span>
       {#if handCount > 0}
@@ -1477,6 +1502,24 @@
             <span class="loading loading-xs loading-spinner"></span>
             {m.groups_call_reconnecting()}
           </div>
+        {/if}
+        {#if timerLeft !== null}
+          <svelte:element
+            this={myRole ? 'button' : 'div'}
+            type={myRole ? 'button' : undefined}
+            class="pointer-events-auto badge h-9 gap-1 rounded-full px-3 tabular-nums shadow-lg {timerLeft ===
+            0
+              ? 'badge-warning'
+              : 'badge-accent'} {myRole ? 'cursor-pointer' : ''}"
+            role={myRole ? undefined : 'timer'}
+            title={myRole ? m.groups_call_timer_open() : undefined}
+            onclick={myRole ? () => (timerDialogOpen = true) : undefined}
+            data-testid="group-call-timer"
+          >
+            <ClockIcon class_="h-3 w-3" title="" />
+            {#if lk.timer?.label}<span class="max-w-40 truncate">{lk.timer.label}</span> ·{/if}
+            {timerLeft === 0 ? m.groups_call_timer_done() : formatCountdown(timerLeft)}
+          </svelte:element>
         {/if}
         {#if breakout.currentRoom}
           <div
@@ -2115,6 +2158,15 @@
       onclick={() => (removeTarget = null)}
     ></button>
   </div>
+{/if}
+
+{#if timerDialogOpen && CallTimerDialogLazy.Component}
+  <CallTimerDialogLazy.Component
+    running={!!timerLeft}
+    onStart={(seconds, label) => void setCallTimer(seconds, label)}
+    onStop={() => void setCallTimer(0)}
+    onClose={() => (timerDialogOpen = false)}
+  />
 {/if}
 
 {#if breakoutDialogOpen && BreakoutDialogLazy.Component}
