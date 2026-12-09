@@ -68,6 +68,24 @@
   let description = $state('');
   // NIP-B0 `t` tags, typed as one comma/space separated line.
   let hashtagInput = $state('');
+  let hashtags = $state(/** @type {string[]} */ ([]));
+
+  /** The pills plus whatever is still typed in the box. */
+  function allHashtags() {
+    return parseBookmarkHashtags([...hashtags, hashtagInput].join(','));
+  }
+
+  /** @param {KeyboardEvent} e */
+  function handleHashtagKeydown(e) {
+    if (e.key === 'Enter' || e.key === ',') {
+      // Enter must not save the whole dialog from here.
+      e.preventDefault();
+      hashtags = allHashtags();
+      hashtagInput = '';
+    } else if (e.key === 'Backspace' && !hashtagInput) {
+      hashtags = hashtags.slice(0, -1);
+    }
+  }
   let isSubmitting = $state(false);
   let error = $state('');
   let isFetching = $state(false);
@@ -114,7 +132,8 @@
     input = prefill.input;
     title = prefill.title;
     description = prefill.description;
-    hashtagInput = prefill.hashtags.join(', ');
+    hashtags = prefill.hashtags;
+    hashtagInput = '';
     selectedCommunityIds = prefill.communityPubkeys;
     // Treat the stored title as the user's own, so nothing overwrites it.
     userEditedTitle = true;
@@ -267,7 +286,7 @@
         description,
         communityPubkeys: selectedCommunityIds,
         naddrData,
-        hashtags: parseBookmarkHashtags(hashtagInput),
+        hashtags: allHashtags(),
         account
       });
 
@@ -317,7 +336,7 @@
           title,
           description,
           communityPubkeys: selectedCommunityIds,
-          hashtags: parseBookmarkHashtags(hashtagInput),
+          hashtags: allHashtags(),
           account
         });
         publishEventOptimistic(signedEvent);
@@ -329,7 +348,7 @@
           title,
           description,
           communityPubkeys: selectedCommunityIds,
-          hashtags: parseBookmarkHashtags(hashtagInput),
+          hashtags: allHashtags(),
           account
         });
         publishEventOptimistic(signedEvent);
@@ -458,7 +477,23 @@
           placeholder={m.bookmark_modal_tags_placeholder()}
           autocapitalize="none"
           bind:value={hashtagInput}
+          onkeydown={handleHashtagKeydown}
         />
+        {#if hashtags.length > 0}
+          <div class="mt-2 flex flex-wrap gap-1">
+            {#each hashtags as hashtag (hashtag)}
+              <span class="badge gap-1 badge-primary">
+                <span>#{hashtag}</span>
+                <button
+                  type="button"
+                  class="btn btn-circle btn-ghost btn-xs"
+                  onclick={() => (hashtags = hashtags.filter((t) => t !== hashtag))}
+                  aria-label={m.thread_create_remove_tag()}>×</button
+                >
+              </span>
+            {/each}
+          </div>
+        {/if}
       </div>
 
       <!-- Community selector -->

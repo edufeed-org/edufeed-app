@@ -117,6 +117,9 @@
           articleLoading = false;
           return;
         }
+        // A page reference only means something in the viewer: the extracted
+        // text of a PDF has no pages.
+        pdfFallback = data.pdf === true && parsePageFromUrl(url) !== null;
         webArticle = data.article;
         articleLoading = false;
       })

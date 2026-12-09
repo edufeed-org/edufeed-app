@@ -175,16 +175,25 @@ describe('AddBookmarkModal edit mode', () => {
     expect(spies.closeSpy).toHaveBeenCalled();
   });
 
-  it('shows the stored tags and republishes the edited ones as t tags', async () => {
+  it('shows the stored tags as pills; Enter adds one instead of saving', async () => {
     spies.modalProps = {
       editEvent: { ...existingBookmark, tags: [...existingBookmark.tags, ['t', 'oer']] }
     };
     render(AddBookmarkModal);
 
     const tagsInput = /** @type {HTMLInputElement} */ (document.getElementById('bookmark-tags'));
-    await waitFor(() => expect(tagsInput.value).toBe('oer'));
+    await waitFor(() => expect(screen.getByText('#oer')).toBeTruthy());
 
-    await fireEvent.input(tagsInput, { target: { value: '#KI, religion' } });
+    await fireEvent.input(tagsInput, { target: { value: '#KI' } });
+    await fireEvent.keyDown(tagsInput, { key: 'Enter' });
+    await waitFor(() => expect(screen.getByText('#ki')).toBeTruthy());
+    expect(tagsInput.value).toBe('');
+    expect(spies.publishSpy).not.toHaveBeenCalled();
+
+    // First pill's remove button (the dialog is not open in jsdom, so no role query).
+    await fireEvent.click(/** @type {HTMLElement} */ (document.querySelector('.badge button')));
+    // Text still in the box when saving counts as a tag too.
+    await fireEvent.input(tagsInput, { target: { value: 'religion' } });
     await fireEvent.submit(/** @type {HTMLFormElement} */ (document.querySelector('form')));
     await waitFor(() => expect(spies.publishSpy).toHaveBeenCalled());
 
