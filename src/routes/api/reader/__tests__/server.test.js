@@ -114,3 +114,28 @@ describe('/api/reader (streamed size cap)', () => {
     expect(pulled).toBeLessThan(10);
   });
 });
+
+describe('/api/reader (relative links)', () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it('points relative links and images of the article at the source site', async () => {
+    const text = 'Ein Absatz mit genug Text, damit Readability ihn als Artikel erkennt. '.repeat(
+      20
+    );
+    const html = `<html><head><title>Buch</title></head><body><article>
+      <p>${text}</p>
+      <p><a href="/autorinnen?id=1">Autorin</a> <a href="#top">oben</a>
+      <img src="/fileadmin/cover.jpg" alt="Cover"></p>
+      <p>${text}</p></article></body></html>`;
+    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+      new Response(html, { status: 200, headers: { 'content-type': 'text/html' } })
+    );
+
+    const res = await GET(makeEvent({ url: 'https://www.example.com/buecher/buch-1' }));
+    const { article } = await res.json();
+
+    expect(article.content).toContain('href="https://www.example.com/autorinnen?id=1"');
+    expect(article.content).toContain('src="https://www.example.com/fileadmin/cover.jpg"');
+    expect(article.content).toContain('href="#top"');
+  });
+});

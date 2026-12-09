@@ -153,6 +153,19 @@ export async function GET({ url }) {
       }
     }
 
+    // linkedom has no base URI, so Readability leaves relative links and
+    // images as they are; shown inside this app they would point at this app.
+    for (const [selector, attr] of [
+      ['a[href]', 'href'],
+      ['img[src]', 'src']
+    ]) {
+      for (const el of document.querySelectorAll(selector)) {
+        const value = el.getAttribute(attr);
+        if (!value || value.startsWith('#') || !URL.canParse(value, articleUrl)) continue;
+        el.setAttribute(attr, new URL(value, articleUrl).href);
+      }
+    }
+
     const reader = new Readability(document);
     const article = reader.parse();
 
