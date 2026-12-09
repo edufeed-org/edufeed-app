@@ -289,4 +289,37 @@ describe('AddBookmarkModal edit mode', () => {
     expect(urlField().value).toBe('');
     expect(urlField().disabled).toBe(false);
   });
+
+  it('offers the page field for a PDF whose address does not end in .pdf', async () => {
+    spies.modalProps = {
+      editEvent: {
+        ...existingBookmark,
+        tags: [
+          ['d', 'example.com/download?id=7'],
+          ['r', 'https://example.com/download?id=7'],
+          ['title', 'A Book'],
+          ['h', 'community1']
+        ]
+      }
+    };
+    // The reader refuses a large PDF but says that it is one.
+    global.fetch = vi.fn(async () =>
+      Response.json({ success: false, error: 'Content too large', pdf: true }, { status: 502 })
+    );
+    render(AddBookmarkModal);
+
+    const pageField = await waitFor(() => {
+      const el = /** @type {HTMLInputElement} */ (document.getElementById('bookmark-page'));
+      expect(el).not.toBeNull();
+      return el;
+    });
+    await fireEvent.input(pageField, { target: { value: '205' } });
+    await fireEvent.submit(/** @type {HTMLFormElement} */ (document.querySelector('form')));
+
+    await waitFor(() => expect(spies.publishSpy).toHaveBeenCalled());
+    expect(spies.publishSpy.mock.calls[0][0].tags).toContainEqual([
+      'r',
+      'https://example.com/download?id=7#page=205'
+    ]);
+  });
 });

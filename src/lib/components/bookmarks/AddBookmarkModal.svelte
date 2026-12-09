@@ -80,7 +80,13 @@
   // In edit mode `input` is the bookmark's stored r-URL, so the same check
   // offers the field for existing PDF bookmarks. Changing the page there is a
   // MOVE, not an in-place edit — see handleUpdate (laoc, 2026-09-01).
-  let showPageInput = $derived(inputType === 'url' && supportsPageReference(input.trim()));
+  // Many PDFs are served from addresses that do not end in `.pdf` (download
+  // links); the reader tells us, and `pdfUrl` remembers for which address.
+  let pdfUrl = $state('');
+  let hasPageReference = $derived(
+    supportsPageReference(input.trim()) || (pdfUrl !== '' && pdfUrl === readerUrl(input))
+  );
+  let showPageInput = $derived(inputType === 'url' && hasPageReference);
 
   // A pasted URL may already carry `#page=N` — lift it into the field so the
   // user sees (and can change) it instead of it silently riding along. Tracks
@@ -124,11 +130,12 @@
 
     clearTimeout(fetchDebounce);
 
-    // The URL is fixed in edit mode — refetching would only fight the stored title.
-    if (editing) return;
-
+    // In edit mode the stored title is kept (userEditedTitle); the request
+    // still runs so a PDF bookmark gets its page field.
     if (type === 'url') {
-      fetchDebounce = setTimeout(() => fetchUrlMetadata(currentInput), 500);
+      fetchDebounce = setTimeout(() => fetchUrlMetadata(currentInput), editing ? 0 : 500);
+    } else if (editing) {
+      return;
     } else if (type === 'naddr') {
       fetchDebounce = setTimeout(() => fetchNaddrMetadata(currentInput), 300);
     }
@@ -137,20 +144,28 @@
   });
 
   /**
+   * The address asked from /api/reader. Fragments are never sent over HTTP —
+   * dropped so `#page=31` doesn't vary the request (or its cache key).
+   * @param {string} urlInput
+   */
+  function readerUrl(urlInput) {
+    const url = urlInput.trim().split('#')[0];
+    return url.startsWith('http') ? url : `https://${url}`;
+  }
+
+  /**
    * Fetch title/description from URL via /api/reader
    * @param {string} urlInput
    */
   async function fetchUrlMetadata(urlInput) {
-    // Fragments are never sent over HTTP — drop it so `#page=31` doesn't
-    // pointlessly vary the reader request (or its cache key).
-    let url = urlInput.trim().split('#')[0];
-    if (!url.startsWith('http')) url = `https://${url}`;
+    const url = readerUrl(urlInput);
 
     isFetching = true;
     try {
       const res = await fetch(`/api/reader?url=${encodeURIComponent(url)}`);
-      if (!res.ok) return;
+      // A refused PDF (too large for the reader) still answers `pdf: true`.
       const data = await res.json();
+      if (data.pdf) pdfUrl = url;
       if (data.article?.title && !userEditedTitle) {
         title = data.article.title;
       }
@@ -294,9 +309,7 @@
       // new address, delete the old event — instead of replacing in place.
       const originalUrl = event.tags?.find((t) => t[0] === 'r')?.[1] || '';
       const movedUrl =
-        originalUrl && supportsPageReference(originalUrl)
-          ? applyPageToUrl(originalUrl, page)
-          : originalUrl;
+        originalUrl && hasPageReference ? applyPageToUrl(originalUrl, page) : originalUrl;
 
       if (movedUrl && movedUrl !== originalUrl) {
         const signedEvent = await createBookmarkEvent({

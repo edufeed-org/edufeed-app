@@ -16,7 +16,7 @@
   import { eventStore } from '$lib/stores/nostr-infrastructure.svelte';
   import { modalStore } from '$lib/stores/modal.svelte.js';
   import { fetchEvents } from '$lib/loaders/base.js';
-  import { createBookmarkEvent } from '$lib/helpers/bookmark.js';
+  import { createBookmarkEvent, parsePageFromUrl } from '$lib/helpers/bookmark.js';
   import { resolve } from '$app/paths';
   import { profileLink } from '$lib/helpers/nostrUtils.js';
   import { deleteEvent } from '$lib/helpers/eventDeletion.js';
@@ -814,7 +814,7 @@
           </div>
         {:else if pdfFallback && sourceHref}
           <div class="mt-8">
-            <PdfInlineViewer src={sourceHref} name={title} />
+            <PdfInlineViewer src={sourceHref} name={title} page={parsePageFromUrl(url)} />
           </div>
         {:else if articleFailed || !htmlContent}
           <div

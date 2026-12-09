@@ -111,7 +111,8 @@ export async function GET({ url }) {
             textContent: pdfArticle.textContent,
             byline: pdfArticle.byline,
             siteName: parsedUrl.hostname
-          }
+          },
+          pdf: true
         },
         {
           headers: {
