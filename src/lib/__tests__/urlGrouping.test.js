@@ -5,6 +5,7 @@ import {
   extractUrlFromEvent,
   filterSocialBookmarks,
   groupByUrl,
+  bookmarkLookupFilters,
   extractEventRefFromHighlight,
   extractEventRefFromBookmark,
   parseEventCoordinate,
@@ -262,6 +263,42 @@ describe('groupByUrl', () => {
   it('sets displayUrl from first event with full URL', () => {
     const groups = groupByUrl([bookmark, highlight]);
     expect(groups[0].displayUrl).toBe('https://alice.blog/post');
+  });
+
+  it('links a bookmark by its own r-URL, keeping www. and the trailing slash', () => {
+    // The d-tag has no scheme and normalizing drops www. and the slash; a
+    // detail page opened under that rebuilt URL never found the bookmark again.
+    const groups = groupByUrl([
+      {
+        id: 'b2',
+        kind: 39701,
+        pubkey: 'pub1',
+        tags: [
+          ['d', 'www.example.com/post'],
+          ['r', 'https://www.example.com/post/']
+        ],
+        content: '',
+        created_at: 1
+      }
+    ]);
+    expect(groups[0].displayUrl).toBe('https://www.example.com/post/');
+  });
+
+  it('ignores a bookmark r-tag that is not an http(s) URL', () => {
+    const groups = groupByUrl([
+      {
+        id: 'b3',
+        kind: 39701,
+        pubkey: 'pub1',
+        tags: [
+          ['d', 'example.com/post'],
+          ['r', 'javascript:alert(1)']
+        ],
+        content: '',
+        created_at: 1
+      }
+    ]);
+    expect(groups[0].displayUrl).toBe('https://example.com/post');
   });
 
   it('constructs displayUrl from d-tag when only bookmarks present', () => {
@@ -664,5 +701,39 @@ describe('groupByEventRef', () => {
 
   it('returns empty array when no event-ref highlights exist', () => {
     expect(groupByEventRef([urlHighlight])).toEqual([]);
+  });
+});
+
+describe('bookmarkLookupFilters', () => {
+  it('asks for the www. and trailing-slash spellings of a URL', () => {
+    const [byD, byR] = bookmarkLookupFilters('https://example.com/post');
+    expect(byD.kinds).toEqual([39701]);
+    expect(byD['#d']).toEqual(
+      expect.arrayContaining([
+        'example.com/post',
+        'example.com/post/',
+        'www.example.com/post',
+        'www.example.com/post/'
+      ])
+    );
+    expect(byR.kinds).toEqual([39701, 9802]);
+    expect(byR['#r']).toEqual(
+      expect.arrayContaining([
+        'https://example.com/post',
+        'https://www.example.com/post/',
+        'https://www.example.com/post'
+      ])
+    );
+  });
+
+  it('keeps the URL exactly as given and adds no slash after a query string', () => {
+    const url = 'https://www.example.com/dl?a%5Bb%5D=1';
+    const [byD, byR] = bookmarkLookupFilters(url);
+    expect(byR['#r']).toContain(url);
+    expect(byD['#d']).toEqual(['example.com/dl?a%5Bb%5D=1', 'www.example.com/dl?a%5Bb%5D=1']);
+  });
+
+  it('returns no filters for an empty URL', () => {
+    expect(bookmarkLookupFilters('')).toEqual([]);
   });
 });

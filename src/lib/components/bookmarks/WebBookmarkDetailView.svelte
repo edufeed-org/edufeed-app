@@ -22,7 +22,11 @@
   import { deleteEvent } from '$lib/helpers/eventDeletion.js';
   import { publishEventOptimistic } from '$lib/services/publish-service.js';
   import { getAllLookupRelays, getArticleRelays } from '$lib/helpers/relay-helper.js';
-  import { normalizeUrl, extractUrlFromEvent } from '$lib/helpers/urlGrouping.js';
+  import {
+    normalizeUrl,
+    extractUrlFromEvent,
+    bookmarkLookupFilters
+  } from '$lib/helpers/urlGrouping.js';
   import { showToast } from '$lib/helpers/toast.js';
   import { useProfileMap } from '$lib/stores/profile-map.svelte.js';
   import { useActiveUser } from '$lib/stores/accounts.svelte';
@@ -59,6 +63,7 @@
   } from '$lib/components/icons';
   import { isHttpUrl } from '$lib/helpers/safeUrl.js';
   import { renderReaderHtml } from '$lib/helpers/readerHtml.js';
+  import PdfInlineViewer from '$lib/components/educational/PdfInlineViewer.svelte';
 
   /**
    * @type {{
@@ -91,11 +96,15 @@
   );
   let articleLoading = $state(false);
   let articleFailed = $state(false);
+  // The reader could not turn the document into text (too large, image-only)
+  // but it is a PDF: show it in the inline viewer instead of "not available".
+  let pdfFallback = $state(false);
 
   $effect(() => {
     if (!url) return;
     articleLoading = true;
     articleFailed = false;
+    pdfFallback = false;
     webArticle = null;
 
     const ac = new AbortController();
@@ -103,6 +112,7 @@
       .then((res) => res.json())
       .then((data) => {
         if (!data.success) {
+          pdfFallback = data.pdf === true;
           articleFailed = true;
           articleLoading = false;
           return;
@@ -143,12 +153,17 @@
     highlights = [];
 
     const relays = [...new Set([...getArticleRelays(), ...getAllLookupRelays()])];
-    /** @type {import('nostr-tools').Filter} */
-    const filter = { kinds: [39701, 9802], '#r': [url, normalizedUrl] };
+    // Every spelling of the URL (www., trailing slash, d-tag): a link built
+    // from a normalized URL otherwise finds no bookmark, and with it no menu.
+    const filters = bookmarkLookupFilters(url);
 
-    const loaderSub = fetchEvents(relays, { ...filter, limit: 200 }, { cache: true }).subscribe();
+    const loaderSub = fetchEvents(
+      relays,
+      filters.map((f) => ({ ...f, limit: 200 })),
+      { cache: true }
+    ).subscribe();
 
-    const modelSub = eventStore.model(TimelineModel, filter).subscribe((events) => {
+    const modelSub = eventStore.model(TimelineModel, filters).subscribe((events) => {
       const urlFiltered = (events || []).filter((event) => {
         const eventUrl = extractUrlFromEvent(event);
         return eventUrl && normalizeUrl(eventUrl) === normalizedUrl;
@@ -796,6 +811,10 @@
             <div class="h-4 w-5/6 skeleton"></div>
             <div class="h-4 w-full skeleton"></div>
             <div class="h-4 w-4/5 skeleton"></div>
+          </div>
+        {:else if pdfFallback && sourceHref}
+          <div class="mt-8">
+            <PdfInlineViewer src={sourceHref} name={title} />
           </div>
         {:else if articleFailed || !htmlContent}
           <div

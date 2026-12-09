@@ -175,6 +175,27 @@ describe('AddBookmarkModal edit mode', () => {
     expect(spies.closeSpy).toHaveBeenCalled();
   });
 
+  it('shows the stored tags and republishes the edited ones as t tags', async () => {
+    spies.modalProps = {
+      editEvent: { ...existingBookmark, tags: [...existingBookmark.tags, ['t', 'oer']] }
+    };
+    render(AddBookmarkModal);
+
+    const tagsInput = /** @type {HTMLInputElement} */ (document.getElementById('bookmark-tags'));
+    await waitFor(() => expect(tagsInput.value).toBe('oer'));
+
+    await fireEvent.input(tagsInput, { target: { value: '#KI, religion' } });
+    await fireEvent.submit(/** @type {HTMLFormElement} */ (document.querySelector('form')));
+    await waitFor(() => expect(spies.publishSpy).toHaveBeenCalled());
+
+    const published = spies.publishSpy.mock.calls[0][0];
+    expect(published.tags.filter((/** @type {string[]} */ t) => t[0] === 't')).toEqual([
+      ['t', 'ki'],
+      ['t', 'religion']
+    ]);
+    expect(published.tags).toContainEqual(['d', 'example.com/article']);
+  });
+
   it('does not preselect the context community over the bookmark own h-tags', async () => {
     spies.modalProps = { editEvent: existingBookmark, communityPubkey: 'community3' };
     render(AddBookmarkModal);

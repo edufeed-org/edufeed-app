@@ -17,6 +17,7 @@
     createBookmarkEvent,
     updateBookmarkEvent,
     getBookmarkEditPrefill,
+    parseBookmarkHashtags,
     supportsPageReference,
     parsePageFromUrl,
     applyPageToUrl
@@ -65,6 +66,8 @@
   let input = $state('');
   let title = $state('');
   let description = $state('');
+  // NIP-B0 `t` tags, typed as one comma/space separated line.
+  let hashtagInput = $state('');
   let isSubmitting = $state(false);
   let error = $state('');
   let isFetching = $state(false);
@@ -105,6 +108,7 @@
     input = prefill.input;
     title = prefill.title;
     description = prefill.description;
+    hashtagInput = prefill.hashtags.join(', ');
     selectedCommunityIds = prefill.communityPubkeys;
     // Treat the stored title as the user's own, so nothing overwrites it.
     userEditedTitle = true;
@@ -248,6 +252,7 @@
         description,
         communityPubkeys: selectedCommunityIds,
         naddrData,
+        hashtags: parseBookmarkHashtags(hashtagInput),
         account
       });
 
@@ -299,6 +304,7 @@
           title,
           description,
           communityPubkeys: selectedCommunityIds,
+          hashtags: parseBookmarkHashtags(hashtagInput),
           account
         });
         publishEventOptimistic(signedEvent);
@@ -310,6 +316,7 @@
           title,
           description,
           communityPubkeys: selectedCommunityIds,
+          hashtags: parseBookmarkHashtags(hashtagInput),
           account
         });
         publishEventOptimistic(signedEvent);
@@ -424,6 +431,21 @@
           placeholder={m.bookmark_modal_comment_placeholder()}
           bind:value={description}
         ></textarea>
+      </div>
+
+      <!-- Tags -->
+      <div class="form-control mb-3">
+        <label class="label" for="bookmark-tags">
+          <span class="label-text">{m.bookmark_modal_tags_label()}</span>
+        </label>
+        <input
+          id="bookmark-tags"
+          type="text"
+          class="input-bordered input w-full"
+          placeholder={m.bookmark_modal_tags_placeholder()}
+          autocapitalize="none"
+          bind:value={hashtagInput}
+        />
       </div>
 
       <!-- Community selector -->

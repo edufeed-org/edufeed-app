@@ -68,6 +68,20 @@ describe('/api/reader (PDF short-circuit for mode=metadata)', () => {
     const body = await res.json();
     expect(body.success).toBe(false);
     expect(body.error).toMatch(/too large/i);
+    // The page falls back to the inline PDF viewer instead of "not available".
+    expect(body.pdf).toBe(true);
+  });
+
+  it('does not call an oversized HTML page a PDF', async () => {
+    fetchSpy.mockResolvedValueOnce(
+      new Response(null, {
+        status: 200,
+        headers: { 'content-type': 'text/html', 'content-length': String(8 * 1024 * 1024) }
+      })
+    );
+    const body = await (await GET(makeEvent({ url: 'https://example.com/big' }))).json();
+    expect(body.success).toBe(false);
+    expect(body.pdf).toBeUndefined();
   });
 });
 

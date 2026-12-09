@@ -69,16 +69,23 @@ export async function GET({ url }) {
       );
     }
 
+    // `pdf: true` on a failure tells the bookmark page that the document is a
+    // PDF it can still show in the inline viewer (which has its own 50MB proxy).
+    const pdf = isPdfResponse(response.headers, articleUrl) ? { pdf: true } : {};
+
     const contentLength = parseInt(response.headers.get('content-length') || '0', 10);
     if (contentLength > MAX_SIZE) {
-      return Response.json({ success: false, error: 'Content too large' }, { status: 502 });
+      return Response.json({ success: false, error: 'Content too large', ...pdf }, { status: 502 });
     }
 
     // PDF branch
     if (isPdfResponse(response.headers, articleUrl)) {
       const bytes = await readCapped(response, MAX_SIZE);
       if (!bytes) {
-        return Response.json({ success: false, error: 'Content too large' }, { status: 502 });
+        return Response.json(
+          { success: false, error: 'Content too large', pdf: true },
+          { status: 502 }
+        );
       }
       clearTimeout(timeout);
 
@@ -86,7 +93,11 @@ export async function GET({ url }) {
 
       if (!pdfArticle.textContent) {
         return Response.json(
-          { success: false, error: 'Could not extract text from PDF (may be image-only)' },
+          {
+            success: false,
+            error: 'Could not extract text from PDF (may be image-only)',
+            pdf: true
+          },
           { status: 422 }
         );
       }

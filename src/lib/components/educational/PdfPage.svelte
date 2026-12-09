@@ -85,11 +85,26 @@
       }
     }
 
-    doRender();
+    // Render only once the page comes within one viewer height of the visible
+    // part: a 400-page book otherwise paints 400 canvases at once and stalls
+    // the tab. Until then the empty canvas keeps its default 2:1 box, so the
+    // pages below are really out of view. The viewer scrolls by itself, so it
+    // (not the window) is the observer's root.
+    let seen = false;
+    const io = new IntersectionObserver(
+      (entries) => {
+        if (cancelled || !entries.some((entry) => entry.isIntersecting)) return;
+        seen = true;
+        io.disconnect();
+        doRender();
+      },
+      { root: canvas.closest('[data-pdf-viewer-src]'), rootMargin: '100% 0px' }
+    );
+    io.observe(canvas);
 
     // Re-render on container resize (mobile rotation, sidebar collapse, …)
     const ro = new ResizeObserver(() => {
-      if (cancelled) return;
+      if (cancelled || !seen) return;
       doRender();
     });
     if (canvas.parentElement) ro.observe(canvas.parentElement);
@@ -98,6 +113,7 @@
       cancelled = true;
       renderTask?.cancel?.();
       textLayerTask?.cancel?.();
+      io.disconnect();
       ro.disconnect();
     };
   });

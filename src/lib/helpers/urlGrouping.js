@@ -55,6 +55,29 @@ export function normalizeUrl(url) {
 }
 
 /**
+ * Relay/store filters that find the bookmarks (39701) and highlights (9802) of
+ * a URL whatever spelling they were saved under: tag filters match exactly, so
+ * `www.` and a trailing slash each need their own value. Callers still compare
+ * `normalizeUrl()` on the results.
+ * @param {string | null | undefined} url
+ * @returns {import('nostr-tools').Filter[]}
+ */
+export function bookmarkLookupFilters(url) {
+  const base = normalizeUrl(url);
+  if (!base) return [];
+  // A slash after a query string or fragment would be a different URL.
+  const tails = /[?#]/.test(base) ? [''] : ['', '/'];
+  const dValues = ['', 'www.'].flatMap((www) => tails.map((tail) => `${www}${base}${tail}`));
+  const rValues = [
+    ...new Set([/** @type {string} */ (url), ...dValues.map((d) => `https://${d}`)])
+  ];
+  return [
+    { kinds: [39701], '#d': dValues },
+    { kinds: [39701, 9802], '#r': rValues }
+  ];
+}
+
+/**
  * Extract URL from a social bookmark event based on its kind.
  * Returns undefined if event doesn't qualify as a social bookmark.
  * @param {any} event
@@ -145,6 +168,13 @@ export function groupByUrl(events) {
       // Extract description from bookmark content
       if (event.content && !group.description) {
         group.description = event.content;
+      }
+      // The bookmark's own r-URL is the link: the d-tag has no scheme and the
+      // normalized key lost www. and the trailing slash, so a URL rebuilt from
+      // them matches no r-tag (and may not even resolve).
+      const rUrl = event.tags?.find((/** @type {string[]} */ t) => t[0] === 'r')?.[1];
+      if (rUrl && /^https?:\/\//i.test(rUrl) && normalizeUrl(rUrl) === normalized) {
+        group.displayUrl = rUrl;
       }
     } else if (event.kind === 9802) {
       group.highlights.push(event);

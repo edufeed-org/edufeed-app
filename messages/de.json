@@ -2558,6 +2558,8 @@
   "bookmark_modal_title_placeholder": "Seitentitel",
   "bookmark_modal_comment_label": "Kommentar",
   "bookmark_modal_comment_placeholder": "Notiz hinzufügen (optional)",
+  "bookmark_modal_tags_label": "Schlagwörter",
+  "bookmark_modal_tags_placeholder": "z. B. oer, religion (optional)",
   "bookmark_modal_community_label": "In Communities teilen",
   "bookmark_modal_submit": "Lesezeichen hinzufügen",
   "bookmark_modal_error_login": "Bitte zuerst anmelden",

@@ -9,6 +9,7 @@
   import { ExternalLinkIcon, BookmarkIcon } from '$lib/components/icons';
   import ProfileAvatar from '../shared/ProfileAvatar.svelte';
   import { hexToNpub, profileLink } from '$lib/helpers/nostrUtils.js';
+  import { unique } from '$lib/helpers/unique.js';
 
   /**
    * @type {{
@@ -27,6 +28,17 @@
       return group.url.split('/')[0];
     }
   });
+
+  // Tags of all bookmarks of this URL; deduped, they key the {#each} below.
+  const hashtags = $derived(
+    unique(
+      group.bookmarks.flatMap((b) =>
+        (b.tags || [])
+          .filter((/** @type {string[]} */ t) => t[0] === 't' && t[1])
+          .map((/** @type {string[]} */ t) => t[1])
+      )
+    )
+  );
 
   const featuredHighlight = $derived(group.highlights[0]);
   const featuredHighlightText = $derived(
@@ -122,6 +134,14 @@
 
     {#if group.description}
       <p class="line-clamp-2 text-xs text-base-content/60">{group.description}</p>
+    {/if}
+
+    {#if hashtags.length > 0}
+      <div class="flex flex-wrap gap-1">
+        {#each hashtags as hashtag (hashtag)}
+          <span class="badge badge-ghost badge-sm">#{hashtag}</span>
+        {/each}
+      </div>
     {/if}
 
     <!-- Featured highlight (yellow border) -->
