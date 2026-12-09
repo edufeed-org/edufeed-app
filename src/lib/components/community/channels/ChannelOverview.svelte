@@ -23,6 +23,7 @@
   import ChannelCallRoster from '$lib/components/groups/call/ChannelCallRoster.svelte';
   import { StarIcon, TrashIcon } from '$lib/components/icons';
   import * as m from '$lib/paraglide/messages';
+  import { pendingMeeting } from '$lib/stores/pending-meeting.svelte.js';
 
   /**
    * @type {{
@@ -108,6 +109,15 @@
         {title}
       </h2>
       <p class="mt-1 text-sm text-base-content/60">{lead}</p>
+      {#if pendingMeeting.draft}
+        <!-- A meeting Termi prepared waits for its channel: say so before she picks one. -->
+        <p
+          data-testid="channel-overview-pending-meeting"
+          class="mt-2 rounded-box border border-base-300 bg-base-100 px-3 py-2 text-sm"
+        >
+          {m.groups_pending_meeting_pick({ title: pendingMeeting.title })}
+        </p>
+      {/if}
       <GroupBadges host={hostBadges} class="mt-2" />
       <!-- The caller's list-level actions (members, "+ Neuer Kanal"), in the
            same centred column as the cards. -->

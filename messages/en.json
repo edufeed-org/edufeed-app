@@ -4512,6 +4512,7 @@
   "meeting_modal_guests_no_nip44": "Guest links need a login that can encrypt (NIP-44). Log in with your key (nsec) or use a browser extension with NIP-44, such as Alby or nos2x.",
   "meeting_modal_guests_help_enables_calls": "Turns on video calls in this channel. People without a membership can then join with the link from 15 minutes before the start until 30 minutes after the end.",
   "meeting_modal_guests_calls_off": "Guest links need video calls in the channel. An admin can turn them on in the channel settings.",
+  "groups_pending_meeting_pick": "Termi draft \"{title}\": open the channel the call should take place in and choose \"Plan here\" there.",
   "groups_pending_meeting": "Termi draft: {title}",
   "groups_pending_meeting_plan": "Plan here",
   "groups_pending_meeting_discard": "Discard",

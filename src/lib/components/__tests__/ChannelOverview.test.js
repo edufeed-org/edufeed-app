@@ -91,6 +91,22 @@ describe('ChannelOverview', () => {
     expect(screen.getByText(/noch keine Kanäle|no channels yet/i)).toBeTruthy();
   });
 
+  it('says that a meeting Termi prepared waits for its channel', async () => {
+    const { pendingMeeting, clearPendingMeeting } = await import(
+      '$lib/stores/pending-meeting.svelte.js'
+    );
+    pendingMeeting.draft = /** @type {any} */ ({ kind: 31923, content: '', tags: [] });
+    pendingMeeting.title = 'Edufeed-Call';
+    try {
+      render(ChannelOverview, { props: { rows: [] } });
+      expect(screen.getByTestId('channel-overview-pending-meeting').textContent).toContain(
+        'Edufeed-Call'
+      );
+    } finally {
+      clearPendingMeeting();
+    }
+  });
+
   it('gives each channel a card that links to its group', () => {
     const rows = buildChannelRows({
       subtreeChannels: [
