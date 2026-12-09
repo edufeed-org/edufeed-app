@@ -32,6 +32,27 @@ describe('shouldPromptUpdate', () => {
     expect(shouldPromptUpdate({ ...base, inCall: false })).toBe(true);
   });
 
+  it('prompts during a call once a part of the old build failed to load', () => {
+    // The deployed build replaced the chunks this tab still asks for: the
+    // call's chat or people panel can no longer open, only a reload helps.
+    expect(
+      shouldPromptUpdate({
+        updateAvailable: true,
+        inCall: true,
+        prompted: false,
+        chunkFailed: true
+      })
+    ).toBe(true);
+    expect(
+      shouldPromptUpdate({
+        updateAvailable: false,
+        inCall: true,
+        prompted: false,
+        chunkFailed: true
+      })
+    ).toBe(false);
+  });
+
   it('never prompts twice in one page lifetime', () => {
     expect(shouldPromptUpdate({ updateAvailable: true, inCall: false, prompted: true })).toBe(
       false

@@ -12,8 +12,20 @@
  */
 import { updated } from '$app/state';
 
+let chunkFailed = $state(false);
+
 /**
- * @returns {{ updateAvailable: boolean, check: () => Promise<boolean> }}
+ * A lazy `import()` rejected. The usual cause in a long-open tab is a deploy:
+ * the old build's chunks are gone from the server. Ask for the version now
+ * instead of waiting for the next poll, so the reload offer can explain it.
+ */
+export function reportChunkLoadFailure() {
+  chunkFailed = true;
+  updated.check().catch(() => {});
+}
+
+/**
+ * @returns {{ updateAvailable: boolean, chunkFailed: boolean, check: () => Promise<boolean> }}
  *   `updateAvailable` is reactive (read it inside an $effect / $derived);
  *   `check()` forces one poll now instead of waiting for the interval.
  */
@@ -21,6 +33,9 @@ export function getAppUpdateState() {
   return {
     get updateAvailable() {
       return updated.current;
+    },
+    get chunkFailed() {
+      return chunkFailed;
     },
     check: () => updated.check()
   };

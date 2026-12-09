@@ -93,6 +93,7 @@
       !shouldPromptUpdate({
         updateAvailable: appUpdate.updateAvailable,
         inCall,
+        chunkFailed: appUpdate.chunkFailed,
         prompted: updatePrompted
       })
     ) {

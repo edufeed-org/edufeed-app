@@ -1,4 +1,5 @@
 import { browser } from '$app/environment';
+import { reportChunkLoadFailure } from '$lib/stores/app-update.svelte.js';
 
 /**
  * @template T
@@ -42,6 +43,7 @@ export function lazyComponent(importer) {
       (err) => {
         loading = false;
         console.error('Lazy component failed to load:', err);
+        reportChunkLoadFailure();
       }
     );
   }
