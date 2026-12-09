@@ -10,7 +10,9 @@
   /** @type {{ data: any }} */
   let { data } = $props();
 
-  const decodedUrl = $derived(decodeURIComponent(data.encodedUrl));
+  // SvelteKit has already decoded the route param; decoding again would turn
+  // an escape that belongs to the URL (`%5B`, `%20`) into another URL.
+  const decodedUrl = $derived(data.encodedUrl);
 </script>
 
 {#if data.eventRef}

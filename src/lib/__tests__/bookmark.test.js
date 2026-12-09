@@ -20,6 +20,7 @@ import {
   detectInputType,
   buildBookmarkTags,
   buildBookmarkEditTags,
+  parseBookmarkHashtags,
   getBookmarkEditPrefill,
   stripSchemeForDTag,
   updateBookmarkContent,
@@ -664,7 +665,8 @@ describe('getBookmarkEditPrefill', () => {
       input: 'https://example.com/article',
       title: 'My Article',
       description: 'Why I saved this',
-      communityPubkeys: ['community1', 'community2']
+      communityPubkeys: ['community1', 'community2'],
+      hashtags: []
     });
   });
 
@@ -716,7 +718,8 @@ describe('getBookmarkEditPrefill', () => {
       input: '',
       title: '',
       description: '',
-      communityPubkeys: []
+      communityPubkeys: [],
+      hashtags: []
     });
   });
 
@@ -738,5 +741,57 @@ describe('getBookmarkEditPrefill', () => {
     };
 
     expect(getBookmarkEditPrefill(event).communityPubkeys).toEqual(['community1']);
+  });
+});
+
+describe('bookmark hashtags (t tags)', () => {
+  const tTags = (/** @type {string[][]} */ tags) => tags.filter((t) => t[0] === 't');
+
+  it('parses typed tags: commas or spaces, leading # dropped, lowercased, deduped', () => {
+    expect(parseBookmarkHashtags(' #OER, ki  Ki,, religion ')).toEqual(['oer', 'ki', 'religion']);
+    expect(parseBookmarkHashtags('')).toEqual([]);
+  });
+
+  it('writes one t tag per hashtag on a new bookmark', () => {
+    const tags = buildBookmarkTags('https://example.com/a', 'T', [], undefined, ['oer', 'ki']);
+    expect(tTags(tags)).toEqual([
+      ['t', 'oer'],
+      ['t', 'ki']
+    ]);
+  });
+
+  it('writes no t tag when none are given', () => {
+    expect(tTags(buildBookmarkTags('https://example.com/a', 'T', []))).toEqual([]);
+  });
+
+  const tagged = /** @type {any} */ ({
+    kind: 39701,
+    content: '',
+    tags: [
+      ['d', 'example.com/a'],
+      ['r', 'https://example.com/a'],
+      ['t', 'oer'],
+      ['t', 'oer'],
+      ['t', 'alt']
+    ]
+  });
+
+  it('prefills the edit form with the deduped hashtags', () => {
+    expect(getBookmarkEditPrefill(tagged).hashtags).toEqual(['oer', 'alt']);
+  });
+
+  it('an edit replaces the t tags', () => {
+    const tags = buildBookmarkEditTags(tagged, {
+      title: '',
+      communityPubkeys: [],
+      hashtags: ['neu']
+    });
+    expect(tTags(tags)).toEqual([['t', 'neu']]);
+    expect(tags).toContainEqual(['d', 'example.com/a']);
+  });
+
+  it('an edit that does not mention hashtags keeps them', () => {
+    const tags = buildBookmarkEditTags(tagged, { title: '', communityPubkeys: [] });
+    expect(tTags(tags)).toHaveLength(3);
   });
 });

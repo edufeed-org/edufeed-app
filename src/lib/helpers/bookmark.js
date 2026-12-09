@@ -265,14 +265,29 @@ export function supportsPageReference(url) {
  */
 
 /**
+ * Turn what the user typed into the tags field into NIP-B0 `t` values:
+ * separated by commas or whitespace, a leading `#` dropped, lowercased, deduped.
+ * @param {string | null | undefined} input
+ * @returns {string[]}
+ */
+export function parseBookmarkHashtags(input) {
+  const values = (input || '')
+    .split(/[\s,]+/)
+    .map((v) => v.replace(/^#+/, '').toLowerCase())
+    .filter(Boolean);
+  return [...new Set(values)];
+}
+
+/**
  * Build tag array for a kind 39701 bookmark event.
  * @param {string} url - Full URL (may be empty for naddr-only bookmarks)
  * @param {string} title
  * @param {string[]} communityPubkeys - h-tag targets
  * @param {NaddrData} [naddrData] - Decoded naddr data for event reference bookmarks
+ * @param {string[]} [hashtags] - `t` tags (see parseBookmarkHashtags)
  * @returns {string[][]}
  */
-export function buildBookmarkTags(url, title, communityPubkeys, naddrData) {
+export function buildBookmarkTags(url, title, communityPubkeys, naddrData, hashtags = []) {
   const tags = [];
 
   // d-tag: URL without scheme, or a-tag value for naddr-only
@@ -301,6 +316,10 @@ export function buildBookmarkTags(url, title, communityPubkeys, naddrData) {
   // h-tags: community targeting
   for (const pubkey of communityPubkeys) {
     tags.push(['h', pubkey]);
+  }
+
+  for (const hashtag of hashtags) {
+    tags.push(['t', hashtag]);
   }
 
   return tags;
@@ -335,6 +354,7 @@ export function decodeNaddr(naddrStr) {
  * @param {string} params.description
  * @param {string[]} params.communityPubkeys
  * @param {NaddrData} [params.naddrData]
+ * @param {string[]} [params.hashtags]
  * @param {{ signEvent: (template: any) => Promise<any> }} params.account - Active account for signing
  * @returns {Promise<import('nostr-tools').NostrEvent>}
  */
@@ -344,9 +364,10 @@ export async function createBookmarkEvent({
   description,
   communityPubkeys,
   naddrData,
+  hashtags,
   account
 }) {
-  const tags = buildBookmarkTags(url, title, communityPubkeys, naddrData);
+  const tags = buildBookmarkTags(url, title, communityPubkeys, naddrData, hashtags);
 
   const eventFactory = createAppEventFactory();
   const template = await eventFactory.build({
@@ -387,10 +408,10 @@ export async function updateBookmarkContent(event, newContent, account) {
  * neither is present, the `d` tag (a scheme-stripped URL) is the last resort.
  *
  * @param {import('nostr-tools').NostrEvent | null | undefined} event
- * @returns {{ input: string, title: string, description: string, communityPubkeys: string[] }}
+ * @returns {{ input: string, title: string, description: string, communityPubkeys: string[], hashtags: string[] }}
  */
 export function getBookmarkEditPrefill(event) {
-  const empty = { input: '', title: '', description: '', communityPubkeys: [] };
+  const empty = { input: '', title: '', description: '', communityPubkeys: [], hashtags: [] };
   if (!event) return empty;
 
   const tags = event.tags || [];
@@ -428,7 +449,8 @@ export function getBookmarkEditPrefill(event) {
     input,
     title: findValue('title'),
     description: event.content || '',
-    communityPubkeys
+    communityPubkeys,
+    hashtags: [...new Set(tags.filter((t) => t[0] === 't' && t[1]).map((t) => t[1]))]
   };
 }
 
@@ -438,15 +460,18 @@ export function getBookmarkEditPrefill(event) {
  * Everything that addresses the bookmark stays untouched: the `d` tag (derived
  * from the URL at creation time) and the `r`/`a` tags it points at. Changing
  * them would publish a *different* addressable event instead of replacing this
- * one, so the edit UI keeps the URL read-only. Only `title` and the `h`
- * community targets are rewritten; any other tag is carried over verbatim.
+ * one, so the edit UI keeps the URL read-only. Only `title`, the `h`
+ * community targets and (when given) the `t` hashtags are rewritten; any other tag is carried over verbatim.
  *
  * @param {import('nostr-tools').NostrEvent} event - The existing bookmark event
- * @param {{ title: string, communityPubkeys: string[] }} updates
+ * @param {{ title: string, communityPubkeys: string[], hashtags?: string[] }} updates
  * @returns {string[][]}
  */
-export function buildBookmarkEditTags(event, { title, communityPubkeys }) {
-  const preserved = (event.tags || []).filter((t) => t[0] !== 'title' && t[0] !== 'h');
+export function buildBookmarkEditTags(event, { title, communityPubkeys, hashtags }) {
+  // `hashtags` undefined = the caller does not edit them: keep the stored t tags.
+  const preserved = (event.tags || []).filter(
+    (t) => t[0] !== 'title' && t[0] !== 'h' && !(hashtags && t[0] === 't')
+  );
 
   const tags = [...preserved];
 
@@ -456,6 +481,10 @@ export function buildBookmarkEditTags(event, { title, communityPubkeys }) {
 
   for (const pubkey of communityPubkeys) {
     tags.push(['h', pubkey]);
+  }
+
+  for (const hashtag of hashtags || []) {
+    tags.push(['t', hashtag]);
   }
 
   return tags;
@@ -471,6 +500,7 @@ export function buildBookmarkEditTags(event, { title, communityPubkeys }) {
  * @param {string} params.title
  * @param {string} params.description
  * @param {string[]} params.communityPubkeys
+ * @param {string[]} [params.hashtags]
  * @param {{ signEvent: (template: any) => Promise<any> }} params.account
  * @returns {Promise<import('nostr-tools').NostrEvent>}
  */
@@ -479,9 +509,10 @@ export async function updateBookmarkEvent({
   title,
   description,
   communityPubkeys,
+  hashtags,
   account
 }) {
-  const tags = buildBookmarkEditTags(event, { title, communityPubkeys });
+  const tags = buildBookmarkEditTags(event, { title, communityPubkeys, hashtags });
 
   const eventFactory = createAppEventFactory();
   const template = await eventFactory.build({

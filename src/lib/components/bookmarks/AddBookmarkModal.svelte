@@ -17,6 +17,7 @@
     createBookmarkEvent,
     updateBookmarkEvent,
     getBookmarkEditPrefill,
+    parseBookmarkHashtags,
     supportsPageReference,
     parsePageFromUrl,
     applyPageToUrl
@@ -65,6 +66,26 @@
   let input = $state('');
   let title = $state('');
   let description = $state('');
+  // NIP-B0 `t` tags, typed as one comma/space separated line.
+  let hashtagInput = $state('');
+  let hashtags = $state(/** @type {string[]} */ ([]));
+
+  /** The pills plus whatever is still typed in the box. */
+  function allHashtags() {
+    return parseBookmarkHashtags([...hashtags, hashtagInput].join(','));
+  }
+
+  /** @param {KeyboardEvent} e */
+  function handleHashtagKeydown(e) {
+    if (e.key === 'Enter' || e.key === ',') {
+      // Enter must not save the whole dialog from here.
+      e.preventDefault();
+      hashtags = allHashtags();
+      hashtagInput = '';
+    } else if (e.key === 'Backspace' && !hashtagInput) {
+      hashtags = hashtags.slice(0, -1);
+    }
+  }
   let isSubmitting = $state(false);
   let error = $state('');
   let isFetching = $state(false);
@@ -77,7 +98,13 @@
   // In edit mode `input` is the bookmark's stored r-URL, so the same check
   // offers the field for existing PDF bookmarks. Changing the page there is a
   // MOVE, not an in-place edit — see handleUpdate (laoc, 2026-09-01).
-  let showPageInput = $derived(inputType === 'url' && supportsPageReference(input.trim()));
+  // Many PDFs are served from addresses that do not end in `.pdf` (download
+  // links); the reader tells us, and `pdfUrl` remembers for which address.
+  let pdfUrl = $state('');
+  let hasPageReference = $derived(
+    supportsPageReference(input.trim()) || (pdfUrl !== '' && pdfUrl === readerUrl(input))
+  );
+  let showPageInput = $derived(inputType === 'url' && hasPageReference);
 
   // A pasted URL may already carry `#page=N` — lift it into the field so the
   // user sees (and can change) it instead of it silently riding along. Tracks
@@ -105,6 +132,8 @@
     input = prefill.input;
     title = prefill.title;
     description = prefill.description;
+    hashtags = prefill.hashtags;
+    hashtagInput = '';
     selectedCommunityIds = prefill.communityPubkeys;
     // Treat the stored title as the user's own, so nothing overwrites it.
     userEditedTitle = true;
@@ -120,11 +149,12 @@
 
     clearTimeout(fetchDebounce);
 
-    // The URL is fixed in edit mode — refetching would only fight the stored title.
-    if (editing) return;
-
+    // In edit mode the stored title is kept (userEditedTitle); the request
+    // still runs so a PDF bookmark gets its page field.
     if (type === 'url') {
-      fetchDebounce = setTimeout(() => fetchUrlMetadata(currentInput), 500);
+      fetchDebounce = setTimeout(() => fetchUrlMetadata(currentInput), editing ? 0 : 500);
+    } else if (editing) {
+      return;
     } else if (type === 'naddr') {
       fetchDebounce = setTimeout(() => fetchNaddrMetadata(currentInput), 300);
     }
@@ -133,20 +163,28 @@
   });
 
   /**
+   * The address asked from /api/reader. Fragments are never sent over HTTP —
+   * dropped so `#page=31` doesn't vary the request (or its cache key).
+   * @param {string} urlInput
+   */
+  function readerUrl(urlInput) {
+    const url = urlInput.trim().split('#')[0];
+    return url.startsWith('http') ? url : `https://${url}`;
+  }
+
+  /**
    * Fetch title/description from URL via /api/reader
    * @param {string} urlInput
    */
   async function fetchUrlMetadata(urlInput) {
-    // Fragments are never sent over HTTP — drop it so `#page=31` doesn't
-    // pointlessly vary the reader request (or its cache key).
-    let url = urlInput.trim().split('#')[0];
-    if (!url.startsWith('http')) url = `https://${url}`;
+    const url = readerUrl(urlInput);
 
     isFetching = true;
     try {
       const res = await fetch(`/api/reader?url=${encodeURIComponent(url)}`);
-      if (!res.ok) return;
+      // A refused PDF (too large for the reader) still answers `pdf: true`.
       const data = await res.json();
+      if (data.pdf) pdfUrl = url;
       if (data.article?.title && !userEditedTitle) {
         title = data.article.title;
       }
@@ -248,6 +286,7 @@
         description,
         communityPubkeys: selectedCommunityIds,
         naddrData,
+        hashtags: allHashtags(),
         account
       });
 
@@ -289,9 +328,7 @@
       // new address, delete the old event — instead of replacing in place.
       const originalUrl = event.tags?.find((t) => t[0] === 'r')?.[1] || '';
       const movedUrl =
-        originalUrl && supportsPageReference(originalUrl)
-          ? applyPageToUrl(originalUrl, page)
-          : originalUrl;
+        originalUrl && hasPageReference ? applyPageToUrl(originalUrl, page) : originalUrl;
 
       if (movedUrl && movedUrl !== originalUrl) {
         const signedEvent = await createBookmarkEvent({
@@ -299,6 +336,7 @@
           title,
           description,
           communityPubkeys: selectedCommunityIds,
+          hashtags: allHashtags(),
           account
         });
         publishEventOptimistic(signedEvent);
@@ -310,6 +348,7 @@
           title,
           description,
           communityPubkeys: selectedCommunityIds,
+          hashtags: allHashtags(),
           account
         });
         publishEventOptimistic(signedEvent);
@@ -424,6 +463,37 @@
           placeholder={m.bookmark_modal_comment_placeholder()}
           bind:value={description}
         ></textarea>
+      </div>
+
+      <!-- Tags -->
+      <div class="form-control mb-3">
+        <label class="label" for="bookmark-tags">
+          <span class="label-text">{m.bookmark_modal_tags_label()}</span>
+        </label>
+        <input
+          id="bookmark-tags"
+          type="text"
+          class="input-bordered input w-full"
+          placeholder={m.bookmark_modal_tags_placeholder()}
+          autocapitalize="none"
+          bind:value={hashtagInput}
+          onkeydown={handleHashtagKeydown}
+        />
+        {#if hashtags.length > 0}
+          <div class="mt-2 flex flex-wrap gap-1">
+            {#each hashtags as hashtag (hashtag)}
+              <span class="badge gap-1 badge-primary">
+                <span>#{hashtag}</span>
+                <button
+                  type="button"
+                  class="btn btn-circle btn-ghost btn-xs"
+                  onclick={() => (hashtags = hashtags.filter((t) => t !== hashtag))}
+                  aria-label={m.thread_create_remove_tag()}>×</button
+                >
+              </span>
+            {/each}
+          </div>
+        {/if}
       </div>
 
       <!-- Community selector -->

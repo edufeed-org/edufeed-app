@@ -21,10 +21,11 @@
    * @typedef {Object} Props
    * @property {string} src       Direct URL to the PDF (must already be https)
    * @property {string} [name]    Filename, used as the container's aria-label
+   * @property {number | null} [page]  1-based page to open at
    */
 
   /** @type {Props} */
-  let { src, name = '' } = $props();
+  let { src, name = '', page = null } = $props();
 
   /** @type {'idle' | 'loading' | 'ready' | 'error'} */
   let status = $state('idle');
@@ -32,9 +33,21 @@
   let pageCount = $state(0);
   /** @type {any} */
   let pdfDoc = $state(null);
+  // Width / height of page 1: the box of every page not drawn yet, so the
+  // scroll position of page N is right before the pages above it are drawn.
+  let aspect = $state(0);
 
   /** @type {HTMLDivElement | undefined} */
   let rootEl;
+  /** @type {HTMLDivElement | undefined} */
+  let scrollEl = $state();
+
+  // Open at the referenced page. Scrolls the viewer only, never the app page.
+  $effect(() => {
+    const target = scrollEl?.children[(page ?? 0) - 1];
+    if (!scrollEl || !target) return;
+    scrollEl.scrollTop += target.getBoundingClientRect().top - scrollEl.getBoundingClientRect().top;
+  });
 
   $effect(() => {
     const url = src;
@@ -79,6 +92,12 @@
           return;
         }
 
+        const first = (await doc.getPage(1)).getViewport({ scale: 1 });
+        if (cancelled) {
+          doc?.destroy?.();
+          return;
+        }
+        aspect = first.width / first.height;
         pdfDoc = doc;
         pageCount = doc.numPages;
         status = 'ready';
@@ -147,9 +166,10 @@
       class="max-h-[80vh] w-full overflow-y-auto rounded-lg border border-base-300 bg-base-200/30 p-2"
       aria-label={name ? `PDF: ${name}` : 'PDF'}
       data-pdf-viewer-src={src}
+      bind:this={scrollEl}
     >
       {#each pageNumbers as pageNum (pageNum)}
-        <PdfPage {pdfDoc} {pageNum} />
+        <PdfPage {pdfDoc} {pageNum} {aspect} />
       {/each}
     </div>
   {/if}

@@ -2558,6 +2558,8 @@
   "bookmark_modal_title_placeholder": "Page title",
   "bookmark_modal_comment_label": "Comment",
   "bookmark_modal_comment_placeholder": "Add a note (optional)",
+  "bookmark_modal_tags_label": "Tags",
+  "bookmark_modal_tags_placeholder": "Type a tag, press Enter to add",
   "bookmark_modal_community_label": "Share to Communities",
   "bookmark_modal_submit": "Add Bookmark",
   "bookmark_modal_error_login": "Please log in first",

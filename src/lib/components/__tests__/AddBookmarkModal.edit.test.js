@@ -175,6 +175,36 @@ describe('AddBookmarkModal edit mode', () => {
     expect(spies.closeSpy).toHaveBeenCalled();
   });
 
+  it('shows the stored tags as pills; Enter adds one instead of saving', async () => {
+    spies.modalProps = {
+      editEvent: { ...existingBookmark, tags: [...existingBookmark.tags, ['t', 'oer']] }
+    };
+    render(AddBookmarkModal);
+
+    const tagsInput = /** @type {HTMLInputElement} */ (document.getElementById('bookmark-tags'));
+    await waitFor(() => expect(screen.getByText('#oer')).toBeTruthy());
+
+    await fireEvent.input(tagsInput, { target: { value: '#KI' } });
+    await fireEvent.keyDown(tagsInput, { key: 'Enter' });
+    await waitFor(() => expect(screen.getByText('#ki')).toBeTruthy());
+    expect(tagsInput.value).toBe('');
+    expect(spies.publishSpy).not.toHaveBeenCalled();
+
+    // First pill's remove button (the dialog is not open in jsdom, so no role query).
+    await fireEvent.click(/** @type {HTMLElement} */ (document.querySelector('.badge button')));
+    // Text still in the box when saving counts as a tag too.
+    await fireEvent.input(tagsInput, { target: { value: 'religion' } });
+    await fireEvent.submit(/** @type {HTMLFormElement} */ (document.querySelector('form')));
+    await waitFor(() => expect(spies.publishSpy).toHaveBeenCalled());
+
+    const published = spies.publishSpy.mock.calls[0][0];
+    expect(published.tags.filter((/** @type {string[]} */ t) => t[0] === 't')).toEqual([
+      ['t', 'ki'],
+      ['t', 'religion']
+    ]);
+    expect(published.tags).toContainEqual(['d', 'example.com/article']);
+  });
+
   it('does not preselect the context community over the bookmark own h-tags', async () => {
     spies.modalProps = { editEvent: existingBookmark, communityPubkey: 'community3' };
     render(AddBookmarkModal);
@@ -267,5 +297,38 @@ describe('AddBookmarkModal edit mode', () => {
     );
     expect(urlField().value).toBe('');
     expect(urlField().disabled).toBe(false);
+  });
+
+  it('offers the page field for a PDF whose address does not end in .pdf', async () => {
+    spies.modalProps = {
+      editEvent: {
+        ...existingBookmark,
+        tags: [
+          ['d', 'example.com/download?id=7'],
+          ['r', 'https://example.com/download?id=7'],
+          ['title', 'A Book'],
+          ['h', 'community1']
+        ]
+      }
+    };
+    // The reader refuses a large PDF but says that it is one.
+    global.fetch = vi.fn(async () =>
+      Response.json({ success: false, error: 'Content too large', pdf: true }, { status: 502 })
+    );
+    render(AddBookmarkModal);
+
+    const pageField = await waitFor(() => {
+      const el = /** @type {HTMLInputElement} */ (document.getElementById('bookmark-page'));
+      expect(el).not.toBeNull();
+      return el;
+    });
+    await fireEvent.input(pageField, { target: { value: '205' } });
+    await fireEvent.submit(/** @type {HTMLFormElement} */ (document.querySelector('form')));
+
+    await waitFor(() => expect(spies.publishSpy).toHaveBeenCalled());
+    expect(spies.publishSpy.mock.calls[0][0].tags).toContainEqual([
+      'r',
+      'https://example.com/download?id=7#page=205'
+    ]);
   });
 });

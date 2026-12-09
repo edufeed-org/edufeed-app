@@ -15,10 +15,12 @@
    * @typedef {Object} Props
    * @property {any} pdfDoc      pdf.js PDFDocumentProxy
    * @property {number} pageNum  1-based page number
+   * @property {number} [aspect] Width / height of the box until the page is drawn
    */
 
   /** @type {Props} */
-  let { pdfDoc, pageNum } = $props();
+  let { pdfDoc, pageNum, aspect = 0 } = $props();
+  let drawn = $state(false);
 
   /** @type {HTMLCanvasElement | undefined} */
   let canvasEl;
@@ -56,6 +58,7 @@
 
         canvas.width = viewport.width;
         canvas.height = viewport.height;
+        drawn = true;
         const ctx = canvas.getContext('2d');
         if (!ctx) return;
 
@@ -85,11 +88,26 @@
       }
     }
 
-    doRender();
+    // Render only once the page comes within one viewer height of the visible
+    // part: a 400-page book otherwise paints 400 canvases at once and stalls
+    // the tab. Until then the empty canvas keeps a page-shaped box, so the
+    // pages below are really out of view. The viewer scrolls by itself, so it
+    // (not the window) is the observer's root.
+    let seen = false;
+    const io = new IntersectionObserver(
+      (entries) => {
+        if (cancelled || !entries.some((entry) => entry.isIntersecting)) return;
+        seen = true;
+        io.disconnect();
+        doRender();
+      },
+      { root: canvas.closest('[data-pdf-viewer-src]'), rootMargin: '100% 0px' }
+    );
+    io.observe(canvas);
 
     // Re-render on container resize (mobile rotation, sidebar collapse, …)
     const ro = new ResizeObserver(() => {
-      if (cancelled) return;
+      if (cancelled || !seen) return;
       doRender();
     });
     if (canvas.parentElement) ro.observe(canvas.parentElement);
@@ -98,13 +116,18 @@
       cancelled = true;
       renderTask?.cancel?.();
       textLayerTask?.cancel?.();
+      io.disconnect();
       ro.disconnect();
     };
   });
 </script>
 
 <div class="pdf-page relative mb-2">
-  <canvas bind:this={canvasEl} class="block w-full bg-base-100 shadow" aria-label="Page {pageNum}"
+  <canvas
+    bind:this={canvasEl}
+    class="block w-full bg-base-100 shadow"
+    style:aspect-ratio={!drawn && aspect > 0 ? aspect : undefined}
+    aria-label="Page {pageNum}"
   ></canvas>
   <div bind:this={textLayerEl} class="pdf-text-layer" aria-hidden="false"></div>
 </div>
