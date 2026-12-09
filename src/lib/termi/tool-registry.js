@@ -25,8 +25,13 @@
  *   runHelp: (skill: any) => void,
  *   skillById: (id: string) => any,
  *   skillAction: (skill: any, ctx: { npub: string | null, runCreate: (action: any) => void, runHelp: (skill: any) => void }) => ToolAction | null,
- *   openSheetLabel?: string
+ *   openSheetLabel?: string,
+ *   createEventLabel?: string,
+ *   planCallLabel?: string,
+ *   openEvent?: (event: ProposedEvent) => void,
+ *   planCall?: (event: ProposedEvent) => void
  * }} ToolActionCtx
+ * @typedef {{ title: string, start: string, end?: string, location?: string, description?: string, community?: string }} ProposedEvent
  * @typedef {{ question: string, options: { id: string, label: string, hint?: string }[], multi: boolean }} OptionsCard
  * @typedef {{ kind: 'knowledge'|'action', persist: (output: any) => object|null,
  *   promptHint: string, defaultItemType?: string, optional?: boolean,
@@ -183,6 +188,55 @@ const sheetActions = (output, ctx) => {
     : [];
 };
 
+// local wall clock, `YYYY-MM-DD` (all day) or `YYYY-MM-DDTHH:MM`; the zone is the user's own
+const EVENT_TIME = /^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2})?$/;
+
+/**
+ * A `propose_event` result as the calendar form needs it; null when it carries no title or
+ * start. Server and window read it through this one function: model output is untrusted.
+ * @param {any} output @returns {ProposedEvent | null}
+ */
+export function eventOf(output) {
+  const e = output?.event;
+  const title = str(e?.title)?.trim().slice(0, 200);
+  const start = str(e?.start);
+  if (!title || !start || !EVENT_TIME.test(start)) return null;
+  const end = str(e?.end);
+  const community = str(output?.community);
+  return /** @type {ProposedEvent} */ (
+    compact({
+      title,
+      start,
+      // an end of another kind (a date for a timed start) or before the start is dropped
+      end:
+        end && EVENT_TIME.test(end) && end.length === start.length && end >= start
+          ? end
+          : undefined,
+      location: str(e?.location)?.slice(0, 300),
+      description: str(e?.description)?.slice(0, 2000),
+      community: community && /^[0-9a-f]{64}$/.test(community) ? community : undefined
+    })
+  );
+}
+
+/** "Termin anlegen" and, with a community, "Als Call im Kanal planen". @param {any} output @param {ToolActionCtx} ctx @returns {ToolAction[]} */
+const eventActions = (output, ctx) => {
+  const event = eventOf(output);
+  if (!event || !ctx.openEvent) return [];
+  return [
+    { label: ctx.createEventLabel ?? 'Termin anlegen', run: () => ctx.openEvent?.(event) },
+    // a channel meeting is always timed
+    ...(event.community && event.start.includes('T') && ctx.planCall
+      ? [
+          {
+            label: ctx.planCallLabel ?? 'Als Call im Kanal planen',
+            run: () => ctx.planCall?.(event)
+          }
+        ]
+      : [])
+  ];
+};
+
 const WORKSHEET_HINT =
   'Wünscht jemand ein Arbeitsblatt, gilt statt der Dokument-Regel: baue es im Arbeitsblatt-Editor. Rufe list_block_types auf, dann describe_block_types für die Bausteine, die du brauchst, dann create_sheet mit dem Titel und allen Bausteinen in einem Aufruf; die Inhalte (Aufgaben, Lückentexte, Lösungen) schreibst du selbst, passend zu Thema und Klassenstufe. Antwortet create_sheet oder change_sheet mit problems, wurde nichts gebaut: korrigiere die Liste und sende sie vollständig noch einmal. Danach sagst du in ein bis zwei Sätzen, was auf dem Blatt steht; der Knopf zum Öffnen erscheint automatisch, die Adresse schreibst du nicht in den Text. Das Blatt ist nicht veröffentlicht: es liegt 14 Tage zum Öffnen bereit, im Editor kann die Lehrkraft es ändern, drucken und Bilder ergänzen. Änderungswünsche an einem gebauten Blatt setzt du mit change_sheet um (draft und Baustein-ids stehen im Ergebnis von create_sheet) und sagst dazu, dass der Knopf das geänderte Blatt als neue Kopie öffnet.';
 
@@ -243,6 +297,18 @@ export const TOOL_REGISTRY = {
       ),
     promptHint:
       "Fragen nach den eigenen Nachrichten, Terminen, Lesezeichen, Einstellungen, dem eigenen Profil oder danach, wo etwas in der App ist, beantwortest du mit show_pages (höchstens zwei ids) — ein kurzer Satz davor ist erlaubt. Antworte nie mit 'ich habe keinen Zugriff'."
+  },
+  propose_event: {
+    kind: 'action',
+    persist: (output) => {
+      const event = eventOf(output);
+      if (!event) return null;
+      const { community, ...rest } = event;
+      return compact({ event: rest, community });
+    },
+    toActions: eventActions,
+    promptHint:
+      'Bittet jemand darum, einen Termin anzulegen, einzutragen oder zu erstellen, rufe propose_event auf: Titel, Beginn und Ende als Ortszeit (JJJJ-MM-TTTHH:MM, ganztägig nur JJJJ-MM-TT), dazu Ort oder Link und Beschreibung, wenn genannt. Soll der Termin in eine Community, suche sie zuerst mit find_community und gib ihren pubkey als community mit. Du veröffentlichst nichts selbst: unter deiner Antwort erscheint der Button „Termin anlegen“, der das ausgefüllte Formular öffnet, und mit Community zusätzlich „Als Call im Kanal planen“ — damit plant die Person den Termin als Videocall in einem Kanal der Community und entscheidet dort, ob Gäste per Link teilnehmen dürfen. Sag in ein bis zwei Sätzen, was im Formular steht und welcher Button wofür ist. Fehlen Datum oder Uhrzeit, frage zuerst danach. Sag nie, du könntest keinen Termin anlegen.'
   },
   find_curriculum: {
     kind: 'knowledge',

@@ -592,6 +592,30 @@ describe('CalendarEventModal — group meeting mode', () => {
     expect(r.container.querySelector('#endDate').value).toBe(localIso(day));
   });
 
+  // Termi's "Als Call im Kanal planen": the channel's dialog opens filled in.
+  it('takes a prefilled draft in meeting mode and still titles the dialog with the channel', async () => {
+    const start = Math.floor(new Date(2026, 11, 2, 10, 30).getTime() / 1000);
+    h.modalStore.modalProps = {
+      mode: 'create',
+      groupMeeting: GROUP_MEETING,
+      prefillDraft: {
+        kind: 31923,
+        content: '',
+        tags: [
+          ['title', 'Edufeed-Call'],
+          ['start', String(start)],
+          ['end', String(start + 3600)]
+        ]
+      }
+    };
+    const r = render(CalendarEventModal);
+    await tick();
+    expect(r.getByText(m.meeting_modal_title({ channel: 'Arbeitszimmer' }))).toBeTruthy();
+    expect(r.container.querySelector('#title').value).toBe('Edufeed-Call');
+    expect(r.container.querySelector('#startTime').value).toBe('10:30');
+    expect(r.container.querySelector('#endTime').value).toBe('11:30');
+  });
+
   // Final review 3: no guest-link toggle on a relay without call passes.
   it('hides the guest toggle when the channel relay has no call passes', () => {
     h.modalStore.modalProps = {

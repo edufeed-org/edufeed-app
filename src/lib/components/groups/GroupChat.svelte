@@ -128,6 +128,7 @@
   import { trackOnScreen } from '$lib/groups/track-on-screen.js';
   import { joinOutcome } from '$lib/groups/join-outcome.js';
   import { modalStore } from '$lib/stores/modal.svelte.js';
+  import { pendingMeeting, clearPendingMeeting } from '$lib/stores/pending-meeting.svelte.js';
   import { enableGroupCalls } from '$lib/groups/enable-group-calls.js';
   import { useCallPresence } from '$lib/groups/call-presence.svelte.js';
   import {
@@ -1242,6 +1243,17 @@
     modalStore.openModal('calendarEvent', {
       mode: 'create',
       groupMeeting: meetingDialogContext()
+    });
+  }
+
+  // "Hier planen" on the draft Termi prepared (propose_event): the same dialog, filled in.
+  function schedulePendingMeeting() {
+    const prefillDraft = pendingMeeting.draft;
+    clearPendingMeeting();
+    modalStore.openModal('calendarEvent', {
+      mode: 'create',
+      groupMeeting: meetingDialogContext(),
+      prefillDraft
     });
   }
 
@@ -2863,6 +2875,25 @@
                 {/if}
               </div>
             {:else}
+              {#if pendingMeeting.draft && canWrite}
+                <!-- A meeting Termi prepared ("Als Call im Kanal planen") waits for its channel. -->
+                <div
+                  data-testid="group-pending-meeting"
+                  class="mb-2 flex flex-wrap items-center gap-2 rounded-box border border-base-300 bg-base-100 px-3 py-2 text-sm"
+                >
+                  <span class="min-w-0 flex-1 truncate"
+                    >{m.groups_pending_meeting({ title: pendingMeeting.title })}</span
+                  >
+                  <button class="btn btn-ghost btn-sm" onclick={clearPendingMeeting}
+                    >{m.groups_pending_meeting_discard()}</button
+                  >
+                  <button
+                    class="btn btn-sm btn-primary"
+                    data-testid="group-pending-meeting-plan"
+                    onclick={schedulePendingMeeting}>{m.groups_pending_meeting_plan()}</button
+                  >
+                </div>
+              {/if}
               <!-- disabled while the roster hasn't answered yet, not just while
           logged out: canWrite is unknown until then, and an enabled input a
           non-member could type into is a dead end the moment the roster

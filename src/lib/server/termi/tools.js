@@ -17,7 +17,7 @@ import { createCurriculumTools, memMcpCaller } from './curriculum-tools.js';
 import { createWorksheetTools, worksheetMcpCaller } from './worksheet-tools.js';
 import { TERMI_TASKS } from './tasks.js';
 import { TERMI_SKILLS } from '../../helpers/termi-skills.js';
-import { TOOL_REGISTRY } from '../../termi/tool-registry.js';
+import { TOOL_REGISTRY, eventOf } from '../../termi/tool-registry.js';
 import { sanitizeLessonPatch } from '../../termi/lesson-state.js';
 
 const LICENSE_FILTERS = ['open', 'cc-any', 'any'];
@@ -407,6 +407,45 @@ const lessonStateTool = () =>
  *   worksheetUrl = worksheet-mcp endpoint, the worksheet tools are left out without it
  */
 
+/** `propose_event`: the model fills in a calendar entry; the window turns it into a button that opens the form. Nothing is published here. */
+function proposeEventTool() {
+  const time = {
+    type: 'string',
+    pattern: '^\\d{4}-\\d{2}-\\d{2}(T\\d{2}:\\d{2})?$'
+  };
+  return tool({
+    description:
+      'Bereitet einen Kalendertermin vor: die Person bekommt einen Button, der das ausgefüllte Termin-Formular öffnet. Veröffentlicht nichts.',
+    inputSchema: schema(
+      {
+        title: { type: 'string', maxLength: 200 },
+        start: {
+          ...time,
+          description: 'Beginn in Ortszeit, z. B. 2026-12-02T10:30; ganztägig 2026-12-02'
+        },
+        end: { ...time, description: 'Ende in Ortszeit, gleiche Form wie start' },
+        location: { type: 'string', maxLength: 300, description: 'Ort oder Link' },
+        description: { type: 'string', maxLength: 2000 },
+        community: {
+          type: 'string',
+          pattern: '^[0-9a-f]{64}$',
+          description: 'pubkey (hex) der Community aus find_community, wenn der Termin dorthin soll'
+        }
+      },
+      ['title', 'start']
+    ),
+    execute: async (/** @type {any} */ input) => {
+      const event = eventOf({ event: input, community: input?.community });
+      if (!event)
+        return {
+          problems: 'title und start (JJJJ-MM-TTTHH:MM oder JJJJ-MM-TT) fehlen oder sind ungültig.'
+        };
+      const { community, ...rest } = event;
+      return { event: rest, ...(community ? { community } : {}) };
+    }
+  });
+}
+
 /** Knowledge + show_pages tool factories (the nope-mcp client is cheap to make; tools are built on demand). @param {Deps} deps */
 function askTools({ mcpUrl, getToken, callTool = callNopeMcpTool, relays, now, tz }) {
   const k = createKnowledgeTools({
@@ -545,7 +584,8 @@ function askTools({ mcpUrl, getToken, callTool = callNopeMcpTool, relays, now, t
         ['name'],
         (i) => k.findPeople(text(i.name))
       ),
-    show_pages: () => showPagesTool()
+    show_pages: () => showPagesTool(),
+    propose_event: () => proposeEventTool()
   };
 }
 

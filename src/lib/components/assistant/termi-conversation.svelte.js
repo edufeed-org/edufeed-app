@@ -48,6 +48,7 @@ import { CHOICE_KEY, OUTSIDE_OK_KEY, chosenModel } from '$lib/termi/model-choice
 import { parseModelId } from '$lib/termi/model-id.js';
 import { buildSignedChatRequest } from './termi-chat-request.js';
 import { keepItem } from './cards/filter.js';
+import { openEventForm, planCallInChannel } from './event-proposal.js';
 import { goto } from '$app/navigation';
 import { resolve } from '$app/paths';
 import { nip19 } from 'nostr-tools';
@@ -59,6 +60,7 @@ import { canSign } from '$lib/helpers/signing-guard.js';
 import {
   routeQuestion,
   detectTask,
+  wantsPlanner,
   skillAction,
   skillById,
   helpAnswer,
@@ -308,8 +310,9 @@ export function createConversation({
     if (!q.trim() || botTyping) return false;
     if (assistant) {
       if (chatBusy()) return false;
-      // a planning request in the general chat: the planner takes over (Termi feedback, 2026-11)
-      if (task === 'ask' && detectTask(q) === 'lesson') return planLesson(q.trim());
+      // a request to plan in the general chat: the planner takes over (Termi feedback, 2026-11);
+      // a mere mention of a series stays here
+      if (task === 'ask' && wantsPlanner(q)) return planLesson(q.trim());
       inflight = talk((chat) => chat.sendMessage({ text: q.trim() }));
       return true;
     }
@@ -1417,6 +1420,10 @@ export function createConversation({
       skillById,
       skillAction,
       openSheetLabel: m.termi_open_sheet(),
+      createEventLabel: m.termi_event_create(),
+      planCallLabel: m.termi_event_plan_call(),
+      openEvent: openEventForm,
+      planCall: planCallInChannel,
       npub: pubkey ? nip19.npubEncode(pubkey) : null,
       runCreate: (/** @type {import('$lib/config/create-actions.js').CreateAction} */ action) =>
         runCreateAction(action, { goto, resolve: (path) => resolve(/** @type {any} */ (path)) }),

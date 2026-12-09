@@ -2,6 +2,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import {
   detectTask,
+  wantsPlanner,
   routeQuestion,
   searchContent
 } from '$lib/components/assistant/termi-router.js';
@@ -117,5 +118,34 @@ describe('detectTask', () => {
     'ich unterrichte Religion in Klasse 4'
   ])('ask: %s', (text) => {
     expect(detectTask(text)).toBe('ask');
+  });
+});
+
+// In a running general chat only a request to plan switches to the planner; a mention does not.
+describe('wantsPlanner', () => {
+  it.each([
+    'bitte tu das, lass uns die Reihe planen',
+    'Kannst du mir eine Unterrichtsreihe zu den Gleichnissen für Klasse 6 erstellen?',
+    'Dann entwickle bitte eine Unterrichtseinheit dazu',
+    'ok, ich möchte eine Unterichtsreihe zu Brüchen',
+    'Arbeite mir daraus einen Unterrichtsentwurf aus',
+    'Plan a lesson series on fractions for grade 4',
+    "let's plan a unit on this"
+  ])('switches: %s', (text) => {
+    expect(wantsPlanner(text)).toBe(true);
+  });
+
+  it.each([
+    'Finde Material für meine Unterrichtsreihe zu Brüchen',
+    'Ich möchte Material für meine Unterrichtsreihe',
+    'Gibt es einen fertigen Unterrichtsentwurf zum Klimawandel?',
+    'Was ist der Unterschied zwischen Unterrichtsreihe und Unterrichtseinheit?',
+    'Mach die Unterrichtseinheit bitte kürzer',
+    'Danke, die Unterrichtsreihe passt so',
+    'What is a lesson plan?',
+    'Are there lesson plans on photosynthesis?',
+    'Welche Veranstaltungen gibt es nächste Woche?'
+  ])('stays in the chat: %s', (text) => {
+    expect(wantsPlanner(text)).toBe(false);
   });
 });

@@ -19,6 +19,7 @@ const ASK_TOOLS = [
   'find_curriculum',
   'find_people',
   'get_content',
+  'propose_event',
   'search_content',
   'search_curriculum',
   'search_events',

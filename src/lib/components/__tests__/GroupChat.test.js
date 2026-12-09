@@ -1469,6 +1469,9 @@ vi.mock('$lib/paraglide/messages', () => ({
   group_invite_dm_failed_after_mint: () => 'Invite minted but DM failed',
   common_cancel: () => 'Cancel',
   groups_meeting_schedule: () => 'Schedule a meeting',
+  groups_pending_meeting: (/** @type {any} */ p) => `Termi draft: ${p.title}`,
+  groups_pending_meeting_plan: () => 'Plan here',
+  groups_pending_meeting_discard: () => 'Discard',
   meeting_card_label: () => 'Meeting',
   groups_role_admin: () => 'Admin',
   groups_role_king: () => 'Owner',
@@ -2451,6 +2454,32 @@ describe('GroupChat', () => {
       await screen.findAllByTestId('meeting-card-stub');
       await new Promise((r) => setTimeout(r, 50));
       expect(listCallPassesMock).not.toHaveBeenCalled();
+    });
+
+    // Termi's "Als Call im Kanal planen": the draft waits for its channel.
+    it('offers a draft Termi prepared and opens the dialog filled in, once', async () => {
+      const { modalStore } = await import('$lib/stores/modal.svelte.js');
+      const { pendingMeeting } = await import('$lib/stores/pending-meeting.svelte.js');
+      const openModal = vi.spyOn(modalStore, 'openModal').mockImplementation(() => {});
+      const draft = { kind: 31923, content: '', tags: [['title', 'Edufeed-Call']] };
+      try {
+        render(GroupChat, { props: { pointer: meetPointer } });
+        await screen.findByTestId('group-more-menu');
+        expect(screen.queryByTestId('group-pending-meeting')).toBeNull();
+        pendingMeeting.draft = /** @type {any} */ (draft);
+        pendingMeeting.title = 'Edufeed-Call';
+        const strip = await screen.findByTestId('group-pending-meeting');
+        expect(strip.textContent).toContain('Edufeed-Call');
+        await fireEvent.click(screen.getByTestId('group-pending-meeting-plan'));
+        const props = /** @type {any} */ (openModal.mock.calls[0][1]);
+        expect(props.prefillDraft).toEqual(draft);
+        expect(props.groupMeeting.pointer).toEqual(meetPointer);
+        await waitFor(() => expect(screen.queryByTestId('group-pending-meeting')).toBeNull());
+        expect(pendingMeeting.draft).toBeNull();
+      } finally {
+        pendingMeeting.draft = null;
+        openModal.mockRestore();
+      }
     });
 
     it('quotes the meeting title when replying to a meeting row', async () => {
