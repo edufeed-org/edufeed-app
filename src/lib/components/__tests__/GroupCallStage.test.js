@@ -207,9 +207,11 @@ vi.mock('$lib/components/icons', async () => ({
   StarIcon: Stub,
   ChannelsIcon: Stub,
   ClockIcon: Stub,
-  CallEndIcon: Stub
+  CallEndIcon: Stub,
+  CollapseIcon: Stub
 }));
 vi.mock('$lib/paraglide/messages', () => ({
+  groups_call_exit_fullscreen: () => 'Exit full screen',
   groups_call_more: () => 'More',
   groups_call_participants_close: () => 'Close participant list',
   groups_call_duration: ({ time }) => `Call duration ${time}`,
@@ -1456,6 +1458,102 @@ describe('floating chrome (design 1d "Bühne")', () => {
     flushSync();
     expect(screen.getByTestId('group-call-stage').hasAttribute('data-idle')).toBe(false);
     lk.connectionState = 'connected';
+  });
+});
+
+// Issue 98780ca9 "Videocall im Vollbildmodus": full screen took the tile
+// alone, so the dock (mic!) was gone. Now it takes the box the stage shares
+// with the chat (the stage itself without one) and the tile fills the stage.
+describe('full screen', () => {
+  const B = `${'b'.repeat(64)}:1`;
+  const C = `${'c'.repeat(64)}:1`;
+  /** jsdom has no Fullscreen API: a document that grants every request. */
+  function fakeFullscreen() {
+    /** @type {Element | null} */
+    let current = null;
+    Object.defineProperty(document, 'fullscreenElement', {
+      configurable: true,
+      get: () => current
+    });
+    const set = (/** @type {Element | null} */ el) => {
+      current = el;
+      document.dispatchEvent(new Event('fullscreenchange'));
+    };
+    Element.prototype.requestFullscreen = vi.fn(async function () {
+      set(this);
+    });
+    document.exitFullscreen = vi.fn(async () => set(null));
+    return { el: () => current };
+  }
+  afterEach(() => {
+    delete document.fullscreenElement;
+    delete Element.prototype.requestFullscreen;
+  });
+  const fullscreenButton = (id) =>
+    screen
+      .getByTestId(`call-item-seat:${id}`)
+      .querySelector('[data-testid="tile-fullscreen-stub"]');
+
+  it('takes the stage, shows the one tile and keeps the dock', async () => {
+    const fs = fakeFullscreen();
+    lk.remoteParticipants = [remote(B), remote(C)];
+    render(GroupCallStage, { props: baseProps });
+    await fireEvent.click(fullscreenButton(B));
+    flushSync();
+    expect(fs.el()).toBe(screen.getByTestId('group-call-stage'));
+    const tiles = screen.getAllByTestId('participant-tile-stub');
+    expect(tiles.map((t) => t.dataset.identity)).toEqual([B]);
+    expect(tiles[0].dataset.fullscreen).toBe('true');
+    expect(screen.getByTestId('group-call-controls')).toBeTruthy();
+
+    // the same button is the way out; every tile is back
+    await fireEvent.click(fullscreenButton(B));
+    flushSync();
+    expect(fs.el()).toBeNull();
+    expect(screen.getAllByTestId('participant-tile-stub').length).toBe(3);
+  });
+
+  // The tile runs edge to edge under the floating chrome, so its own button
+  // can sit under the title row or the dock: the dock has the way out.
+  it('the dock offers the way out, only while in full screen', async () => {
+    const fs = fakeFullscreen();
+    lk.remoteParticipants = [remote(B)];
+    render(GroupCallStage, { props: baseProps });
+    expect(screen.queryByTestId('group-call-exit-fullscreen')).toBeNull();
+    await fireEvent.click(fullscreenButton(B));
+    flushSync();
+    await fireEvent.click(screen.getByTestId('group-call-exit-fullscreen'));
+    flushSync();
+    expect(fs.el()).toBeNull();
+    expect(screen.queryByTestId('group-call-exit-fullscreen')).toBeNull();
+  });
+
+  it('takes the box the host shares with its chat, so the chat can open beside the tile', async () => {
+    const fs = fakeFullscreen();
+    const box = document.createElement('div');
+    box.setAttribute('data-call-fullscreen', '');
+    document.body.appendChild(box);
+    lk.remoteParticipants = [remote(B)];
+    render(GroupCallStage, { props: baseProps, target: box });
+    await fireEvent.click(fullscreenButton(B));
+    expect(fs.el()).toBe(box);
+    box.remove();
+  });
+
+  it('ends before the leave dialog (it lives outside the box) and when the stage goes', async () => {
+    const fs = fakeFullscreen();
+    lk.remoteParticipants = [remote(B), remote(C)];
+    const onLeave = vi.fn();
+    const view = render(GroupCallStage, { props: { ...baseProps, onLeave } });
+    await fireEvent.click(fullscreenButton(C));
+    expect(fs.el()).not.toBeNull();
+    await fireEvent.click(screen.getByTestId('group-call-leave'));
+    expect(fs.el()).toBeNull();
+    expect(onLeave).toHaveBeenCalled();
+
+    await fireEvent.click(fullscreenButton(C));
+    view.unmount();
+    expect(fs.el()).toBeNull();
   });
 });
 
