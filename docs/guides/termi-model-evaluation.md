@@ -11,7 +11,7 @@ Run just this family against a running dev server:
 ```bash
 TERMI_EVAL_NSEC=<an eligible test nsec> \
   node scripts/termi-eval-ask.js --tier2 --base http://localhost:5183 \
-  --only q20,q20-b,q20-b-nomem,q20-c,q20-d,q20-e,q20-f --out scratch/eval-lesson.json
+  --only q20,q20-b,q20-b2,q20-b-nomem,q20-c,q20-d,q20-e,q20-f --out scratch/eval-lesson.json
 ```
 
 (`--tier2` is required: every fixture in this family is `tier2Only`, and tier 1 has no concept of the `lesson` task.) The tier 2 summary prints a `family q20: N steps total` line — the whole family's step budget as a whole, in addition to each case's own `maxSteps`/`maxMs`.

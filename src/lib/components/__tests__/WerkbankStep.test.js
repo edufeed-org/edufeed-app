@@ -56,6 +56,11 @@ describe('WerkbankStep', () => {
     });
   });
 
+  it('n=3: shows the series goal', () => {
+    const view = mount({ n: 3, lessonState: stateWith({ frame: { goal: 'Brüche deuten' } }) });
+    expect(view.getByTestId('werkbank-series-goal').textContent).toContain('Brüche deuten');
+  });
+
   it('n=2: an own goal is appended', async () => {
     const onpatch = vi.fn();
     const view = mount({

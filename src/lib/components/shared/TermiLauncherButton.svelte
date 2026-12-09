@@ -18,6 +18,14 @@
     onclick={openTermi}
   >
     <img src="/termi.png" alt="" class="h-7 w-7 object-contain" />
+    {#if termiLauncher.answered}
+      <span
+        data-testid="termi-header-answered"
+        class="absolute -top-0.5 -left-0.5 box-content h-2.5 w-2.5 rounded-full border-2 border-base-100 bg-primary"
+      >
+        <span class="sr-only">{m.termi_launcher_answered()}</span>
+      </span>
+    {/if}
     {#if termiLauncher.openCount > 0}
       <span
         data-testid="termi-header-badge"

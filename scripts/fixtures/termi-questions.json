@@ -451,6 +451,35 @@
     ],
     "expect": {
       "clarifyOk": true,
+      "tools": ["lesson_state|find_curriculum"]
+    }
+  },
+  {
+    "id": "q20-b2",
+    "text": "Passt so",
+    "locale": "de",
+    "task": "lesson",
+    "tier2Only": true,
+    "maxMs": 60000,
+    "maxSteps": 4,
+    "lesson": {
+      "phase": 1,
+      "frame": {
+        "subject": "Mathematik",
+        "grade": 4,
+        "state": "Bayern",
+        "schoolType": "Grundschule",
+        "lessons": 6,
+        "minutes": 45,
+        "topic": "Einführung von Brüchen",
+        "profile": "22 Kinder, zwei mit Förderbedarf Lernen"
+      },
+      "competences": [],
+      "didactics": {},
+      "plan": [],
+      "parts": { "lessons": [] }
+    },
+    "expect": {
       "tools": ["find_curriculum"]
     }
   },

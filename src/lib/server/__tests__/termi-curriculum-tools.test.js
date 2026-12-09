@@ -127,6 +127,22 @@ describe('createCurriculumTools', () => {
     expect(match?.grades).toEqual(['1', '2', '3', '4']);
   });
 
+  it('findCurriculum without a school type flags curricula that share a title', async () => {
+    const { tools } = setup(async (name) => {
+      if (name === 'find_lehrplaene')
+        return 's | label\n---\nhttps://x/1 | Mathematik 3/4\nhttps://x/2 | Mathematik 3/4\nhttps://x/3 | Mathematik 1-9';
+      return FIXTURES[name];
+    });
+    const open = await tools.findCurriculum({ state: 'Bayern', subject: 'Mathematik' });
+    expect(open.note).toMatch(/schoolType/);
+    const typed = await tools.findCurriculum({
+      state: 'Bayern',
+      schoolType: 'Grundschule',
+      subject: 'Mathematik'
+    });
+    expect(typed.note).toBeUndefined();
+  });
+
   it('findCurriculum with an unknown Bundesland returns no curricula, sourcesUnavailable only when the call threw', async () => {
     const { tools: toolsEmpty } = setup(async (name) => {
       if (name === 'find_lehrplaene') return 'No results.';

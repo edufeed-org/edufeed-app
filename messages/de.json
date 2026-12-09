@@ -4852,6 +4852,7 @@
   "termi_werkbank_field_schoolType": "Schulart",
   "termi_werkbank_field_lessons": "Anzahl Stunden",
   "termi_werkbank_field_minutes": "Minuten pro Stunde",
+  "termi_werkbank_series_goal": "Reihenziel",
   "termi_werkbank_field_topic": "Thema",
   "termi_werkbank_field_profile": "Lerngruppe",
   "termi_werkbank_field_licence": "Lizenz",

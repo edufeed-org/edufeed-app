@@ -68,7 +68,7 @@ ROOT="$(git rev-parse --show-toplevel)"
 cd "$ROOT"
 mkdir -p scratch
 
-FAMILY="q20,q20-b,q20-c,q20-d,q20-e,q20-f"
+FAMILY="q20,q20-b,q20-b2,q20-c,q20-d,q20-e,q20-f"
 OUT_FILES=()
 
 for MODEL in "${MODELS[@]}"; do
