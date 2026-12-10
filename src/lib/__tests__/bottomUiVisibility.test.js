@@ -2,7 +2,7 @@
  * @vitest-environment node
  */
 import { describe, it, expect } from 'vitest';
-import { hasStaticOwnBottomUI } from '../helpers/bottomUiVisibility.js';
+import { hasStaticOwnBottomUI, isGuestCallLanding } from '../helpers/bottomUiVisibility.js';
 
 describe('hasStaticOwnBottomUI', () => {
   it('hides on /create/ wizard routes', () => {
@@ -73,5 +73,27 @@ describe('mobileDockVisible', () => {
     expect(
       mobileDockVisible({ ...on, pageOwnsBottomUI: true, pathname: '/c/messages', viewParam: null })
     ).toBe(false);
+  });
+});
+
+describe('isGuestCallLanding', () => {
+  const path = '/call/groups.example%27g1';
+
+  it('hides the app chrome for a visitor without an account', () => {
+    expect(isGuestCallLanding({ pathname: path, hasUser: false, isGuest: false })).toBe(true);
+  });
+
+  it('hides it for a call guest (a name-only account made by the link)', () => {
+    expect(isGuestCallLanding({ pathname: path, hasUser: true, isGuest: true })).toBe(true);
+  });
+
+  it('keeps the app chrome for a logged-in account', () => {
+    expect(isGuestCallLanding({ pathname: path, hasUser: true, isGuest: false })).toBe(false);
+  });
+
+  it('is never true off the call route', () => {
+    expect(isGuestCallLanding({ pathname: '/c/inbox', hasUser: false, isGuest: false })).toBe(
+      false
+    );
   });
 });

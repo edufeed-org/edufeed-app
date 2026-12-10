@@ -42,7 +42,12 @@
   } from '$lib/helpers/geo-server-content.js';
   import { resolve } from '$app/paths';
   import { recordNavigation } from '$lib/helpers/navigationHistory.js';
-  import { hasStaticOwnBottomUI, mobileDockVisible } from '$lib/helpers/bottomUiVisibility.js';
+  import {
+    hasStaticOwnBottomUI,
+    isGuestCallLanding,
+    mobileDockVisible
+  } from '$lib/helpers/bottomUiVisibility.js';
+  import { isCallGuest } from '$lib/groups/guest-flag.js';
   import { page, navigating } from '$app/stores';
   import { onMount, setContext } from 'svelte';
   import { hexToNpub } from '$lib/helpers/nostrUtils.js';
@@ -128,8 +133,16 @@
   );
   let isDashboardActive = $derived(isOnCommunityRoutes && !currentCommunityPubkey);
   let isInsideCommunity = $derived(isOnCommunityRoutes && !!currentCommunityPubkey);
-  // Guest link landing page: the guest sees the call, not the app's navigation.
-  let isCallLanding = $derived($page.url.pathname.startsWith('/call/'));
+  // Guest link landing page: the guest sees the call, not the app's
+  // navigation. A logged-in account keeps it, as in a call joined in the app.
+  let isCallLanding = $derived.by(() => {
+    const user = getActiveUser();
+    return isGuestCallLanding({
+      pathname: $page.url.pathname,
+      hasUser: !!user,
+      isGuest: !!user && isCallGuest(user.pubkey)
+    });
+  });
   let showDashboardNav = $derived(!!getActiveUser() && !isInsideCommunity && !isCallLanding);
   // Where the page renders its own channel column (a NIP-29 host's
   // HostChannelSidebar, or a standalone private area's rail), the app's

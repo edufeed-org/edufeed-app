@@ -43,3 +43,16 @@ export function mobileDockVisible({ hasUser, pathname, viewParam, pageOwnsBottom
   if (hasStaticOwnBottomUI({ pathname, viewParam })) return false;
   return !pageOwnsBottomUI;
 }
+
+/**
+ * Whether `/call/<pointer>` is shown as the bare guest landing page (no
+ * community sidebar, no dashboard nav). Only for a visitor without an
+ * account and for a call guest; a logged-in account keeps the app chrome,
+ * as when the call was joined from inside the app.
+ *
+ * @param {{ pathname: string, hasUser: boolean, isGuest: boolean }} args
+ * @returns {boolean}
+ */
+export function isGuestCallLanding({ pathname, hasUser, isGuest }) {
+  return pathname.startsWith('/call/') && (!hasUser || isGuest);
+}

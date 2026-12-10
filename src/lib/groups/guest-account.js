@@ -9,9 +9,10 @@ import { eventStore } from '$lib/stores/nostr-infrastructure.svelte';
 import { publishEvent } from '$lib/services/publish-service.js';
 import { buildSignedDefaultRelayList } from '$lib/services/relay-list-backfill.js';
 import { generateSignupKeypair } from '$lib/helpers/signupKeypair.js';
+import { GUEST_FLAG, isCallGuest } from './guest-flag.js';
 
-/** @param {string} pk */
-const GUEST_FLAG = (pk) => `call-guest:${pk}`;
+export { isCallGuest };
+
 /** @param {string} pk */
 const SIGNUP_FLAG = (pk) => `signed-up-here:${pk}`;
 
@@ -55,10 +56,12 @@ export async function createGuestAccount(name) {
   });
 
   const account = new SimpleAccount(publicKey, signer);
-  manager.addAccount(account);
-  manager.setActive(account);
+  // Flags first: the root layout reads the guest flag the moment the account
+  // becomes active (isCallGuest is a plain storage read, not reactive).
   setFlag(SIGNUP_FLAG(publicKey), '1');
   setFlag(GUEST_FLAG(publicKey), '1');
+  manager.addAccount(account);
+  manager.setActive(account);
 
   eventStore.add(kind0);
   publishEvent(kind0).catch((err) => console.warn('guest kind 0 publish failed:', err));
@@ -68,15 +71,6 @@ export async function createGuestAccount(name) {
     publishEvent(relayList).catch((err) => console.warn('guest kind 10002 publish failed:', err));
   }
   return { pubkey: publicKey, signer };
-}
-
-/** @param {string} pubkey */
-export function isCallGuest(pubkey) {
-  try {
-    return !!pubkey && localStorage.getItem(GUEST_FLAG(pubkey)) === '1';
-  } catch {
-    return false;
-  }
 }
 
 /** "Vergessen": log out and drop the key from this browser. @param {string} pubkey */
