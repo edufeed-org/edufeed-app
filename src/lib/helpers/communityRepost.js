@@ -87,6 +87,26 @@ export function isDeletedEvent(event) {
  */
 export async function createCommunityReposts(event, communityPubkeys, signer) {
   if (!communityPubkeys.length) return true;
+  return share(event, communityPubkeys, signer);
+}
+
+/**
+ * Plain NIP-18 repost to the user's own followers, no community.
+ * @param {any} event
+ * @param {any} signer
+ * @returns {Promise<boolean>} false when the target has been deleted
+ */
+export async function createRepost(event, signer) {
+  return share(event, [], signer);
+}
+
+/**
+ * @param {any} event
+ * @param {string[]} communityPubkeys - empty = plain repost
+ * @param {any} signer
+ * @returns {Promise<boolean>}
+ */
+async function share(event, communityPubkeys, signer) {
   // Checked here rather than only in the dialog so every caller is covered.
   if (isDeletedEvent(event)) return false;
 
@@ -108,6 +128,11 @@ export async function createCommunityReposts(event, communityPubkeys, signer) {
   const signedEvent = await signer.signEvent(template);
 
   // Optimistic publish: adds to EventStore immediately, publishes in background
+  // A plain repost goes to the reposted author's read relays instead.
+  if (!communityPubkeys.length) {
+    publishEventOptimistic(signedEvent, [event.pubkey]);
+    return true;
+  }
   publishEventOptimistic(signedEvent, communityPubkeys, {
     additionalRelays: await repostTargetRelays(event, communityPubkeys)
   });

@@ -141,8 +141,9 @@
           initialName: props?.initialName ?? ''
         };
       case 'createPoll':
-      case 'createNote':
         return { communityPubkey };
+      case 'createNote':
+        return { communityPubkey, quote: props?.quote };
       case 'resourceVariantPicker':
         return {
           open: true,

@@ -6,7 +6,8 @@
 <script>
   import { tick } from 'svelte';
   import { NoteFactory } from 'applesauce-common/factories';
-  import { getDisplayName } from 'applesauce-core/helpers';
+  import { getDisplayName, getSeenRelays } from 'applesauce-core/helpers';
+  import { nip19 } from 'nostr-tools';
   import { modalStore } from '$lib/stores/modal.svelte.js';
   import { finalizeDraft } from '$lib/helpers/event-factory.js';
   import { publishEvent } from '$lib/services/publish-service.js';
@@ -33,13 +34,15 @@
   /**
    * @typedef {Object} Props
    * @property {string} [communityPubkey]
+   * @property {any} [quote] - a note to quote: its address is prefilled below the cursor
    */
   /** @type {Props} */
-  let { communityPubkey = '' } = $props();
+  let { communityPubkey = '', quote = undefined } = $props();
 
   const getActiveUser = useActiveUser();
 
-  let content = $state('');
+  // svelte-ignore state_referenced_locally
+  let content = $state(quote ? `\n\nnostr:${quoteAddress(quote)}` : '');
   /** @type {'write' | 'preview'} */
   let activeTab = $state('write');
   let isSubmitting = $state(false);
@@ -74,6 +77,12 @@
     imageCaret = undefined;
     await tick(); // let the license dialog finish closing before the remount
     imageFieldKey++;
+  }
+
+  /** @param {any} event */
+  function quoteAddress(event) {
+    const relays = Array.from(getSeenRelays(event) ?? []).slice(0, 3);
+    return nip19.neventEncode({ id: event.id, relays, author: event.pubkey, kind: event.kind });
   }
 
   const canSubmit = $derived(content.trim().length > 0 && !isSubmitting);
@@ -123,6 +132,8 @@
 
       // NoteFactory doesn't add h-tags; append for community targeting.
       if (communityPubkey) draft.tags.push(['h', communityPubkey]);
+      // NoteFactory writes the q tag from the address; the p tag notifies the quoted author.
+      if (quote && content.includes(quoteAddress(quote))) draft.tags.push(['p', quote.pubkey]);
       if (isProtected) draft.tags.push(['-']);
 
       const signed = await activeUser.signer.signEvent(draft);

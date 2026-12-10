@@ -108,12 +108,13 @@
 
       // Publish optimistically in background (returns immediately).
       // Tag the relevant author so the post reaches their read relays:
-      // root event author for event-rooted threads, parent comment author for
-      // replies in URL-rooted threads (no root event to tag).
+      // the root event's author and the author of the comment replied to.
       // Mentioned users (p tags from nostr:npub references) are added once.
       const taggedPubkeys = [];
       if (rootEvent?.pubkey) taggedPubkeys.push(rootEvent.pubkey);
-      if (!rootEvent && parentItem?.pubkey) taggedPubkeys.push(parentItem.pubkey);
+      if (parentItem?.pubkey && !taggedPubkeys.includes(parentItem.pubkey)) {
+        taggedPubkeys.push(parentItem.pubkey);
+      }
       for (const pubkey of pTagPubkeys(signedEvent)) {
         if (!taggedPubkeys.includes(pubkey)) taggedPubkeys.push(pubkey);
       }
