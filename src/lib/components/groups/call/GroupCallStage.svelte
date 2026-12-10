@@ -119,9 +119,11 @@
     ClockIcon,
     CallEndIcon,
     CloseIcon,
-    ChannelsIcon
+    ChannelsIcon,
+    CollapseIcon
   } from '$lib/components/icons';
   import { createCallIdle } from '$lib/groups/call-idle.svelte.js';
+  import { toggleFullscreen, isFullscreenOf } from '$lib/groups/fullscreen.js';
   import ParticipantTile from './ParticipantTile.svelte';
   import CallHostActions from './CallHostActions.svelte';
   import ScreenShareTile from './ScreenShareTile.svelte';
@@ -256,6 +258,7 @@
   // The parent asks "Anruf verlassen?" first (leaveGroupCallWithConfirm),
   // which also plays the leave cue once confirmed.
   function handleLeave() {
+    leaveFullscreen(); // the dialog lives outside the full-screen box
     onLeave();
   }
 
@@ -673,6 +676,50 @@
   );
   const spotlight = $derived(slotItems.length > 0);
 
+  // --- Full screen: one tile big, the chrome stays. Full screen takes the
+  // box the host shares with its chat ([data-call-fullscreen]; the stage
+  // itself in the pop-out), not the tile: a tile alone left no way to
+  // unmute (issue 98780ca9). The dock steps back when idle as always.
+  /** @type {string | null} */
+  let fullscreenKey = $state(null);
+  let inFullscreen = $state(false);
+  /** @type {Element | undefined} */
+  let fullscreenBox;
+  $effect(() => {
+    const node = rootEl;
+    if (!node) return;
+    const box = node.closest('[data-call-fullscreen]') ?? node;
+    const doc = node.ownerDocument;
+    fullscreenBox = box;
+    const onChange = () => {
+      inFullscreen = isFullscreenOf(box);
+      if (!inFullscreen) fullscreenKey = null;
+    };
+    doc.addEventListener('fullscreenchange', onChange);
+    return () => {
+      doc.removeEventListener('fullscreenchange', onChange);
+      if (isFullscreenOf(box)) toggleFullscreen(box);
+    };
+  });
+  function leaveFullscreen() {
+    if (isFullscreenOf(fullscreenBox)) toggleFullscreen(fullscreenBox);
+  }
+  /** @param {string} key */
+  function toggleTileFullscreen(key) {
+    if (!isFullscreenOf(fullscreenBox)) {
+      fullscreenKey = key;
+      toggleFullscreen(fullscreenBox);
+    } else if (fullscreenKey === key) leaveFullscreen();
+    else fullscreenKey = key;
+  }
+  const fullscreenItem = $derived(
+    inFullscreen && fullscreenKey ? itemsByKey.get(fullscreenKey) : undefined
+  );
+  // The tile left the call (a share stopped): nothing to show big.
+  $effect(() => {
+    if (inFullscreen && fullscreenKey && !itemsByKey.has(fullscreenKey)) leaveFullscreen();
+  });
+
   // --- Grid pages: at most `tileCap` tiles at once; the rest wait on the
   // next pages. Tiles off the page are not rendered at all, so no video
   // element asks for their stream (adaptive stream drops it); their audio
@@ -1055,6 +1102,8 @@
       pinned={pins.includes(it.key)}
       onTogglePin={() => togglePin(it.key)}
       onStop={onToggleScreenShare}
+      fullscreen={fullscreenItem?.key === it.key}
+      onToggleFullscreen={() => toggleTileFullscreen(it.key)}
       {compact}
     />
   {:else}
@@ -1074,6 +1123,8 @@
       onVolumeChange={it.isLocal ? undefined : (/** @type {number} */ v) => changeVolume(pk, v)}
       pinned={pins.includes(it.key)}
       onTogglePin={() => togglePin(it.key)}
+      fullscreen={fullscreenItem?.key === it.key}
+      onToggleFullscreen={() => toggleTileFullscreen(it.key)}
       {compact}
       onPrivateMessage={onShowChat && !it.isLocal ? writePrivately : undefined}
     />
@@ -1137,13 +1188,21 @@
       on a narrow stage, where the dock wraps). -->
     <div class="flex min-h-0 min-w-0 flex-1 flex-row">
       <div
-        class="min-h-0 min-w-0 flex-1 flex-col px-3 pb-28 @xl:pb-20 {participantsOpen
-          ? 'hidden @2xl:flex'
-          : 'flex'}"
-        style:padding-top="{tilesTopPadding}px"
+        class="min-h-0 min-w-0 flex-1 flex-col {fullscreenItem
+          ? ''
+          : 'px-3 pb-28 @xl:pb-20'} {participantsOpen ? 'hidden @2xl:flex' : 'flex'}"
+        style:padding-top="{fullscreenItem ? 0 : tilesTopPadding}px"
         data-testid="group-call-tiles"
       >
-        {#if spotlight}
+        {#if fullscreenItem}
+          <!-- Full screen: the one tile edge to edge, the chrome floats on it. -->
+          <div
+            class="relative min-h-0 min-w-0 flex-1"
+            data-testid={`call-item-${fullscreenItem.key}`}
+          >
+            {@render item(fullscreenItem, false)}
+          </div>
+        {:else if spotlight}
           <div
             class="flex min-h-0 min-w-0 flex-1 flex-col gap-2"
             data-testid="group-call-spotlight"
@@ -2003,6 +2062,20 @@
         </div>
       {/if}
 
+      <!-- Full screen: the way out sits here, because the tile's own button
+        can lie under the title row or this dock (the tile runs edge to edge). -->
+      {#if fullscreenItem}
+        <button
+          class="btn btn-circle btn-ghost"
+          title={m.groups_call_exit_fullscreen()}
+          aria-label={m.groups_call_exit_fullscreen()}
+          onclick={leaveFullscreen}
+          data-testid="group-call-exit-fullscreen"
+        >
+          <CollapseIcon class_="w-5 h-5" title="" />
+        </button>
+      {/if}
+
       <!-- The rare actions: invite guests, move the call to its own window
         (or back). One menu, so the dock stays a single row of circles. On a
         narrow stage (below @2xl) it also carries the device menus whose
@@ -2064,6 +2137,7 @@
                   data-testid="group-call-invite"
                   onclick={() => {
                     openMenu = null;
+                    leaveFullscreen(); // the dialog lives outside the box
                     onInvite();
                   }}
                 >

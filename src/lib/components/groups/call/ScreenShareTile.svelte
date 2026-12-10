@@ -1,10 +1,10 @@
 <!--
   ScreenShareTile — one screen share on the call stage: the video, who is
-  sharing, and pin / full-screen / stop controls.
+  sharing, and pin / full-screen / stop controls. Full screen is the stage's
+  to do (the dock must stay): the tile shows the state and asks.
 -->
 <script>
   import { PinIcon, ExpandIcon, CollapseIcon } from '$lib/components/icons';
-  import { toggleFullscreen, isFullscreenOf } from '$lib/groups/fullscreen.js';
   import * as m from '$lib/paraglide/messages';
 
   /**
@@ -15,6 +15,8 @@
    *   pinned?: boolean,
    *   onTogglePin?: () => void,
    *   onStop?: () => void,
+   *   fullscreen?: boolean,
+   *   onToggleFullscreen?: () => void,
    *   compact?: boolean
    * }}
    */
@@ -25,14 +27,13 @@
     pinned = false,
     onTogglePin = undefined,
     onStop = undefined,
+    fullscreen: isFullscreen = false,
+    onToggleFullscreen = undefined,
     compact = false
   } = $props();
 
   /** @type {HTMLVideoElement | undefined} */
   let videoEl = $state(undefined);
-  /** @type {HTMLDivElement | undefined} */
-  let rootEl = $state(undefined);
-  let isFullscreen = $state(false);
 
   $effect(() => {
     const el = videoEl;
@@ -41,16 +42,9 @@
     t.attach(el);
     return () => t.detach(el);
   });
-
-  function onFullscreenChange() {
-    isFullscreen = isFullscreenOf(rootEl);
-  }
 </script>
 
-<svelte:document onfullscreenchange={onFullscreenChange} />
-
 <div
-  bind:this={rootEl}
   class="group/share relative h-full w-full overflow-hidden rounded-lg bg-black"
   data-testid="call-screen-share"
 >
@@ -75,12 +69,12 @@
             <PinIcon class_="h-3.5 w-3.5" title="" />
           </button>
         {/if}
-        {#if !compact}
+        {#if !compact && onToggleFullscreen}
           <button
             class="btn btn-circle text-white btn-ghost btn-xs"
             aria-label={isFullscreen ? m.groups_call_exit_fullscreen() : m.groups_call_fullscreen()}
             title={isFullscreen ? m.groups_call_exit_fullscreen() : m.groups_call_fullscreen()}
-            onclick={() => toggleFullscreen(rootEl)}
+            onclick={onToggleFullscreen}
           >
             {#if isFullscreen}
               <CollapseIcon class_="h-3.5 w-3.5" title="" />
@@ -88,6 +82,8 @@
               <ExpandIcon class_="h-3.5 w-3.5" title="" />
             {/if}
           </button>
+        {/if}
+        {#if !compact}
           {#if isLocal && onStop}
             <button class="btn btn-sm btn-error" onclick={onStop}>
               {m.groups_call_screen_share_stop()}

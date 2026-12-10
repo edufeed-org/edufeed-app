@@ -616,7 +616,9 @@
       use:callViewOnScreen
     >
       {#if call.phase === 'ready' && CallStage.Component}
-        <div class="flex min-h-0 flex-1 flex-row">
+        <!-- data-call-fullscreen: a tile's full screen takes this box, so the
+          chat opens beside it there too (and needs the page colour). -->
+        <div class="flex min-h-0 flex-1 flex-row bg-base-200" data-call-fullscreen>
           {#if wideScreen || !chatOpen}
             <CallStage.Component
               {title}

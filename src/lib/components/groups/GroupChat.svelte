@@ -2602,11 +2602,13 @@
       <!-- Stage and chat share this box: stacked (one of them hidden), or
            side by side while the chat sits beside the call. -->
       <!-- With the stage on screen the box is the room too, so the chat
-           column floats on it as a paper card. -->
+           column floats on it as a paper card. A tile's full screen takes
+           this box too (data-call-fullscreen), chat included. -->
       <div
         class="flex min-h-0 flex-1 {chatBesideCall ? 'flex-row' : 'flex-col'} {stageOnScreen
           ? 'bg-base-200'
           : ''}"
+        data-call-fullscreen
       >
         {#if showCallHere}
           {#if call.phase === 'ready' && call.token && call.serverUrl}

@@ -1,19 +1,14 @@
 // @ts-nocheck
 /**
  * ScreenShareTile — one screen share on the stage: the video, who shares,
- * pin / full screen / stop. Full screen goes through groups/fullscreen.js,
- * the same path camera tiles use.
+ * pin / full screen / stop. Full screen is the stage's to do (the dock has to
+ * stay on screen): the tile only asks for it.
  *
  * @vitest-environment jsdom
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/svelte';
 
-const fs = vi.hoisted(() => ({ toggleFullscreen: vi.fn(async () => {}) }));
-vi.mock('$lib/groups/fullscreen.js', () => ({
-  toggleFullscreen: fs.toggleFullscreen,
-  isFullscreenOf: () => false
-}));
 function Stub() {}
 vi.mock('$lib/components/icons', () => ({ PinIcon: Stub, ExpandIcon: Stub, CollapseIcon: Stub }));
 vi.mock('$lib/paraglide/messages', () => ({
@@ -42,24 +37,44 @@ describe('ScreenShareTile', () => {
     expect(t.detach).toHaveBeenCalled();
   });
 
-  it('full screen asks for the tile element', async () => {
-    render(ScreenShareTile, { props: { track: track(), label: 'Bea shares' } });
+  it('full screen asks the stage, and the button turns into the way out', async () => {
+    const onToggleFullscreen = vi.fn();
+    const view = render(ScreenShareTile, {
+      props: { track: track(), label: 'Bea shares', onToggleFullscreen }
+    });
     await fireEvent.click(screen.getByRole('button', { name: 'Full screen' }));
-    expect(fs.toggleFullscreen).toHaveBeenCalledWith(screen.getByTestId('call-screen-share'));
+    expect(onToggleFullscreen).toHaveBeenCalledTimes(1);
+    await view.rerender({ fullscreen: true });
+    expect(screen.getByRole('button', { name: 'Exit full screen' })).toBeTruthy();
   });
 
   it('pin and stop are offered as given; compact keeps only the pin (a strip share can come back big)', async () => {
     const onTogglePin = vi.fn();
     const onStop = vi.fn();
     render(ScreenShareTile, {
-      props: { track: track(), label: 'You share', isLocal: true, onTogglePin, onStop }
+      props: {
+        track: track(),
+        label: 'You share',
+        isLocal: true,
+        onTogglePin,
+        onStop,
+        onToggleFullscreen: vi.fn()
+      }
     });
     await fireEvent.click(screen.getByRole('button', { name: 'Pin' }));
     expect(onTogglePin).toHaveBeenCalled();
     await fireEvent.click(screen.getByRole('button', { name: 'Stop sharing' }));
     expect(onStop).toHaveBeenCalled();
     render(ScreenShareTile, {
-      props: { track: track(), label: 'x', compact: true, onTogglePin, onStop, isLocal: true }
+      props: {
+        track: track(),
+        label: 'x',
+        compact: true,
+        onTogglePin,
+        onStop,
+        isLocal: true,
+        onToggleFullscreen: vi.fn()
+      }
     });
     expect(screen.getAllByRole('button', { name: 'Pin' }).length).toBe(2);
     expect(screen.getAllByRole('button', { name: 'Full screen' }).length).toBe(1);

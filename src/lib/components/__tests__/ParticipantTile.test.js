@@ -28,11 +28,6 @@ vi.mock(
 );
 function Stub() {}
 vi.mock('$lib/components/shared/ProfileHoverCardContent.svelte', () => ({ default: Stub }));
-const fs = vi.hoisted(() => ({ toggleFullscreen: vi.fn(async () => {}) }));
-vi.mock('$lib/groups/fullscreen.js', () => ({
-  toggleFullscreen: fs.toggleFullscreen,
-  isFullscreenOf: () => false
-}));
 vi.mock('$lib/paraglide/messages', () => ({
   groups_call_mic_off: () => 'Microphone off',
   groups_call_hand_raised: () => 'Hand raised',
@@ -259,20 +254,27 @@ describe('ParticipantTile private message', () => {
 });
 
 // Issue "layouts": full screen for camera tiles, the same path as the
-// screen share tile (groups/fullscreen.js), on the tile itself.
+// screen share tile: the tile asks, the stage does it (the dock stays).
 describe('full screen', () => {
-  it('offers full screen on a normal tile and asks for the tile element', async () => {
-    const { container } = render(ParticipantTile, {
-      props: { participant: fakeParticipant(`${HEX}:x1`), pubkey: HEX }
+  it('offers full screen on a normal tile and asks the stage for it', async () => {
+    const onToggleFullscreen = vi.fn();
+    const view = render(ParticipantTile, {
+      props: { participant: fakeParticipant(`${HEX}:x1`), pubkey: HEX, onToggleFullscreen }
     });
-    const button = screen.getByRole('button', { name: 'Full screen' });
-    await fireEvent.click(button);
-    expect(fs.toggleFullscreen).toHaveBeenCalledWith(container.querySelector('.group\\/tile'));
+    await fireEvent.click(screen.getByRole('button', { name: 'Full screen' }));
+    expect(onToggleFullscreen).toHaveBeenCalledTimes(1);
+    await view.rerender({ fullscreen: true });
+    expect(screen.getByRole('button', { name: 'Exit full screen' })).toBeTruthy();
   });
 
   it('not in the compact strip', () => {
     render(ParticipantTile, {
-      props: { participant: fakeParticipant(`${HEX}:x1`), pubkey: HEX, compact: true }
+      props: {
+        participant: fakeParticipant(`${HEX}:x1`),
+        pubkey: HEX,
+        compact: true,
+        onToggleFullscreen: vi.fn()
+      }
     });
     expect(screen.queryByRole('button', { name: 'Full screen' })).toBeNull();
   });

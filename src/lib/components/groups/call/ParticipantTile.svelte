@@ -28,7 +28,6 @@
     ExpandIcon,
     CollapseIcon
   } from '$lib/components/icons';
-  import { toggleFullscreen, isFullscreenOf } from '$lib/groups/fullscreen.js';
   import * as m from '$lib/paraglide/messages';
 
   /**
@@ -47,6 +46,8 @@
    *   onVolumeChange?: (volume: number) => void,
    *   pinned?: boolean,
    *   onTogglePin?: () => void,
+   *   fullscreen?: boolean,
+   *   onToggleFullscreen?: () => void,
    *   compact?: boolean,
    *   onPrivateMessage?: (identity: string) => void
    * }}
@@ -66,6 +67,10 @@
     onVolumeChange = undefined,
     pinned = false,
     onTogglePin = undefined,
+    // Full screen is the stage's to do (the dock must stay): the seat shows
+    // the state and asks, the same as the screen share tile.
+    fullscreen: isFullscreen = false,
+    onToggleFullscreen = undefined,
     compact = false,
     /** "Privat schreiben": preselect this person in the call chat (remote tiles only) */
     onPrivateMessage = undefined
@@ -78,13 +83,6 @@
 
   /** @type {HTMLVideoElement | undefined} */
   let videoEl = $state(undefined);
-  /** @type {HTMLDivElement | undefined} */
-  let rootEl = $state(undefined);
-  // Full screen for this seat: the same path as the screen share tile.
-  let isFullscreen = $state(false);
-  function onFullscreenChange() {
-    isFullscreen = isFullscreenOf(rootEl);
-  }
 
   function updateTracks() {
     const cameraPub = participant.getTrackPublication(Track.Source.Camera);
@@ -146,10 +144,7 @@
   const hasVideo = $derived(!!videoTrack && !videoMuted);
 </script>
 
-<svelte:document onfullscreenchange={onFullscreenChange} />
-
 <div
-  bind:this={rootEl}
   class="group/tile relative h-full min-h-0 transition-shadow duration-200"
   class:bg-black={isFullscreen}
   class:ring-2={isSpeaking}
@@ -269,7 +264,7 @@
   </div>
 
   <!-- Hover controls (top left): pin + volume + private message + full screen -->
-  {#if onTogglePin || showVolume || showPrivate || !compact}
+  {#if onTogglePin || showVolume || showPrivate || (!compact && onToggleFullscreen)}
     <div
       class="absolute top-1.5 left-1.5 z-20 flex items-center gap-1 opacity-0 transition-opacity group-focus-within/tile:opacity-100 group-hover/tile:opacity-100"
       class:opacity-100={volumeOpen || pinned}
@@ -308,12 +303,12 @@
           <ChatIcon class_="h-3.5 w-3.5" title="" />
         </button>
       {/if}
-      {#if !compact}
+      {#if !compact && onToggleFullscreen}
         <button
           class="btn btn-circle bg-base-100/80 btn-ghost btn-xs"
           aria-label={isFullscreen ? m.groups_call_exit_fullscreen() : m.groups_call_fullscreen()}
           title={isFullscreen ? m.groups_call_exit_fullscreen() : m.groups_call_fullscreen()}
-          onclick={() => toggleFullscreen(rootEl)}
+          onclick={onToggleFullscreen}
         >
           {#if isFullscreen}
             <CollapseIcon class_="h-3.5 w-3.5" title="" />
