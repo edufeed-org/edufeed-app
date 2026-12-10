@@ -25,6 +25,24 @@ const config = {
     }),
     alias: {
       $paraglide: './src/lib/paraglide'
+    },
+    // Backstop against script injection (stored XSS through event data):
+    // only our own files and SvelteKit's nonced inline scripts run, so an
+    // injected <script>, inline handler or javascript: URL does not. Scripts
+    // only: relays, images and media come from arbitrary hosts by design.
+    csp: {
+      mode: 'auto',
+      directives: {
+        // wasm: the secp256k1 verifier and MediaPipe (call backgrounds)
+        'script-src': ['self', 'wasm-unsafe-eval'],
+        // Svelte's server output puts exactly `this.__e=event` on <img onload/
+        // onerror> to keep an event that fires before hydration; allow that one
+        // string and no other inline handler.
+        'script-src-attr': ['unsafe-hashes', 'sha256-7dQwUgLau1NFCCGjfn9FsYptB6ZtWxJin6VohGIu20I='],
+        'worker-src': ['self', 'blob:'],
+        'object-src': ['none'],
+        'base-uri': ['self']
+      }
     }
   }
 };
