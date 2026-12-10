@@ -81,3 +81,9 @@ export function playScreenShareSound() {
   tone(659, 659, 0.1, 0.11, 0.09);
   tone(784, 784, 0.14, 0.22, 0.09);
 }
+
+/** The call timer ran out: two clear high beeps. */
+export function playTimerSound() {
+  tone(880, 880, 0.22, 0, 0.14);
+  tone(880, 880, 0.3, 0.3, 0.14);
+}

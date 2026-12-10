@@ -19,7 +19,8 @@ vi.mock('$lib/services/call-sounds.js', () => ({
   playLeaveSound: vi.fn(),
   playMuteSound: vi.fn(),
   playUnmuteSound: vi.fn(),
-  playScreenShareSound: vi.fn()
+  playScreenShareSound: vi.fn(),
+  playTimerSound: vi.fn()
 }));
 
 vi.mock('livekit-client', () => {
@@ -479,6 +480,80 @@ describe('raise hand + reactions (data messages)', () => {
     expect(svc.getLiveKitState().canSignal).toBe(false);
     await svc.setHandRaised(true);
     expect(rooms[0].localParticipant.publishData).not.toHaveBeenCalled();
+  });
+});
+
+describe('call timer (data messages, host and co-hosts only)', () => {
+  const HOST = JSON.stringify({ host: true });
+  const timer = (/** @type {any} */ from, /** @type {any} */ payload) =>
+    room.emit(RoomEvent.DataReceived, encode(payload), from, undefined, 'edufeed.call');
+  const host = () => ({ ...remote('d'.repeat(64) + ':h'), metadata: HOST });
+
+  it('a host starts a timer: shown locally and sent to the room', async () => {
+    vi.useFakeTimers();
+    room.localParticipant.metadata = HOST;
+    await svc.setCallTimer(300, 'Gruppenarbeit');
+    expect(decode(room.localParticipant.publishData.mock.calls.at(-1)[0])).toEqual({
+      t: 'timer',
+      left: 300_000,
+      label: 'Gruppenarbeit'
+    });
+    expect(svc.getLiveKitState().timer).toEqual({
+      end: Date.now() + 300_000,
+      label: 'Gruppenarbeit'
+    });
+  });
+
+  it('someone without a role cannot start one, and theirs is ignored', async () => {
+    await svc.setCallTimer(300);
+    expect(room.localParticipant.publishData).not.toHaveBeenCalled();
+    timer(remote('b'.repeat(64) + ':x'), { t: 'timer', left: 60_000 });
+    expect(svc.getLiveKitState().timer).toBeNull();
+  });
+
+  it("a host's timer counts from my own clock, plays a cue at zero and then goes away", async () => {
+    vi.useFakeTimers();
+    const sounds = await import('$lib/services/call-sounds.js');
+    sounds.playTimerSound.mockClear();
+    timer(host(), { t: 'timer', left: 60_000, label: 'Pause' });
+    expect(svc.getLiveKitState().timer).toEqual({ end: Date.now() + 60_000, label: 'Pause' });
+    vi.advanceTimersByTime(60_000);
+    expect(sounds.playTimerSound).toHaveBeenCalledTimes(1);
+    expect(svc.getLiveKitState().timer).not.toBeNull();
+    vi.advanceTimersByTime(10_000);
+    expect(svc.getLiveKitState().timer).toBeNull();
+  });
+
+  it('a stop ends it without the cue', async () => {
+    vi.useFakeTimers();
+    const sounds = await import('$lib/services/call-sounds.js');
+    sounds.playTimerSound.mockClear();
+    timer(host(), { t: 'timer', left: 60_000 });
+    timer(host(), { t: 'timer', left: 0 });
+    expect(svc.getLiveKitState().timer).toBeNull();
+    vi.advanceTimersByTime(120_000);
+    expect(sounds.playTimerSound).not.toHaveBeenCalled();
+  });
+
+  it('a host tells a late joiner the time that is left', async () => {
+    vi.useFakeTimers();
+    room.localParticipant.metadata = HOST;
+    await svc.setCallTimer(300, 'Pause');
+    vi.advanceTimersByTime(100_000);
+    room.localParticipant.publishData.mockClear();
+    const late = remote('c'.repeat(64) + ':x1');
+    room.emit(RoomEvent.ParticipantConnected, late);
+    const sent = room.localParticipant.publishData.mock.calls.find(
+      ([b]) => decode(b).t === 'timer'
+    );
+    expect(decode(sent[0])).toEqual({ t: 'timer', left: 200_000, label: 'Pause' });
+    expect(sent[1].destinationIdentities).toEqual([late.identity]);
+  });
+
+  it('leaving the room drops the timer', async () => {
+    timer(host(), { t: 'timer', left: 60_000 });
+    await svc.disconnectFromRoom();
+    expect(svc.getLiveKitState().timer).toBeNull();
   });
 });
 

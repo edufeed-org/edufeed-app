@@ -30,6 +30,7 @@ const { lk, svc, media, bg } = vi.hoisted(() => ({
     remoteParticipants: [],
     mutedIdentities: new Set(),
     raisedHands: new Set(),
+    timer: null,
     reactions: [],
     room: null,
     speakingParticipantIds: new Set(),
@@ -45,6 +46,7 @@ const { lk, svc, media, bg } = vi.hoisted(() => ({
     connectToRoom: vi.fn(),
     disconnectFromRoom: vi.fn(async () => {}),
     setHandRaised: vi.fn(async () => {}),
+    setCallTimer: vi.fn(async () => {}),
     sendReaction: vi.fn(async () => {}),
     setAudioProcessingLive: vi.fn(async () => {}),
     setParticipantVolume: vi.fn((_pk, v) => v),
@@ -82,6 +84,7 @@ vi.mock('$lib/services/livekit-connection.svelte.js', () => ({
   setAudioProcessingLive: svc.setAudioProcessingLive,
   canSelectSpeaker: svc.canSelectSpeaker,
   setHandRaised: svc.setHandRaised,
+  setCallTimer: svc.setCallTimer,
   sendReaction: svc.sendReaction,
   setCameraBackground: (...a) => svc.setCameraBackground(...a),
   getLiveKitState: () => lk
@@ -315,6 +318,8 @@ vi.mock('$lib/paraglide/messages', () => ({
   groups_call_breakout_running_badge: () => 'Session running',
   groups_call_breakout_in_room: (p) => `Room ${p.n}`,
   groups_call_breakout_time_left: (p) => `${p.time} left`,
+  groups_call_timer_open: () => 'Set a timer',
+  groups_call_timer_done: () => 'Time is up',
   groups_call_breakout_back_to_main: () => 'Back to the main room',
   groups_call_breakout_in_main_count: (p) => `${p.n} in the main room`,
   groups_call_breakout_fetch_here: () => 'Bring here',
@@ -367,6 +372,7 @@ beforeEach(() => {
     localParticipant: { identity: `${'a'.repeat(64)}:me`, getTrackPublication: () => undefined },
     remoteParticipants: [],
     raisedHands: new Set(),
+    timer: null,
     reactions: []
   });
 });
@@ -1702,6 +1708,24 @@ describe('host role', () => {
     const cohost = screen.getByTestId('group-call-my-role');
     expect(cohost.textContent.trim()).toBe('Co-host');
     expect(cohost.getAttribute('title')).toBe('You are a co-host');
+  });
+
+  it('everyone sees the running timer; only a host or co-host gets the clock to set one', () => {
+    lk.timer = { end: Date.now() + 90_000, label: 'Pause' };
+    const { unmount } = render(GroupCallStage, { props: baseProps });
+    const pill = screen.getByTestId('group-call-timer');
+    expect(pill.tagName).toBe('DIV');
+    expect(pill.textContent.replace(/\s+/g, ' ').trim()).toMatch(/^Pause · 1:(30|29)$/);
+    expect(screen.queryByTestId('group-call-timer-open')).toBeNull();
+    unmount();
+
+    asHost();
+    lk.timer = { end: Date.now() - 1000, label: '' };
+    render(GroupCallStage, { props: baseProps });
+    expect(screen.getByTestId('group-call-timer-open')).toBeTruthy();
+    const mine = screen.getByTestId('group-call-timer');
+    expect(mine.tagName).toBe('BUTTON');
+    expect(mine.textContent.trim()).toBe('Time is up');
   });
 
   it("hands tiles and rows the role read from each seat's metadata", async () => {

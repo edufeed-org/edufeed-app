@@ -28,10 +28,12 @@ import {
   playLeaveSound,
   playMuteSound,
   playScreenShareSound,
+  playTimerSound,
   playUnmuteSound
 } from './call-sounds.js';
 import { withHand, handQueue } from '$lib/groups/call-tile-order.js';
 import { reactionPayload, parseReactionPayload } from '$lib/groups/call-reactions.js';
+import { timerPayload, parseTimerPayload } from '$lib/groups/call-timer.js';
 import { isGuestParticipant, participantCallRole } from '$lib/groups/livekit.js';
 import { safeCallFileType } from '$lib/groups/call-files.js';
 import {
@@ -482,6 +484,42 @@ function applyHand(identity, raised, at) {
   raisedHands = new Set(handQueue(handTimes));
 }
 
+/**
+ * The phase timer a host started (groups/call-timer.js): `end` on this
+ * client's clock. Stays TIMER_DONE_MS past zero so "time is up" can show.
+ * @type {{ end: number, label: string } | null}
+ */
+let callTimer = $state.raw(null);
+/** @type {ReturnType<typeof setTimeout> | undefined} */
+let timerTimeout;
+const TIMER_DONE_MS = 10_000;
+
+/** @param {number} left ms, 0 clears @param {string} [label] */
+function applyTimer(left, label = '') {
+  clearTimeout(timerTimeout);
+  if (left <= 0) {
+    callTimer = null;
+    return;
+  }
+  callTimer = { end: Date.now() + left, label };
+  timerTimeout = setTimeout(() => {
+    playTimerSound();
+    timerTimeout = setTimeout(() => (callTimer = null), TIMER_DONE_MS);
+  }, left);
+}
+
+/**
+ * Host or co-host starts a timer for everyone in the room (0 stops it).
+ * @param {number} seconds @param {string} [label] phase name
+ */
+export async function setCallTimer(seconds, label) {
+  if (!room || !canSignal || !participantCallRole(room.localParticipant)) return;
+  const payload = timerPayload(Math.round(seconds * 1000), label);
+  if (!payload) return;
+  applyTimer(payload.left, payload.label);
+  await publishSignal(payload);
+}
+
 function clearHands() {
   handRaised = false;
   myHandAt = 0;
@@ -874,6 +912,9 @@ function handleSignal(payload, participant, _kind, topic) {
       myHandAt = 0;
     }
     applyHand(msg.id, false, 0);
+  } else if (msg?.t === 'timer') {
+    const timer = participantCallRole(participant) ? parseTimerPayload(msg) : null;
+    if (timer) applyTimer(timer.left, timer.label);
   } else if (msg?.t === 'react') {
     const reaction = parseReactionPayload(msg);
     if (reaction) addReaction(participant.identity, reaction.emoji, reaction.nonce, reaction.url);
@@ -1123,6 +1164,12 @@ export async function connectToRoom(token, url, opts = {}) {
       }
       // ... and the chat so far, as far as it is mine to tell.
       if (participant?.identity) replayOwnChat(participant.identity);
+      // ... and a running timer, from every seat whose word on it counts.
+      const left = callTimer ? callTimer.end - Date.now() : 0;
+      if (left > 0 && participant?.identity && participantCallRole(newRoom.localParticipant)) {
+        const payload = timerPayload(left, callTimer?.label);
+        if (payload) publishSignal(payload, [participant.identity]);
+      }
       updateParticipants();
       recomputeMuted();
       if (participant?.identity && room === newRoom) participantJoinedListener?.(participant);
@@ -1287,6 +1334,7 @@ function dropDeadRoom() {
   canPublish = false;
   canSignal = false;
   clearHands();
+  applyTimer(0);
   mutedIdentities = new Set();
   reactions = [];
   speakingParticipantIds = new SvelteSet();
@@ -1324,6 +1372,7 @@ export async function disconnectFromRoom(opts = {}) {
   canPublish = true;
   canSignal = true;
   clearHands();
+  applyTimer(0);
   // eslint-disable-next-line svelte/prefer-svelte-reactivity -- built fresh, then assigned whole to a $state.raw
   mutedIdentities = new Set();
   reactions = [];
@@ -1436,7 +1485,7 @@ export async function toggleScreenShare() {
 
 /**
  * Get reactive connection state.
- * @returns {{ isConnected: boolean, isConnecting: boolean, isMuted: boolean, isCameraOff: boolean, isScreenSharing: boolean, screenShareAudioMissing: boolean, canPublish: boolean, canSignal: boolean, connectionState: 'connected' | 'reconnecting' | 'disconnected', joinedAt: number, disconnectReason: import('livekit-client').DisconnectReason | null, mutedIdentities: Set<string>, raisedHands: Set<string>, reactions: Array<{id: string, identity: string, emoji: string, url?: string}>, callChat: CallChatMessage[], localParticipant: import('livekit-client').LocalParticipant | null, remoteParticipants: import('livekit-client').RemoteParticipant[], participantMetadataVersion: number, room: Room | null, speakingParticipantIds: Set<string>, audioInputDevices: MediaDeviceInfo[], activeAudioDeviceId: string, audioOutputDevices: MediaDeviceInfo[], activeAudioOutputDeviceId: string, videoInputDevices: MediaDeviceInfo[], activeVideoDeviceId: string, backgroundEffect: string }}
+ * @returns {{ isConnected: boolean, isConnecting: boolean, isMuted: boolean, isCameraOff: boolean, isScreenSharing: boolean, screenShareAudioMissing: boolean, canPublish: boolean, canSignal: boolean, connectionState: 'connected' | 'reconnecting' | 'disconnected', joinedAt: number, disconnectReason: import('livekit-client').DisconnectReason | null, mutedIdentities: Set<string>, raisedHands: Set<string>, timer: {end: number, label: string} | null, reactions: Array<{id: string, identity: string, emoji: string, url?: string}>, callChat: CallChatMessage[], localParticipant: import('livekit-client').LocalParticipant | null, remoteParticipants: import('livekit-client').RemoteParticipant[], participantMetadataVersion: number, room: Room | null, speakingParticipantIds: Set<string>, audioInputDevices: MediaDeviceInfo[], activeAudioDeviceId: string, audioOutputDevices: MediaDeviceInfo[], activeAudioOutputDeviceId: string, videoInputDevices: MediaDeviceInfo[], activeVideoDeviceId: string, backgroundEffect: string }}
  */
 export function getLiveKitState() {
   return {
@@ -1483,6 +1532,9 @@ export function getLiveKitState() {
     },
     get reactions() {
       return reactions;
+    },
+    get timer() {
+      return callTimer;
     },
     get callChat() {
       return callChat;
