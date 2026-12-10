@@ -220,14 +220,14 @@ export async function getPublishRelays(authorPubkey, taggedPubkeys = []) {
   const authorRelays = await getWriteRelays(authorPubkey);
   authorRelays.forEach((r) => relaySet.add(r));
 
-  // Add each tagged user's read relays (limit to 2 per user to avoid too many)
+  // Tagged users' read relays: two reachable ones per user, shared ones first
   if (taggedPubkeys.length > 0) {
-    await Promise.all(
-      taggedPubkeys.map(async (pubkey) => {
-        const readRelays = await getReadRelays(pubkey);
-        readRelays.slice(0, 2).forEach((r) => relaySet.add(r));
-      })
+    const users = await Promise.all(
+      taggedPubkeys.map(async (pubkey) => ({ pubkey, relays: await getReadRelays(pubkey) }))
     );
+    // loaded on use: keeps the pool's liveness tracker out of this module's static graph
+    const { selectRelaysForUsers } = await import('$lib/helpers/inbox-relay-selection.js');
+    selectRelaysForUsers(users).forEach((r) => relaySet.add(r));
   }
 
   return Array.from(relaySet);

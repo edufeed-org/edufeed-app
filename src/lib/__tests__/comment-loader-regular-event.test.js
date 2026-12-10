@@ -17,6 +17,10 @@ vi.mock('applesauce-core/helpers', () => ({
 vi.mock('$lib/services/relay-service.svelte.js', () => ({
   fetchRelayList: vi.fn(async () => null)
 }));
+vi.mock('$lib/stores/relay-liveness.js', () => ({
+  relayLiveness: null,
+  skipParkedRelays: (/** @type {any} */ _l, /** @type {string[]} */ relays) => relays
+}));
 vi.mock('$lib/stores/nostr-infrastructure.svelte', () => ({
   eventStore: {}
 }));
@@ -194,6 +198,29 @@ describe('createCommentLoaderForEvent', () => {
     );
     expect(authorCall[0]).toEqual(['wss://inbox.author/', 'wss://outbox.author/']);
     expect(authorCall[1]['#A']).toEqual(['30023:author8:x']);
+  });
+
+  it("then asks the commenters' own relays, never the root author's again", async () => {
+    vi.mocked(fetchEvents).mockClear();
+    vi.mocked(fetchRelayList).mockImplementation(async (/** @type {string} */ pubkey) =>
+      pubkey === 'commenter1'
+        ? { readRelays: ['wss://inbox.commenter'], writeRelays: ['wss://relay.example.com'] }
+        : null
+    );
+    vi.mocked(fetchEvents).mockImplementationOnce(
+      () =>
+        /** @type {any} */ (of({ id: 'c1', pubkey: 'commenter1' }, { id: 'c2', pubkey: 'author9' }))
+    );
+    const event = { id: 'note9', kind: 11, pubkey: 'author9', tags: [] };
+
+    await lastValueFrom(createCommentLoaderForEvent(event), { defaultValue: undefined });
+
+    expect(fetchRelayList).toHaveBeenCalledWith('commenter1');
+    const last = /** @type {any} */ (fetchEvents).mock.calls.at(-1);
+    expect(last[0]).toEqual(['wss://inbox.commenter/']);
+    expect(last[1]['#E']).toEqual(['note9']);
+    expect(last[2]).toEqual({ cache: false });
+    vi.mocked(fetchRelayList).mockImplementation(async () => null);
   });
 
   it('uses single #E filter for non-kind-1 regular events', () => {
