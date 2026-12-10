@@ -64,6 +64,16 @@ merge commits of the nostr PRs that landed since the previous tag.
 - Termi: clearer line when another model answered; the answered dot on
   phone launchers; curricula with the same title ask for the school type.
 
+### Security
+
+- Only http(s) values from event data become links: the website on a
+  profile, license links on learning resources and in the citation box,
+  source and file of a publication, the source of an image attestation, and
+  the approval URL a bunker sends at login. Anything else shows as text.
+- A Content-Security-Policy for scripts: only the app's own files and
+  SvelteKit's nonced inline scripts run, so an injected script, inline
+  handler or `javascript:` URL does not. Relays, images and media stay open.
+
 ### Deploy notes
 
 - New, optional: `PROFILE_IMAGE_UPLOAD_NSEC` (a dedicated key; its pubkey
@@ -72,6 +82,8 @@ merge commits of the nostr PRs that landed since the previous tag.
   upload log across redeploys; it is the only link between a stored image
   and the account that uploaded it. Unset = behaviour as before.
 - No relay changes.
+- The script policy is new: check the PDF viewer, call backgrounds, webxdc
+  apps, the LiaScript frame and the login flows after the deploy.
 
 ## [0.19.11] - 2026-12-07
 
