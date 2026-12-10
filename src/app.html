@@ -17,7 +17,7 @@
          Mirrors the effectiveTheme derivation in src/lib/stores/app-settings.svelte.js (see $derived).
          Keep both in sync when adding/removing theme families.
          Color mode is fixed to light — dark themes are retired for now. -->
-    <script>
+    <script nonce="%sveltekit.nonce%">
       // Lets CSS tell JavaScript clients apart from crawlers/no-JS readers:
       // the server-rendered #geo-content block is only for the latter.
       document.documentElement.classList.add('js');
