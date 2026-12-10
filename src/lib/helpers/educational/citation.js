@@ -1,3 +1,5 @@
+import { isHttpUrl } from '$lib/helpers/safeUrl.js';
+
 /**
  * TULLU attribution for AMB resources (kind 30142).
  *
@@ -90,7 +92,10 @@ export function buildTulluCitation(input, format = defaultFormat) {
   const html = format({
     title: escapeHtml(title),
     creator: escapeHtml(creator),
-    license: `<a href="${escapeHtml(license.url)}" target="_blank" rel="noopener noreferrer license">${escapeHtml(license.label)}</a>`,
+    // the license id is an untrusted tag value: only http(s) becomes a link
+    license: isHttpUrl(license.url)
+      ? `<a href="${escapeHtml(license.url)}" target="_blank" rel="noopener noreferrer license">${escapeHtml(license.label)}</a>`
+      : escapeHtml(license.label),
     origin: `<a href="${escapeHtml(origin.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(origin.label)}</a>`
   });
 

@@ -38,6 +38,17 @@ describe('buildTulluCitation', () => {
     expect(html).not.toContain('(https://');
   });
 
+  it('never links a license id that is not http(s): the tag value is untrusted', () => {
+    const { html } = buildTulluCitation({
+      title: 'Briefe',
+      creators: ['Jane Doe'],
+      license: { id: 'javascript:alert(1)', label: 'Frei' },
+      origin: ORIGIN
+    });
+    expect(html).not.toContain('javascript:');
+    expect(html).toContain('Frei');
+  });
+
   it('names every creator exactly as given, comma separated', () => {
     const { text } = buildTulluCitation({
       title: 'T',

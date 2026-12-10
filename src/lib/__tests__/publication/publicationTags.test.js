@@ -456,3 +456,29 @@ describe('lesson-series publications', () => {
     expect(parsed.parts).toEqual([]);
   });
 });
+
+describe('parsePublicationEvent — link targets', () => {
+  it('drops a source or file URL that is not http(s): both become hrefs', () => {
+    const parsed = parsePublicationEvent({
+      kind: PUBLICATION_KIND,
+      tags: [
+        ['source', 'javascript:alert(1)'],
+        ['encoding:contentUrl', 'javascript:alert(2)']
+      ]
+    });
+    expect(parsed.url).toBe('');
+    expect(parsed.file).toBeUndefined();
+  });
+
+  it('keeps http(s) source and file URLs', () => {
+    const parsed = parsePublicationEvent({
+      kind: PUBLICATION_KIND,
+      tags: [
+        ['source', 'https://example.org/a'],
+        ['encoding:contentUrl', 'https://example.org/a.pdf']
+      ]
+    });
+    expect(parsed.url).toBe('https://example.org/a');
+    expect(parsed.file?.url).toBe('https://example.org/a.pdf');
+  });
+});

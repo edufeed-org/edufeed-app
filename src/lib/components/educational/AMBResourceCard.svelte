@@ -6,6 +6,7 @@
 <script>
   import { getDisplayName } from 'applesauce-core/helpers';
   import { profileLink } from '$lib/helpers/nostrUtils.js';
+  import { isHttpUrl } from '$lib/helpers/safeUrl.js';
   import { formatCalendarDate } from '$lib/helpers/calendar.js';
   import { nip19 } from 'nostr-tools';
   import { goto } from '$app/navigation';
@@ -527,7 +528,7 @@
         {#if resource.license}
           <!-- eslint-disable svelte/no-navigation-without-resolve -- external: license URL -->
           <a
-            href={resource.license.id}
+            href={isHttpUrl(resource.license.id) ? resource.license.id : undefined}
             target="_blank"
             rel="noopener noreferrer"
             class="badge shrink-0 badge-outline badge-sm"

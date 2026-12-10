@@ -23,6 +23,7 @@ import {
 } from '$lib/helpers/educational/ambTransform.js';
 import { nostrCreditId } from '$lib/helpers/educational/eventTags.js';
 import { normalizeOrcid } from '$lib/helpers/educational/orcid.js';
+import { isHttpUrl } from '$lib/helpers/safeUrl.js';
 import { normalizePubkey } from '$lib/helpers/pubkey.js';
 import { unique } from '$lib/helpers/unique.js';
 import { normalizeDoi } from './doi.js';
@@ -230,7 +231,9 @@ export function parsePublicationEvent(event) {
   const fileUrl = getTagValue(tags, 'encoding:contentUrl');
   /** @type {PublicationFile | undefined} */
   let file;
-  if (fileUrl) {
+  // rendered as hrefs: only http(s) from untrusted tags
+  const source = getTagValue(tags, 'source');
+  if (isHttpUrl(fileUrl)) {
     file = { url: fileUrl };
     const mimeType = getTagValue(tags, 'encoding:encodingFormat');
     if (mimeType) file.mimeType = mimeType;
@@ -248,7 +251,7 @@ export function parsePublicationEvent(event) {
     parts: unique(getTagValues(tags, 'a').filter((a) => a.startsWith('30023:'))),
     abstract: getTagValue(tags, 'summary') || '',
     doi,
-    url: getTagValue(tags, 'source') || '',
+    url: isHttpUrl(source) ? source : '',
     journal: getTagValue(tags, 'published_by') || '',
     datePublished: getTagValue(tags, 'published_on') || '',
     inLanguage: lang,

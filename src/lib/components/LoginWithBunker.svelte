@@ -7,6 +7,7 @@
   import { pool } from '$lib/stores/nostr-infrastructure.svelte';
   import { runtimeConfig } from '$lib/stores/config.svelte.js';
   import { modalStore } from '$lib/stores/modal.svelte.js';
+  import { isHttpUrl } from '$lib/helpers/safeUrl.js';
   import {
     validateBunkerUrl,
     connectWithBunkerUrl,
@@ -260,7 +261,8 @@
   }
 
   function openAuthUrl() {
-    if (authUrl) {
+    // the bunker sends this URL: a javascript: one would run on our origin
+    if (isHttpUrl(authUrl)) {
       window.open(authUrl, '_blank');
     }
   }

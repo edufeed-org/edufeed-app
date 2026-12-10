@@ -2,6 +2,7 @@
   import { topLayerModal } from '$lib/actions/topLayerModal.js';
   import * as m from '$lib/paraglide/messages';
   import { formatLicenseUrl } from '$lib/helpers/educational/licenseLabel.js';
+  import { isHttpUrl } from '$lib/helpers/safeUrl.js';
   import ProfileAvatar from './ProfileAvatar.svelte';
   import { useProfileMap } from '$lib/stores/profile-map.svelte.js';
   import { getDisplayName } from 'applesauce-core/helpers';
@@ -191,8 +192,11 @@
                 {#if source}
                   <div class="break-all">
                     <span class="font-medium">{m.license_modal_source_label()}:</span>
-                    <a href={source} target="_blank" rel="noopener noreferrer" class="link"
-                      >{source}</a
+                    <a
+                      href={isHttpUrl(source) ? source : undefined}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      class="link">{source}</a
                     >
                   </div>
                 {/if}
