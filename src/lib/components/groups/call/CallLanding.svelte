@@ -16,6 +16,12 @@
     GUEST_LATE_S
   } from '$lib/groups/meetings.js';
   import { groupHref } from '$lib/groups/groups.js';
+  import { goto } from '$app/navigation';
+  import { resolve } from '$app/paths';
+  import { resolveChannelHref } from '$lib/groups/group-added.js';
+  import { useJoinedCommunikeyEvents } from '$lib/groups/joined-communikey-events.svelte.js';
+  import { requestJoinOnOpen } from '$lib/groups/call-join-on-open.js';
+  import { useJoinedCommunitiesState } from '$lib/stores/joined-communities-list.svelte.js';
   import { callOriginOf } from '$lib/groups/quick-call.js';
   import { useChannelRosters } from '$lib/groups/channel-rosters.svelte.js';
   import { useChannelMetadata } from '$lib/groups/channel-metadata.svelte.js';
@@ -223,6 +229,35 @@
     if (!quickCall) return pointer ? groupHref(pointer) : '/';
     const peer = pointer ? callOriginOf(pointer) : null;
     return peer ? `/c/messages?to=${peer}` : '/c/messages';
+  });
+  // A member with a guest link gets the app's own call: the channel where
+  // it lives (inside its community when it has one), with the join lobby
+  // opening there — the same as clicking "join" in the app. Not a quick
+  // call (no channel behind it; this page IS its place in the app). A call
+  // already running moves along: the call store owns it, and the channel
+  // shows it. Waits for the pass check: only a link that would let a guest
+  // in right now opens the lobby.
+  const getCommunikeyEvents = useJoinedCommunikeyEvents();
+  const joined = useJoinedCommunitiesState();
+  let sentToChannel = false;
+  $effect(() => {
+    if (sentToChannel || !pointer || !memberHere || wasInCall) return;
+    const key = channelKey(pointer);
+    const metadataEvent = key ? getMetadata().byKey[key] : null;
+    if (!metadataEvent || isStandaloneEphemeral(metadataEvent)) return;
+    if (code && !check) return;
+    // A fresh tab: the community list may still be on its way, and without
+    // it the channel would open on the relay's page, not in its community.
+    if (joined.status() === 'loading') return;
+    const communikeyEvents = getCommunikeyEvents();
+    sentToChannel = true;
+    if (check?.reason === 'ok') requestJoinOnOpen(pointer);
+    goto(
+      resolve(
+        /** @type {any} */ (resolveChannelHref({ pointer, communikeyEvents, metadataEvent }))
+      ),
+      { replaceState: true }
+    );
   });
   let knownName = $state('');
   $effect(() => {

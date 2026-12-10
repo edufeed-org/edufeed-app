@@ -23,6 +23,7 @@
 </script>
 
 <script>
+  import { takeJoinOnOpen } from '$lib/groups/call-join-on-open.js';
   import { goto } from '$app/navigation';
   import { resolve } from '$app/paths';
   import { eventStore, pool } from '$lib/stores/nostr-infrastructure.svelte';
@@ -1198,6 +1199,16 @@
               : m.groups_call_listen_in({ count: callParticipantCount })
             : m.groups_call_start()
   );
+
+  // Sent here from a guest link (CallLanding, a member): open the lobby as
+  // a click on the call button would. Only the copy on screen, and only
+  // once the roster says this account may join.
+  $effect(() => {
+    if (!chatVisible || !avEnabled || !canWrite || !getActiveUser()?.signer) return;
+    untrack(() => {
+      if (takeJoinOnOpen(pointer) && !callLiveHere) startCall();
+    });
+  });
 
   async function toggleCall() {
     if (callLiveHere) {

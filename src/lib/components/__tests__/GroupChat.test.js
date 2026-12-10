@@ -3500,6 +3500,26 @@ describe('GroupChat', () => {
       );
     });
 
+    // A member who came in by a guest link (CallLanding hands over): the
+    // lobby opens as if the call button had been clicked — once.
+    it('opens the join lobby by itself when the guest link page asked for it', async () => {
+      const { requestJoinOnOpen } = await import('$lib/groups/call-join-on-open.js');
+      requestJoinOnOpen(callPointer);
+      render(GroupChat, { props: { pointer: callPointer } });
+      await vi.waitFor(() => expect(joinGroupCallMock).toHaveBeenCalledTimes(1));
+      expect(joinGroupCallMock).toHaveBeenCalledWith(
+        expect.objectContaining({ id: 'callchat', relay: GROUP_RELAY }),
+        expect.objectContaining({ pubkey: ME }),
+        expect.objectContaining({ title: 'Call Chat' })
+      );
+    });
+
+    it('does not join by itself without that request', async () => {
+      render(GroupChat, { props: { pointer: callPointer } });
+      await screen.findByTestId('group-call-join');
+      expect(joinGroupCallMock).not.toHaveBeenCalled();
+    });
+
     // User test 2026-10-13: a second tab of the channel showed only the
     // camera button with "1" — nothing said the "1" was me. The relay's
     // 39004 lists my pubkey: the button says so, and still joins on click

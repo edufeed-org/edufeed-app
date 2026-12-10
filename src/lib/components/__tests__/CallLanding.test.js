@@ -80,6 +80,15 @@ const rosters = { membersByKey: {}, adminsByKey: {}, fetchedKeys: new Set(), ref
 vi.mock('$lib/groups/channel-rosters.svelte.js', () => ({
   useChannelRosters: () => () => rosters
 }));
+const goto = vi.fn();
+vi.mock('$app/navigation', () => ({ goto: (...a) => goto(...a) }));
+vi.mock('$lib/groups/joined-communikey-events.svelte.js', () => ({
+  useJoinedCommunikeyEvents: () => () => []
+}));
+let joinedStatus = 'ready';
+vi.mock('$lib/stores/joined-communities-list.svelte.js', () => ({
+  useJoinedCommunitiesState: () => ({ list: () => [], status: () => joinedStatus })
+}));
 const mockModalStore = { openModal: vi.fn() };
 vi.mock('$lib/stores/modal.svelte.js', () => ({ modalStore: mockModalStore }));
 const getProfile = vi.fn(() => null);
@@ -100,6 +109,8 @@ vi.mock(
 );
 
 const { channelKey } = await import('$lib/groups/community-pointer.js');
+const { groupHref } = await import('$lib/groups/groups.js');
+const { takeJoinOnOpen } = await import('$lib/groups/call-join-on-open.js');
 const { default: CallLanding } = await import('$lib/components/groups/call/CallLanding.svelte');
 const POINTER = { id: 'g1', relay: 'wss://groups.example/' };
 const CODE = 'C'.repeat(22);
@@ -118,6 +129,7 @@ beforeEach(() => {
   metadata.byKey = {};
   registerCallStageView.mockImplementation(() => () => {});
   getProfile.mockReturnValue(null);
+  joinedStatus = 'ready';
   isCallGuest.mockReturnValue(true);
   rosters.membersByKey = {};
   rosters.adminsByKey = {};
@@ -335,6 +347,69 @@ describe('CallLanding', () => {
     expect(view.code).toBeUndefined();
     expect(view.title).toBeDefined();
   });
+  // "The same as in the app": a member's call lives in the channel, so the
+  // link hands over to it and asks for the lobby there.
+  it('a member is sent on to the channel, with the join lobby asked for', async () => {
+    const pubkey = 'b'.repeat(64);
+    activeUser = { pubkey, signer: {} };
+    isCallGuest.mockReturnValue(false);
+    rosters.membersByKey = { [channelKey(POINTER)]: new Set([pubkey]) };
+    metadata.byKey = {
+      [channelKey(POINTER)]: {
+        kind: 39000,
+        tags: [
+          ['d', POINTER.id],
+          ['name', 'Team']
+        ]
+      }
+    };
+    checkCallPass.mockResolvedValue({ valid: true, reason: 'ok', liveCount: 1 });
+    render(CallLanding, { props: { pointer: POINTER } });
+    await vi.waitFor(() => expect(goto).toHaveBeenCalledTimes(1));
+    expect(goto.mock.calls[0][0]).toBe(groupHref(POINTER));
+    expect(goto.mock.calls[0][1]).toEqual({ replaceState: true });
+    expect(takeJoinOnOpen(POINTER)).toBe(true);
+  });
+
+  it('a member with a link that is not open yet goes to the channel without a lobby', async () => {
+    const pubkey = 'b'.repeat(64);
+    activeUser = { pubkey, signer: {} };
+    isCallGuest.mockReturnValue(false);
+    rosters.membersByKey = { [channelKey(POINTER)]: new Set([pubkey]) };
+    metadata.byKey = { [channelKey(POINTER)]: { kind: 39000, tags: [['d', POINTER.id]] } };
+    checkCallPass.mockResolvedValue({ valid: false, reason: 'unknown', liveCount: 0 });
+    render(CallLanding, { props: { pointer: POINTER } });
+    await vi.waitFor(() => expect(goto).toHaveBeenCalledTimes(1));
+    expect(takeJoinOnOpen(POINTER)).toBe(false);
+  });
+
+  it('waits for the community list before it sends a member on', async () => {
+    const pubkey = 'b'.repeat(64);
+    activeUser = { pubkey, signer: {} };
+    isCallGuest.mockReturnValue(false);
+    rosters.membersByKey = { [channelKey(POINTER)]: new Set([pubkey]) };
+    metadata.byKey = { [channelKey(POINTER)]: { kind: 39000, tags: [['d', POINTER.id]] } };
+    checkCallPass.mockResolvedValue({ valid: true, reason: 'ok', liveCount: 1 });
+    joinedStatus = 'loading';
+    render(CallLanding, { props: { pointer: POINTER } });
+    expect(await screen.findByTestId('call-landing-member')).toBeTruthy();
+    expect(goto).not.toHaveBeenCalled();
+  });
+
+  it('a quick call stays on this page, for a member too', async () => {
+    const pubkey = 'b'.repeat(64);
+    activeUser = { pubkey, signer: {} };
+    isCallGuest.mockReturnValue(false);
+    rosters.membersByKey = { [channelKey(POINTER)]: new Set([pubkey]) };
+    metadata.byKey = {
+      [channelKey(POINTER)]: { kind: 39000, tags: [['d', POINTER.id], ['ephemeral']] }
+    };
+    checkCallPass.mockResolvedValue({ valid: true, reason: 'ok', liveCount: 1 });
+    render(CallLanding, { props: { pointer: POINTER } });
+    expect(await screen.findByTestId('call-landing-member')).toBeTruthy();
+    expect(goto).not.toHaveBeenCalled();
+  });
+
   it('a logged-in non-member (roster fetched, not on it) keeps the guest flow', async () => {
     activeUser = { pubkey: 'b'.repeat(64), signer: {} };
     isCallGuest.mockReturnValue(false);
