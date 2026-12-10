@@ -7,6 +7,72 @@ merge commits of the nostr PRs that landed since the previous tag.
 
 ## [Unreleased]
 
+## [0.20.0] - 2026-12-10
+
+### Added
+
+- Notes: the repost button works. It opens a menu with "Repost" (NIP-18) and
+  "Quote" (opens the post composer with the note prefilled), shows how many
+  reposts and quotes a note has and is marked when one is yours. It is on
+  the note card and on the note's own page. The zap button, which did
+  nothing, is gone until zaps exist.
+- Calls: a host or co-host can set a timer for a phase of a meeting (minutes,
+  optional name). Everyone in the room sees the countdown, hears two beeps
+  at zero and sees "Zeit abgelaufen". Not yet: pause, a list of phases,
+  breakout rooms.
+- Profile pictures and banners of accounts that may not upload to the
+  deployment's Blossom server yet go through the app server to that server
+  instead of a public third-party server (off unless configured, see Deploy
+  notes).
+- Termi prepares a calendar event on request: buttons under the answer open
+  the calendar form filled in, or plan it as a call in a community channel.
+  Termi publishes nothing itself.
+- Termi: a planning request in the general chat starts the lesson planner.
+- Termi: the planner states a goal for the whole series before the lesson
+  goals; an answer that asks for "Passt so" offers it as a button.
+- Termi: the launcher shows a dot when an answer finished while the window
+  was closed (desktop and phone).
+- Bookmarks: tags can be set in the bookmark dialog; a PDF behind a download
+  link takes a page reference and the viewer opens at that page.
+
+### Changed
+
+- Privacy text: feedback on Termi answers is also evaluated with an AI
+  assistant (Claude, Anthropic); section 7 and the feedback dialog say so.
+- Events that tag people pick each person's read relays by reach (two per
+  person, shared relays first) and skip relays this device found
+  unreachable, instead of taking the first two of the list.
+
+### Fixed
+
+- A reply to a comment under a note was written as a kind 1111 comment
+  rooted at that comment and never showed in the thread. Replies under a
+  kind 1 note are now kind 1 replies with the note as root; other clients
+  show them too. Replies already published in the old shape stay hidden.
+- Comments are also looked for on the relays of the people who commented,
+  and a reply always goes to the read relays of the comment's author.
+- Calls: full screen keeps the dock, the chat and the participant list, so
+  you can unmute or leave without leaving full screen.
+- Calls: a logged-in account that opens a guest link keeps the app around
+  the call; a member of the channel is sent to the channel.
+- A tab left open across a deploy offers the reload during a call once a
+  part of the app failed to load (the chat panel in a call did not open).
+- Badges with long text wrap inside their border.
+- Bookmarks: a bookmark is found under its real URL (the three-dot menu is
+  back), large PDFs open in the viewer, relative links and images of a
+  reader article point at the source site.
+- Termi: clearer line when another model answered; the answered dot on
+  phone launchers; curricula with the same title ask for the school type.
+
+### Deploy notes
+
+- New, optional: `PROFILE_IMAGE_UPLOAD_NSEC` (a dedicated key; its pubkey
+  must be on the Blossom server's upload allowlist) turns the profile image
+  path on. `PROFILE_IMAGE_UPLOAD_LOG` (file on a mounted volume) keeps the
+  upload log across redeploys; it is the only link between a stored image
+  and the account that uploaded it. Unset = behaviour as before.
+- No relay changes.
+
 ## [0.19.11] - 2026-12-07
 
 ### Changed
