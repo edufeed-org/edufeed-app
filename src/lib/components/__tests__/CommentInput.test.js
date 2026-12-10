@@ -17,6 +17,7 @@ import { render, fireEvent } from '@testing-library/svelte';
 // --- Module-level mocks (shared across both describe blocks) ---
 
 const createMock = vi.hoisted(() => vi.fn(async () => ({ tags: [] })));
+const replyMock = vi.hoisted(() => vi.fn(async () => ({ tags: [] })));
 const signMock = vi.hoisted(() =>
   vi.fn(async (/** @type {any} */ draft) => ({
     ...draft,
@@ -32,7 +33,8 @@ vi.mock('$lib/helpers/event-factory.js', () => ({
 }));
 
 vi.mock('applesauce-common/factories', () => ({
-  CommentFactory: { create: createMock }
+  CommentFactory: { create: createMock },
+  NoteFactory: { reply: replyMock }
 }));
 
 vi.mock('$lib/services/publish-service.js', () => ({
@@ -89,7 +91,7 @@ import { publishEventOptimistic } from '$lib/services/publish-service.js';
 const stubRoot = {
   id: 'root1',
   pubkey: 'p1',
-  kind: 1,
+  kind: 1063,
   tags: [],
   content: '',
   created_at: 0,
@@ -259,5 +261,37 @@ describe('CommentInput URL-rooted (page note) posting', () => {
     await fireEvent.submit(/** @type {HTMLFormElement} */ (editor.closest('form')));
     await new Promise((r) => setTimeout(r, 0));
     expect(publishEventOptimistic.mock.calls[0][1]).toEqual(['p1', alice]);
+  });
+});
+
+describe('CommentInput under kind 1 notes (NIP-10)', () => {
+  const note = { id: 'note1', pubkey: 'p1', kind: 1, tags: [], content: '', created_at: 0 };
+
+  /** @param {any} props */
+  async function post(props) {
+    const { getByTestId } = render(CommentInput, { props: { activeUser, ...props } });
+    const editor = getByTestId('comment-input');
+    await typeInto(editor, 'hi');
+    await fireEvent.submit(/** @type {HTMLFormElement} */ (editor.closest('form')));
+  }
+
+  it('answers a kind 1 note with a kind 1 reply, not a comment', async () => {
+    await post({ rootEvent: note });
+    expect(replyMock).toHaveBeenCalledWith(note, 'hi');
+    expect(createMock).not.toHaveBeenCalled();
+  });
+
+  it('answers a kind 1 reply under the note with a kind 1 reply to that reply', async () => {
+    const parentItem = { ...note, id: 'reply1', tags: [['e', 'note1', '', 'root']], replies: [] };
+    await post({ rootEvent: note, parentItem });
+    expect(replyMock).toHaveBeenCalledWith(parentItem, 'hi');
+    expect(createMock).not.toHaveBeenCalled();
+  });
+
+  it('answers a kind 1111 comment under a note with a comment', async () => {
+    const parentItem = { ...note, id: 'c1', kind: 1111, tags: [['E', 'note1']] };
+    await post({ rootEvent: note, parentItem });
+    expect(createMock).toHaveBeenCalledWith(parentItem, 'hi');
+    expect(replyMock).not.toHaveBeenCalled();
   });
 });

@@ -1,6 +1,6 @@
 <script>
   import { finalizeDraft } from '$lib/helpers/event-factory.js';
-  import { CommentFactory } from 'applesauce-common/factories';
+  import { CommentFactory, NoteFactory } from 'applesauce-common/factories';
   import { publishEventOptimistic } from '$lib/services/publish-service.js';
   import { eventStore } from '$lib/stores/nostr-infrastructure.svelte';
   import { pTagPubkeys } from '$lib/helpers/mention-autocomplete.js';
@@ -90,7 +90,14 @@
         parent = { type: 'external', identifier: rootUrl, kind: 'web' };
       }
 
-      const draft = await finalizeDraft(CommentFactory.create(parent, commentContent));
+      // NIP-10: a kind 1 note is answered with a kind 1 reply. A comment built
+      // from a kind 1 reply takes that reply as its root scope and drops out
+      // of the thread it was written in.
+      const draft = await finalizeDraft(
+        parent.kind === 1
+          ? NoteFactory.reply(parent, commentContent)
+          : CommentFactory.create(parent, commentContent)
+      );
 
       // Add community #h tag for deep-linking support
       if (communityPubkey) {
