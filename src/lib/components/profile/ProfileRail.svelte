@@ -6,6 +6,7 @@
 -->
 <script>
   import { resolve } from '$app/paths';
+  import { isHttpUrl } from '$lib/helpers/safeUrl.js';
   import { appSettings } from '$lib/stores/app-settings.svelte.js';
   import { useProfileMap } from '$lib/stores/profile-map.svelte.js';
   import BadgeThumb from '$lib/components/badges/BadgeThumb.svelte';
@@ -221,7 +222,12 @@
       </h4>
       {#if profile?.website}
         <!-- eslint-disable svelte/no-navigation-without-resolve -- external: user website -->
-        <a class="pf-rlink" href={profile.website} target="_blank" rel="noopener noreferrer">
+        <a
+          class="pf-rlink"
+          href={isHttpUrl(profile.website) ? profile.website : undefined}
+          target="_blank"
+          rel="noopener noreferrer"
+        >
           <span class="ic"><Link45Icon class_="w-4 h-4" /></span>
           {m.profile_website_label()}
           <code>{profile.website.replace(/^https?:\/\//, '')}</code>
