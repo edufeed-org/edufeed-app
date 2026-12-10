@@ -17,7 +17,7 @@ import { runtimeConfig } from '$lib/stores/config.svelte.js';
 /**
  * @param {File | Blob} file
  * @param {{ signer: { signEvent: (template: any) => Promise<any> }, userPubkey: string }} opts
- * @returns {Promise<{ blob: any, serverUrl: string, fellBackFrom: string | null, reason: string | null }>}
+ * @returns {Promise<{ blob: any, serverUrl: string }>}
  */
 export async function uploadProfileImage(file, { signer, userPubkey }) {
   if (!runtimeConfig.blossom?.profileImageUpload || isBlossomEligible(userPubkey)) {
@@ -38,12 +38,7 @@ export async function uploadProfileImage(file, { signer, userPubkey }) {
       body: bytes
     });
     if (!res.ok) throw new Error(`profile image endpoint answered ${res.status}`);
-    return {
-      blob: await res.json(),
-      serverUrl: runtimeConfig.defaultBlossomServers?.[0] ?? '',
-      fellBackFrom: null,
-      reason: null
-    };
+    return { blob: await res.json(), serverUrl: runtimeConfig.defaultBlossomServers?.[0] ?? '' };
   } catch (err) {
     console.warn('Profile image upload through the app failed, using a public server:', err);
     return uploadWithFallback(file, { signer, userPubkey });

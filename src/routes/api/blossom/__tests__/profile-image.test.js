@@ -1,6 +1,9 @@
 // @ts-nocheck
 /** @vitest-environment node */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { mkdtempSync, readFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { finalizeEvent, generateSecretKey, getPublicKey } from 'nostr-tools/pure';
 import { nip19 } from 'nostr-tools';
 
@@ -44,8 +47,9 @@ async function authFor(body, { sk = USER_SK, payload } = {}) {
 }
 
 /** @param {Uint8Array} body @param {string | null} auth @param {string} [ip] */
-function call(handler, body, auth, ip = '1.2.3.4') {
+function call(handler, body, auth, ip = '1.2.3.4', length = String(body.length)) {
   const headers = { 'Content-Type': 'image/png' };
+  if (length) headers['Content-Length'] = length;
   if (auth) headers.Authorization = auth;
   return handler({
     request: new Request(URL_STR, { method: 'POST', headers, body }),
@@ -104,8 +108,15 @@ describe('POST /api/blossom/profile-image', () => {
     expect(fetchSpy).not.toHaveBeenCalled();
   });
 
-  it('uploads with the app key, returns the blob and logs who uploaded it', async () => {
+  it('411 without a declared length, before the body is read', async () => {
     const { POST } = await loadRoute(ENV);
+    expect((await call(POST, PNG, await authFor(PNG), '1.2.3.4', '')).status).toBe(411);
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it('uploads with the app key, returns the blob and logs who uploaded it', async () => {
+    const logFile = join(mkdtempSync(join(tmpdir(), 'pi-')), 'uploads.jsonl');
+    const { POST } = await loadRoute({ ...ENV, PROFILE_IMAGE_UPLOAD_LOG: logFile });
     const res = await call(POST, PNG, await authFor(PNG));
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({
@@ -122,6 +133,20 @@ describe('POST /api/blossom/profile-image', () => {
       pubkey: getPublicKey(USER_SK),
       sha256: 'ab'
     });
+    expect(JSON.parse(readFileSync(logFile, 'utf8'))).toEqual(line);
+  });
+
+  it('429 once the whole deployment has used up its daily uploads', async () => {
+    vi.resetModules();
+    vi.doMock('$env/dynamic/private', () => ({ env: ENV }));
+    // the limiter reads the cap when the route module loads
+    (await import('$lib/server/profile-image-upload.js')).PROFILE_IMAGE_LIMITS.perDay = 2;
+    const { POST } = await import('../profile-image/+server.js');
+    const fresh = async (i) =>
+      call(POST, PNG, await authFor(PNG, { sk: generateSecretKey() }), `10.1.0.${i}`);
+    expect((await fresh(1)).status).toBe(200);
+    expect((await fresh(2)).status).toBe(200);
+    expect((await fresh(3)).status).toBe(429);
   });
 
   it('429 once an account has used up its hourly uploads, whatever its address', async () => {

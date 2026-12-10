@@ -70,9 +70,7 @@ describe('uploadProfileImage', () => {
     const result = await uploadProfileImage(FILE, { signer, userPubkey: 'u' });
     expect(result).toEqual({
       blob: { url: 'https://b.example/ab.webp', sha256: 'ab', size: 5, type: 'image/webp' },
-      serverUrl: 'https://b.example/',
-      fellBackFrom: null,
-      reason: null
+      serverUrl: 'https://b.example/'
     });
     expect(uploadWithFallback).not.toHaveBeenCalled();
 

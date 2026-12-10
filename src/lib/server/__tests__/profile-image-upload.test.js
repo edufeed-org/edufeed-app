@@ -1,6 +1,6 @@
 // @ts-nocheck
 /** @vitest-environment node */
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect, vi, afterEach } from 'vitest';
 import { generateSecretKey, getPublicKey, verifyEvent } from 'nostr-tools/pure';
 import { nip19 } from 'nostr-tools';
 import {
@@ -61,13 +61,14 @@ describe('sniffImageType', () => {
 });
 
 describe('forwardProfileImage', () => {
+  afterEach(() => vi.restoreAllMocks());
   const config = resolveProfileImageUploadConfig({
     PROFILE_IMAGE_UPLOAD_NSEC: NSEC,
     DEFAULT_BLOSSOM_SERVERS: 'https://b.example/'
   });
 
   it('PUTs the bytes to /media, signed by the app key for exactly this blob', async () => {
-    const fetchImpl = vi.fn(
+    const fetchImpl = vi.spyOn(globalThis, 'fetch').mockImplementation(
       async () =>
         new Response(
           JSON.stringify({
@@ -79,7 +80,7 @@ describe('forwardProfileImage', () => {
           { status: 200 }
         )
     );
-    const blob = await forwardProfileImage(PNG, 'image/png', config, { fetchImpl });
+    const blob = await forwardProfileImage(PNG, 'image/png', config);
     expect(blob).toEqual({
       url: 'https://b.example/ff.webp',
       sha256: 'ff',
@@ -106,12 +107,10 @@ describe('forwardProfileImage', () => {
   });
 
   it('throws with the upstream status when the Blossom server refuses', async () => {
-    const fetchImpl = vi.fn(
+    vi.spyOn(globalThis, 'fetch').mockImplementation(
       async () => new Response('', { status: 401, headers: { 'X-Reason': 'nope' } })
     );
-    await expect(
-      forwardProfileImage(PNG, 'image/png', config, { fetchImpl })
-    ).rejects.toMatchObject({
+    await expect(forwardProfileImage(PNG, 'image/png', config)).rejects.toMatchObject({
       status: 401
     });
   });

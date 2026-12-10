@@ -12,9 +12,12 @@
  *
  * The blob is owned by the app key, not the user. The route logs one line per
  * upload (user pubkey, blob hash) so a reported image can be traced to an
- * account and a deletion request can be honoured.
+ * account and a deletion request can be honoured. Identical images share one
+ * blob: before deleting one on request, check the log for a second account
+ * with the same hash.
  *
- *   PROFILE_IMAGE_UPLOAD_NSEC   app key (nsec or hex); unset = feature off
+ *   PROFILE_IMAGE_UPLOAD_NSEC   app key (nsec); unset = feature off
+ *   PROFILE_IMAGE_UPLOAD_LOG    file the upload log lines are appended to (on a volume)
  *   DEFAULT_BLOSSOM_SERVERS     first entry is the upload target
  *   BLOSSOM_MAX_FILE_SIZE       size cap, shared with direct uploads
  *
@@ -22,11 +25,14 @@
  */
 import { finalizeEvent, getPublicKey } from 'nostr-tools/pure';
 import { nip19 } from 'nostr-tools';
-import { hexToBytes, bytesToHex } from '@noble/hashes/utils';
+import { bytesToHex } from '@noble/hashes/utils';
 import { parseArray } from './env-parse.js';
 
-/** Uploads per hour. A profile has two images; ten leaves room for trying a few. */
-export const PROFILE_IMAGE_LIMITS = { perPubkey: 10, perAddress: 30 };
+/**
+ * Uploads per hour (a profile has two images; ten leaves room for trying a
+ * few) and per day for the whole deployment.
+ */
+export const PROFILE_IMAGE_LIMITS = { perPubkey: 10, perAddress: 30, perDay: 300 };
 
 const DEFAULT_MAX_BYTES = 5 * 1024 * 1024;
 const AUTH_TTL_S = 300;
@@ -43,14 +49,9 @@ const UPSTREAM_TIMEOUT_MS = 60_000;
  * @returns {Uint8Array | null}
  */
 function parseSecretKey(value) {
-  const v = value?.trim();
-  if (!v) return null;
   try {
-    if (v.startsWith('nsec1')) {
-      const decoded = nip19.decode(v);
-      return decoded.type === 'nsec' ? decoded.data : null;
-    }
-    return /^[0-9a-f]{64}$/i.test(v) ? hexToBytes(v.toLowerCase()) : null;
+    const decoded = nip19.decode(value?.trim() ?? '');
+    return decoded.type === 'nsec' ? decoded.data : null;
   } catch {
     return null;
   }
@@ -97,10 +98,9 @@ export function sniffImageType(bytes) {
  * @param {Uint8Array<ArrayBuffer>} bytes
  * @param {string} type
  * @param {Extract<ProfileImageUploadConfig, { enabled: true }>} config
- * @param {{ fetchImpl?: typeof fetch }} [opts]
  * @returns {Promise<{ url: string, sha256: string, size: number, type: string }>}
  */
-export async function forwardProfileImage(bytes, type, config, { fetchImpl = fetch } = {}) {
+export async function forwardProfileImage(bytes, type, config) {
   const sha256 = bytesToHex(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)));
   const now = Math.floor(Date.now() / 1000);
   const auth = finalizeEvent(
@@ -116,7 +116,7 @@ export async function forwardProfileImage(bytes, type, config, { fetchImpl = fet
     },
     config.secretKey
   );
-  const res = await fetchImpl(`${config.server}/media`, {
+  const res = await fetch(`${config.server}/media`, {
     method: 'PUT',
     headers: { 'Content-Type': type, Authorization: 'Nostr ' + btoa(JSON.stringify(auth)) },
     body: bytes,
