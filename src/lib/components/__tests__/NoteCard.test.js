@@ -140,7 +140,21 @@ vi.mock('$lib/paraglide/messages', () => ({
   bookmark_toast_saved: () => 'Bookmarked',
   bookmark_toast_removed: () => 'Bookmark removed',
   bookmark_toast_error: () => 'Failed to bookmark',
-  bookmark_toast_login_required: () => 'Sign in to bookmark'
+  bookmark_toast_login_required: () => 'Sign in to bookmark',
+  note_repost_menu: () => 'Repost or quote',
+  note_repost: () => 'Repost',
+  note_quote: () => 'Quote',
+  note_repost_done: () => 'Reposted',
+  note_repost_failed: () => 'Repost failed',
+  community_share_deleted_event: () => 'Deleted'
+}));
+
+vi.mock('$lib/stores/modal.svelte.js', () => ({
+  modalStore: { openModal: vi.fn() }
+}));
+
+vi.mock('$lib/helpers/communityRepost.js', () => ({
+  createRepost: vi.fn(async () => true)
 }));
 
 vi.mock('$lib/helpers/toast.js', () => ({
@@ -182,6 +196,21 @@ describe('NoteCard', () => {
       props: { note: { ...mockNote, tags: [...(mockNote.tags ?? []), ['-']] } }
     });
     expect(container.querySelector('[data-testid="protected-badge"]')).toBeTruthy();
+  });
+
+  it('offers repost and quote to a signed-in user; quote opens the composer with the note', async () => {
+    const { modalStore } = await import('$lib/stores/modal.svelte.js');
+    const { getByTestId, queryByTestId } = render(NoteCard, {
+      props: { note: mockNote, activeUser: { pubkey: 'me', signer: {} } }
+    });
+    expect(queryByTestId('note-repost')).toBeTruthy();
+    await fireEvent.click(getByTestId('note-quote'));
+    expect(modalStore.openModal).toHaveBeenCalledWith('createNote', { quote: mockNote });
+  });
+
+  it('shows no repost menu when signed out', () => {
+    const { queryByTestId } = render(NoteCard, { props: { note: mockNote } });
+    expect(queryByTestId('note-repost-menu')).toBeNull();
   });
 
   it('renders the chat button', () => {

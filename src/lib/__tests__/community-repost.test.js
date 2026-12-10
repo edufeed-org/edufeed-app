@@ -220,3 +220,24 @@ describe('sharing a deleted event', () => {
     expect(fakeSigner.signEvent).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('createRepost (plain, no community)', () => {
+  it('signs one repost without h-tags and sends it to the reposted author', async () => {
+    const { createRepost } = await import('$lib/helpers/communityRepost.js');
+    const result = await createRepost(fakeNonReplaceableEvent, fakeSigner);
+
+    expect(result).toBe(true);
+    expect(fakeSigner.signEvent).toHaveBeenCalledTimes(1);
+    const template = fakeSigner.signEvent.mock.calls[0][0];
+    expect(template.kind).toBe(6);
+    expect(template.tags).toContainEqual(expect.arrayContaining(['e', 'event456']));
+    expect(template.tags.some((/** @type {string[]} */ t) => t[0] === 'h')).toBe(false);
+    expect(mockPublishEventOptimistic.mock.calls[0][1]).toEqual(['author-pubkey']);
+  });
+
+  it('never embeds a protected note', async () => {
+    const { createRepost } = await import('$lib/helpers/communityRepost.js');
+    await createRepost({ ...fakeNonReplaceableEvent, id: 'event789', tags: [['-']] }, fakeSigner);
+    expect(fakeSigner.signEvent.mock.calls[0][0].content).toBe('');
+  });
+});

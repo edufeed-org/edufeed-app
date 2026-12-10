@@ -166,6 +166,22 @@ describe('NoteCreateModal', () => {
     ).toBe(true);
   });
 
+  it('quotes a note: its address is prefilled, the q tag and the author p tag are published', async () => {
+    const quote = { id: 'c'.repeat(64), pubkey: 'd'.repeat(64), kind: 1, tags: [], content: 'x' };
+    render(NoteCreateModal, { props: { quote } });
+    const editor = screen.getByTestId('note-content-input');
+    await waitFor(() => expect(editor.textContent).toContain('nostr:nevent1'));
+    await fireEvent.click(screen.getByTestId('note-publish-button'));
+
+    await waitFor(() => expect(spies.publishSpy).toHaveBeenCalled());
+    const [signed, tagged] = spies.publishSpy.mock.calls[0];
+    expect(signed.tags.some((/** @type {string[]} */ t) => t[0] === 'q' && t[1] === quote.id)).toBe(
+      true
+    );
+    expect(signed.tags).toContainEqual(['p', quote.pubkey]);
+    expect(tagged).toContain(quote.pubkey);
+  });
+
   it('has no embed field and no community picker', () => {
     render(NoteCreateModal, { props: { communityPubkey: COMMUNITY } });
     expect(screen.queryByTestId('note-reference-input')).toBeNull();
