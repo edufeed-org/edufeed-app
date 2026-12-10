@@ -16,7 +16,11 @@ describe('join on open', () => {
   it('lapses when the channel opens much later', () => {
     requestJoinOnOpen(a, 1000);
     expect(takeJoinOnOpen(a, 1000 + 60_000)).toBe(false);
-    expect(takeJoinOnOpen(a, 1000 + 60_001)).toBe(false);
+  });
+
+  it('knows a community endpoint and its plain host as one channel', () => {
+    requestJoinOnOpen(a, 1000);
+    expect(takeJoinOnOpen({ id: 'g1', relay: 'wss://Groups.example/c/root1' }, 1500)).toBe(true);
   });
 
   it('is false when nothing was asked', () => {

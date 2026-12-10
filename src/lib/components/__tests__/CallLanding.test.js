@@ -85,6 +85,10 @@ vi.mock('$app/navigation', () => ({ goto: (...a) => goto(...a) }));
 vi.mock('$lib/groups/joined-communikey-events.svelte.js', () => ({
   useJoinedCommunikeyEvents: () => () => []
 }));
+let joinedStatus = 'ready';
+vi.mock('$lib/stores/joined-communities-list.svelte.js', () => ({
+  useJoinedCommunitiesState: () => ({ list: () => [], status: () => joinedStatus })
+}));
 const mockModalStore = { openModal: vi.fn() };
 vi.mock('$lib/stores/modal.svelte.js', () => ({ modalStore: mockModalStore }));
 const getProfile = vi.fn(() => null);
@@ -125,6 +129,7 @@ beforeEach(() => {
   metadata.byKey = {};
   registerCallStageView.mockImplementation(() => () => {});
   getProfile.mockReturnValue(null);
+  joinedStatus = 'ready';
   isCallGuest.mockReturnValue(true);
   rosters.membersByKey = {};
   rosters.adminsByKey = {};
@@ -376,6 +381,19 @@ describe('CallLanding', () => {
     render(CallLanding, { props: { pointer: POINTER } });
     await vi.waitFor(() => expect(goto).toHaveBeenCalledTimes(1));
     expect(takeJoinOnOpen(POINTER)).toBe(false);
+  });
+
+  it('waits for the community list before it sends a member on', async () => {
+    const pubkey = 'b'.repeat(64);
+    activeUser = { pubkey, signer: {} };
+    isCallGuest.mockReturnValue(false);
+    rosters.membersByKey = { [channelKey(POINTER)]: new Set([pubkey]) };
+    metadata.byKey = { [channelKey(POINTER)]: { kind: 39000, tags: [['d', POINTER.id]] } };
+    checkCallPass.mockResolvedValue({ valid: true, reason: 'ok', liveCount: 1 });
+    joinedStatus = 'loading';
+    render(CallLanding, { props: { pointer: POINTER } });
+    expect(await screen.findByTestId('call-landing-member')).toBeTruthy();
+    expect(goto).not.toHaveBeenCalled();
   });
 
   it('a quick call stays on this page, for a member too', async () => {
