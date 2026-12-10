@@ -267,6 +267,22 @@ body {
     sans-serif;
 }
 
+/* A badge whose text is wider than its container grows in height instead of
+   letting the second line spill over its border (DaisyUI fixes the height).
+   One line looks exactly as before; in DaisyUI's own layer so Tailwind
+   utilities (h-*, truncate) still win. */
+@layer utilities {
+  @layer daisyui {
+    .badge {
+      height: auto;
+      min-height: var(--size);
+      max-width: 100%;
+      padding-block: calc((var(--size) - 1lh) / 2 - var(--border));
+      overflow-wrap: break-word;
+    }
+  }
+}
+
 /* Community font utility - resolves to Yanone Kaffeesatz in rpi theme, inherits otherwise */
 .font-community {
   font-family: var(--font-community, inherit);

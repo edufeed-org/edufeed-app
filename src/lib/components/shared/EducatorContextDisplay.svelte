@@ -39,10 +39,7 @@
       <div class="flex flex-wrap items-center gap-1.5">
         <span class="text-xs text-base-content/60">{m.profile_display_levels_label()}:</span>
         {#each levelLabels as label (label)}
-          <span
-            class="badge h-auto max-w-full badge-outline py-0.5 text-left badge-sm break-words whitespace-normal badge-primary"
-            >{label}</span
-          >
+          <span class="badge badge-outline badge-sm badge-primary">{label}</span>
         {/each}
       </div>
     {/if}
@@ -51,10 +48,7 @@
       <div class="flex flex-wrap items-center gap-1.5">
         <span class="text-xs text-base-content/60">{m.educator_context_subjects_label()}:</span>
         {#each subjectLabels as label (label)}
-          <span
-            class="badge h-auto max-w-full badge-outline py-0.5 text-left badge-sm break-words whitespace-normal badge-secondary"
-            >{label}</span
-          >
+          <span class="badge badge-outline badge-sm badge-secondary">{label}</span>
         {/each}
       </div>
     {/if}
@@ -63,10 +57,7 @@
       <div class="flex flex-wrap items-center gap-1.5">
         <span class="text-xs text-base-content/60">{m.educator_context_interests_label()}:</span>
         {#each interests as interest (interest)}
-          <span
-            class="badge h-auto max-w-full badge-ghost py-0.5 text-left badge-sm break-words whitespace-normal"
-            >{interest}</span
-          >
+          <span class="badge badge-ghost badge-sm">{interest}</span>
         {/each}
       </div>
     {/if}
@@ -75,10 +66,7 @@
       <div class="flex flex-wrap items-center gap-1.5">
         <span class="text-xs text-base-content/60">{m.educator_context_places_label()}:</span>
         {#each places as place (place)}
-          <span
-            class="badge h-auto max-w-full badge-ghost py-0.5 text-left badge-sm break-words whitespace-normal"
-            >📍 {place}</span
-          >
+          <span class="badge badge-ghost badge-sm">📍 {place}</span>
         {/each}
       </div>
     {/if}
