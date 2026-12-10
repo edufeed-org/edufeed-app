@@ -24,6 +24,8 @@ const mockNote = {
 
 /** @type {Function | null} */
 let repliesModelSubscriber = null;
+/** @type {Function | null} */
+let sharesSubscriber = null;
 
 const mockGoto = vi.fn();
 vi.mock('$app/navigation', () => ({
@@ -38,9 +40,11 @@ vi.mock('$lib/stores/nostr-infrastructure.svelte', () => ({
         return { unsubscribe: vi.fn() };
       }
     })),
-    model: vi.fn((_Model, _event) => ({
+    model: vi.fn((_Model, arg) => ({
       subscribe: (/** @type {Function} */ cb) => {
-        repliesModelSubscriber = cb;
+        // the shares timeline takes a filter list, the replies model the note
+        if (Array.isArray(arg)) sharesSubscriber = cb;
+        else repliesModelSubscriber = cb;
         cb([]);
         return { unsubscribe: vi.fn() };
       }
@@ -142,6 +146,7 @@ vi.mock('$lib/paraglide/messages', () => ({
   bookmark_toast_error: () => 'Failed to bookmark',
   bookmark_toast_login_required: () => 'Sign in to bookmark',
   note_repost_menu: () => 'Repost or quote',
+  note_repost_mine: () => 'Reposted or quoted by you',
   note_repost: () => 'Repost',
   note_quote: () => 'Quote',
   note_repost_done: () => 'Reposted',
@@ -155,6 +160,11 @@ vi.mock('$lib/stores/modal.svelte.js', () => ({
 
 vi.mock('$lib/helpers/communityRepost.js', () => ({
   createRepost: vi.fn(async () => true)
+}));
+
+vi.mock('$lib/loaders/shares.js', () => ({
+  sharesFilters: (/** @type {string} */ id) => [{ kinds: [6], '#e': [id] }],
+  sharesLoader: vi.fn(() => ({ subscribe: vi.fn(() => ({ unsubscribe: vi.fn() })) }))
 }));
 
 vi.mock('$lib/helpers/toast.js', () => ({
@@ -206,6 +216,28 @@ describe('NoteCard', () => {
     expect(queryByTestId('note-repost')).toBeTruthy();
     await fireEvent.click(getByTestId('note-quote'));
     expect(modalStore.openModal).toHaveBeenCalledWith('createNote', { quote: mockNote });
+  });
+
+  it('counts reposts and quotes and marks the button when one is mine', async () => {
+    const { getByTestId } = render(NoteCard, {
+      props: { note: mockNote, activeUser: { pubkey: 'me', signer: {} } }
+    });
+    const button = getByTestId('note-repost-button');
+    expect(button.querySelector('span')).toBeNull();
+    expect(button.className).not.toContain('text-primary');
+
+    sharesSubscriber?.([{ id: 'r1', kind: 6, pubkey: 'other' }]);
+    await tick();
+    expect(button.querySelector('span')?.textContent).toBe('1');
+    expect(button.className).not.toContain('text-primary');
+
+    sharesSubscriber?.([
+      { id: 'r1', kind: 6, pubkey: 'other' },
+      { id: 'q1', kind: 1, pubkey: 'me' }
+    ]);
+    await tick();
+    expect(button.querySelector('span')?.textContent).toBe('2');
+    expect(button.className).toContain('text-primary');
   });
 
   it('shows no repost menu when signed out', () => {

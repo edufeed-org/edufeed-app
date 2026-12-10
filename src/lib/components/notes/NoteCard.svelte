@@ -4,6 +4,8 @@
   import { getDisplayName, getSeenRelays } from 'applesauce-core/helpers';
   import { nip19 } from 'nostr-tools';
   import { RepliesModel } from 'applesauce-common/models';
+  import { TimelineModel } from 'applesauce-core/models';
+  import { sharesFilters, sharesLoader } from '$lib/loaders/shares.js';
   import { formatRelativeTime } from '$lib/helpers/calendar.js';
   import { hexToNpub, profileLink } from '$lib/helpers/nostrUtils';
   import { ChatIcon, RepostIcon } from '$lib/components/icons';
@@ -36,6 +38,11 @@
 
   let showComments = $state(false);
   let commentCount = $state(0);
+  // reposts and quotes of this note, deleted ones dropped by the model
+  let shares = $state.raw(/** @type {any[]} */ ([]));
+  const sharedByMe = $derived(
+    !!activeUser && shares.some((/** @type {any} */ s) => s.pubkey === activeUser.pubkey)
+  );
   function closeMenu() {
     /** @type {HTMLElement | null} */ (document.activeElement)?.blur();
   }
@@ -118,6 +125,24 @@
 
     return () => modelSub.unsubscribe();
   });
+
+  $effect(() => {
+    if (!note?.id) return;
+
+    const modelSub = eventStore
+      .model(TimelineModel, sharesFilters(note.id))
+      .subscribe((events) => (shares = events || []));
+    /** @type {import('rxjs').Subscription | undefined} */
+    let loaderSub;
+    // deferred like the reactions, so a feed does not open with a burst
+    const timer = setTimeout(() => (loaderSub = sharesLoader(note, extraRelays).subscribe()), 200);
+
+    return () => {
+      clearTimeout(timer);
+      loaderSub?.unsubscribe();
+      modelSub.unsubscribe();
+    };
+  });
 </script>
 
 <div
@@ -176,11 +201,15 @@
       <div class="dropdown" data-testid="note-repost-menu">
         <button
           tabindex="0"
-          class="btn btn-ghost btn-sm"
+          class="btn gap-1 btn-ghost btn-sm {sharedByMe ? 'text-primary' : ''}"
           aria-label={m.note_repost_menu()}
-          title={m.note_repost_menu()}
+          title={sharedByMe ? m.note_repost_mine() : m.note_repost_menu()}
+          data-testid="note-repost-button"
         >
           <RepostIcon class_="w-4 h-4" />
+          {#if shares.length > 0}
+            <span class="text-xs">{shares.length}</span>
+          {/if}
         </button>
         <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
         <ul

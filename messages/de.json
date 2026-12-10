@@ -3625,6 +3625,7 @@
   "note_quote": "Zitieren",
   "note_repost_done": "Repost veröffentlicht",
   "note_repost_failed": "Repost fehlgeschlagen",
+  "note_repost_mine": "Von dir repostet oder zitiert",
   "note_create_modal_title": "Post verfassen",
   "note_create_modal_content_placeholder": "Was möchtest du teilen?",
   "note_create_modal_error_login": "Du musst angemeldet sein, um eine Notiz zu veröffentlichen.",

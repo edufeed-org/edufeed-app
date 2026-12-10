@@ -3625,6 +3625,7 @@
   "note_quote": "Quote",
   "note_repost_done": "Repost published",
   "note_repost_failed": "Repost failed",
+  "note_repost_mine": "Reposted or quoted by you",
   "note_create_modal_title": "Write a post",
   "note_create_modal_content_placeholder": "What's on your mind?",
   "note_create_modal_error_login": "You must be logged in to post a note.",
