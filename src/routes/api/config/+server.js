@@ -15,6 +15,7 @@ import {
   resolveWotConfig
 } from '$lib/server/env-parse.js';
 import { getEligibilityConfig } from '$lib/server/blossom-eligibility.js';
+import { resolveProfileImageUploadConfig } from '$lib/server/profile-image-upload.js';
 import { isTermiLlmConfigured } from '$lib/server/termi/model-guard.js';
 import { isEmbedConfigured } from '$lib/server/termi/embed.js';
 
@@ -322,7 +323,10 @@ export function GET() {
       maxFileSize: parseInt(env.BLOSSOM_MAX_FILE_SIZE, 5 * 1024 * 1024), // 5MB default
       publicServers: parseArray(env.PUBLIC_BLOSSOM_SERVERS, ['https://blossom.primal.net']),
       gated: blossomEligibility.gated,
-      eligibleDomains: blossomEligibility.domains
+      eligibleDomains: blossomEligibility.domains,
+      // Avatars/banners of not-yet-eligible accounts go through the app server
+      // (/api/blossom/profile-image). Only the fact is exposed, never the key.
+      profileImageUpload: resolveProfileImageUploadConfig(env).enabled
     },
 
     // Geocoding (public settings only - API key stays on server)

@@ -68,7 +68,7 @@
       };
       reader.readAsDataURL(file);
 
-      const result = await uploadAndFindLicense(file, { signer });
+      const result = await uploadAndFindLicense(file, { signer, profileImage: true });
 
       // Always open the modal. If an existing license is found, LicenseModal
       // shows it in "Accept / Create my own" mode; if not, the standard form.

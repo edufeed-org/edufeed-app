@@ -72,4 +72,18 @@ describe('createNIP98AuthHeader', () => {
       })
     );
   });
+
+  it('hashes a binary body as bytes', async () => {
+    const bytes = new Uint8Array([0xff, 0xd8, 0xff, 0x00, 0x80]);
+    const header = await createNIP98AuthHeader(
+      'https://example.com/api',
+      'POST',
+      bytes,
+      mockSigner
+    );
+    const decoded = JSON.parse(atob(header.slice(6)));
+    const d = await crypto.subtle.digest('SHA-256', bytes);
+    const hex = Array.from(new Uint8Array(d), (b) => b.toString(16).padStart(2, '0')).join('');
+    expect(decoded.tags.find((t) => t[0] === 'payload')[1]).toBe(hex);
+  });
 });
