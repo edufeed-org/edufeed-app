@@ -13,11 +13,11 @@ import { verifyEvent } from 'nostr-tools/pure';
 const TIMESTAMP_TOLERANCE_S = 60;
 
 /**
- * @param {string} str
+ * @param {string | Uint8Array<ArrayBuffer>} body - a string is hashed as UTF-8, bytes as they are
  * @returns {Promise<string>}
  */
-async function sha256Hex(str) {
-  const data = new TextEncoder().encode(str);
+async function sha256Hex(body) {
+  const data = typeof body === 'string' ? new TextEncoder().encode(body) : body;
   const hash = await crypto.subtle.digest('SHA-256', data);
   return Array.from(new Uint8Array(hash))
     .map((b) => b.toString(16).padStart(2, '0'))
@@ -28,7 +28,7 @@ async function sha256Hex(str) {
  * @param {string | null} authHeader
  * @param {string} url
  * @param {string} method
- * @param {string} [rawBody]
+ * @param {string | Uint8Array<ArrayBuffer>} [rawBody] - bytes for binary bodies (image uploads)
  * @returns {Promise<string | null>}
  */
 export async function verifyNip98Header(authHeader, url, method, rawBody) {
@@ -58,7 +58,7 @@ export async function verifyNip98Header(authHeader, url, method, rawBody) {
   const methodValue = tagValue('method');
   if (!methodValue || methodValue.toUpperCase() !== method.toUpperCase()) return null;
 
-  if (rawBody) {
+  if (rawBody?.length) {
     const payload = tagValue('payload');
     if (!payload) return null;
     const expected = await sha256Hex(rawBody);

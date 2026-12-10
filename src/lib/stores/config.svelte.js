@@ -115,6 +115,8 @@ const defaultConfig = {
     publicServers: /** @type {string[]} */ (['https://blossom.primal.net']),
     /** True when the deployment's Blossom server only accepts eligible accounts. */
     gated: false,
+    /** True when the app server stores profile images for not-yet-eligible accounts. */
+    profileImageUpload: false,
     /** NIP-05 domains whose handles are eligible (copy for UI text). */
     eligibleDomains: /** @type {string[]} */ ([])
   },

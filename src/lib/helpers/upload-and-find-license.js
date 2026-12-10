@@ -4,12 +4,15 @@
  * component owns that responsibility (requires user consent).
  */
 import { uploadWithFallback } from '$lib/helpers/blossom-upload.js';
+import { uploadProfileImage } from '$lib/helpers/profile-image-upload.js';
 import { findExistingLicense } from '$lib/helpers/image-license.js';
 import { reconcileBlobUrlScheme } from '$lib/helpers/blossom-trust.js';
 
 /**
  * @typedef {Object} UploadAndFindOptions
  * @property {{ getPublicKey: () => Promise<string>, signEvent: (e: any) => Promise<any> }} signer
+ * @property {boolean} [profileImage] - avatar/banner: accounts the deployment's Blossom
+ *   server does not accept yet upload through the app server (profile-image-upload.js)
  */
 
 /**
@@ -27,13 +30,14 @@ import { reconcileBlobUrlScheme } from '$lib/helpers/blossom-trust.js';
  * @returns {Promise<UploadAndFindResult>}
  */
 export async function uploadAndFindLicense(file, opts) {
-  const { signer } = opts;
+  const { signer, profileImage = false } = opts;
 
   // Resolve the pubkey via getPublicKey() — applesauce signers (PrivateKeySigner,
   // PasswordSigner) don't expose a synchronous `.pubkey`, so reading it directly
   // would skip the user's kind 10063 blossom server and fall back to the default.
   const userPubkey = await signer.getPublicKey();
-  const { blob, serverUrl } = await uploadWithFallback(file, { signer, userPubkey });
+  const upload = profileImage ? uploadProfileImage : uploadWithFallback;
+  const { blob, serverUrl } = await upload(file, { signer, userPubkey });
 
   const existing = await findExistingLicense(blob.sha256);
 

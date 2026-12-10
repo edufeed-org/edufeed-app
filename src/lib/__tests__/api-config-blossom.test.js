@@ -40,4 +40,16 @@ describe('GET /api/config — blossom gate', () => {
     expect(text).not.toContain(ALICE);
     expect(text).not.toContain(npub);
   });
+
+  it('profile image upload: on only with an app key, and the key never leaks', async () => {
+    expect((await body({})).blossom.profileImageUpload).toBe(false);
+    vi.resetModules(); // the route module captured the first env
+    const nsec = nip19.nsecEncode(new Uint8Array(32).fill(7));
+    const cfg = await body({
+      PROFILE_IMAGE_UPLOAD_NSEC: nsec,
+      DEFAULT_BLOSSOM_SERVERS: 'https://b.example/'
+    });
+    expect(cfg.blossom.profileImageUpload).toBe(true);
+    expect(JSON.stringify(cfg)).not.toContain(nsec);
+  });
 });

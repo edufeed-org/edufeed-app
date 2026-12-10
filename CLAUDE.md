@@ -374,6 +374,7 @@ Besides `/api/config`, the app has server-side proxy endpoints (all optional, 50
 - `/api/metaclean` — metadata-cleaner proxy for the pre-upload review step in `LicensedFileInput`/`LicensedImageInput` (`METADATA_CLEANER_URL`)
 - `/api/curricula` — Lehrplan-ontology SPARQL cascade for the curriculum picker (`SPARQL_ENDPOINT_URL`)
 - `/api/blossom/eligible` — `?pubkey=<hex|npub>` → `{eligible: true|false|null, gated}` (`null` = a NIP-05 directory could not be loaded yet; the client keeps "unknown" and retries), CORS-open prediction of the closed Blossom server's upload policy (no env = gate off, everyone eligible)
+- `/api/blossom/profile-image` — `POST` raw image bytes + NIP-98 (payload = SHA-256 of the bytes) → blob descriptor. Stores avatars/banners of not-yet-eligible accounts on the deployment's Blossom server under an app key (`PROFILE_IMAGE_UPLOAD_NSEC`; unset = 503 and the client keeps the public-server path). Client entry point: `uploadProfileImage()` in `$lib/helpers/profile-image-upload.js`, used by `AvatarUploader`/`BannerUploader` via `uploadAndFindLicense(file, { profileImage: true })`. Every upload logs one JSON line (`profile-image-upload`: user pubkey, blob hash) — the only link between the blob and the account; set `PROFILE_IMAGE_UPLOAD_LOG` to a file on a volume so it survives redeploys
 - `/api/nip05` — membership/handle admin proxy to the standalone nip-05-service (`NIP05_SERVICE_URL`, `NIP05_SERVICE_API_KEY`, allowlist `MEMBERSHIP_ADMIN_PUBKEYS`; feature flag `MEMBERSHIP_ENABLED`)
 
 ### Gated Mode

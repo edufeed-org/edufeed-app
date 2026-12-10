@@ -40,6 +40,8 @@ vi.mock('$lib/services/blossom-settings-service.js', () => ({
   isDefaultBlossomServer: () => false
 }));
 vi.mock('$app/navigation', () => ({ goto: () => {} }));
+const uploadProfileImage = vi.hoisted(() => vi.fn());
+vi.mock('$lib/helpers/profile-image-upload.js', () => ({ uploadProfileImage }));
 vi.mock('$lib/stores/blossom-eligibility.svelte.js', () => ({
   isBlossomEligible: () => true,
   refreshBlossomEligibility: async () => {}
@@ -109,5 +111,28 @@ describe('uploadAndFindLicense', () => {
     await uploadAndFindLicense(/** @type {any} */ (new Blob(['x'])), { signer });
     expect(signer.getPublicKey).toHaveBeenCalled();
     expect(mocks.getActiveBlossomServer).toHaveBeenCalledWith(PUB, expect.anything());
+  });
+});
+
+describe('uploadAndFindLicense — profile images', () => {
+  it('routes through the profile image upload only when asked to', async () => {
+    uploadProfileImage.mockResolvedValue({
+      blob: {
+        url: 'https://blossom.example/p.webp',
+        sha256: 'b'.repeat(64),
+        size: 5,
+        type: 'image/webp'
+      },
+      serverUrl: 'https://blossom.example'
+    });
+    const file = new Blob(['x'], { type: 'image/png' });
+
+    await uploadAndFindLicense(file, { signer });
+    expect(uploadProfileImage).not.toHaveBeenCalled();
+
+    const result = await uploadAndFindLicense(file, { signer, profileImage: true });
+    expect(uploadProfileImage).toHaveBeenCalledWith(file, { signer, userPubkey: PUB });
+    expect(result.url).toBe('https://blossom.example/p.webp');
+    expect(result.sha256).toBe('b'.repeat(64));
   });
 });

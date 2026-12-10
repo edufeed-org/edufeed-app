@@ -34,6 +34,7 @@ vi.mock(
 );
 
 import BannerUploader from '$lib/components/shared/BannerUploader.svelte';
+import { uploadAndFindLicense } from '$lib/helpers/upload-and-find-license.js';
 
 describe('BannerUploader image library (issue wcw946ml)', () => {
   it('a picked library image becomes the banner and brings its license along', async () => {
@@ -50,5 +51,25 @@ describe('BannerUploader image library (issue wcw946ml)', () => {
       'https://blossom.example/abc.jpg'
     );
     expect(added).toEqual([{ id: 'lic1' }]);
+  });
+
+  it('an uploaded banner takes the profile-image path', async () => {
+    vi.mocked(uploadAndFindLicense).mockResolvedValue(
+      /** @type {any} */ ({ url: 'https://b.example/a.webp', sha256: 'a', existingLicense: null })
+    );
+    const signer = {};
+    const { container } = render(BannerUploader, {
+      props: { userData: { banner: '' }, signer, errors: {} }
+    });
+    const file = new File([new Uint8Array([1])], 'b.png', { type: 'image/png' });
+    await fireEvent.change(
+      /** @type {HTMLInputElement} */ (container.querySelector('#banner-upload-input')),
+      {
+        target: { files: [file] }
+      }
+    );
+    await vi.waitFor(() =>
+      expect(uploadAndFindLicense).toHaveBeenCalledWith(file, { signer, profileImage: true })
+    );
   });
 });

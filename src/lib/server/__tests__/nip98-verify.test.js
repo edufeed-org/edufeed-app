@@ -146,4 +146,14 @@ describe('verifyNip98Header', () => {
       vi.doUnmock('nostr-tools/pure');
     }
   });
+
+  it('hashes a binary body as bytes (image uploads)', async () => {
+    const bytes = new Uint8Array([0xff, 0xd8, 0xff, 0x00, 0x80]);
+    const d = await crypto.subtle.digest('SHA-256', bytes);
+    const hex = Array.from(new Uint8Array(d), (b) => b.toString(16).padStart(2, '0')).join('');
+    const header = await buildAuthHeader({ method: 'POST', payloadOverride: hex });
+    expect(await verifyNip98Header(header, URL_STR, 'POST', bytes)).toBeTruthy();
+    const other = new Uint8Array([0xff, 0xd8, 0xff, 0x00, 0x81]);
+    expect(await verifyNip98Header(header, URL_STR, 'POST', other)).toBeNull();
+  });
 });
