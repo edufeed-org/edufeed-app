@@ -15,6 +15,7 @@
   import NostrContentRenderer from '../shared/NostrContentRenderer.svelte';
   import LinkPreviewList from '$lib/components/shared/LinkPreviewList.svelte';
   import ReactionBar from '../reactions/ReactionBar.svelte';
+  import NoteRepostButton from '../notes/NoteRepostButton.svelte';
   import CommentList from '../comments/CommentList.svelte';
   import EventTags from '../calendar/EventTags.svelte';
   import DetailHeader from '../shared/DetailHeader.svelte';
@@ -128,7 +129,10 @@
   </div>
 
   <!-- Reactions -->
-  <div class="mb-6" id="reactions" bind:this={reactionsEl}>
+  <div class="mb-6 flex flex-wrap items-center gap-1" id="reactions" bind:this={reactionsEl}>
+    {#if event.kind === 1}
+      <NoteRepostButton note={event} {activeUser} />
+    {/if}
     <ReactionBar {event} />
   </div>
 
