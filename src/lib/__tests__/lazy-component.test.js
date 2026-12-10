@@ -8,6 +8,9 @@
  */
 import { describe, it, expect, vi } from 'vitest';
 import { lazyComponent } from '../helpers/lazy-component.svelte.js';
+import { reportChunkLoadFailure } from '$lib/stores/app-update.svelte.js';
+
+vi.mock('$lib/stores/app-update.svelte.js', () => ({ reportChunkLoadFailure: vi.fn() }));
 
 const Stub = () => {};
 
@@ -47,6 +50,12 @@ describe('lazyComponent', () => {
     expect(lazy.Component).toBeNull();
     await vi.waitFor(() => expect(lazy.Component).toBe(Stub));
     expect(load).toHaveBeenCalledTimes(2);
+  });
+
+  it('reports a rejected import, so a tab left behind by a deploy can offer a reload', async () => {
+    const lazy = lazyComponent(vi.fn().mockRejectedValue(new Error('404')));
+    lazy.Component;
+    await vi.waitFor(() => expect(reportChunkLoadFailure).toHaveBeenCalled());
   });
 
   it('exposes `loaded` as a peek that never triggers the import', async () => {
