@@ -30,6 +30,7 @@ import { mapEventsToStore } from 'applesauce-core/observable';
 import { pool, eventStore } from '$lib/stores/nostr-infrastructure.svelte';
 import { getAllLookupRelays, getEventLoaderLookupRelays } from '$lib/helpers/relay-helper.js';
 import { cacheRequest } from '$lib/stores/event-cache.svelte.js';
+import { answerAuthRequired } from '$lib/services/relay-publish-auth.js';
 import { createRevalidatingCacheRequest } from '$lib/helpers/cache-revalidate.js';
 
 /**
@@ -61,7 +62,12 @@ export const timedPool = (relays, filters, { onError } = {}) =>
     // Relays the liveness tracker has parked (recent connection failures) are
     // left out so one dead relay does not hold this one-shot for the full cap;
     // never all of them — see skipParkedRelays.
-    .request(skipParkedRelays(relayLiveness, relays), filters, { timeout: 10_000 })
+    .request(skipParkedRelays(relayLiveness, relays), filters, {
+      timeout: 10_000,
+      // A relay that closes the REQ `auth-required` is answered with the
+      // active account and asked again; nobody logged in = that relay fails.
+      onAuthRequired: answerAuthRequired
+    })
     .pipe(
       catchError((error) => {
         onError?.(error);
