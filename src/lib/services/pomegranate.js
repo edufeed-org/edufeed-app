@@ -329,11 +329,12 @@ export async function ensureProfile(central, token) {
  * First login half: open the Google popup at the central server (call from a
  * user gesture) and report whether an account already exists.
  * @param {string} centralUrl
+ * @param {string} [provider] - login provider the central server offers (`oidc` for Keycloak etc.)
  * @returns {Promise<{ token: GoogleToken, hasAccount: boolean }>}
  */
-export async function startGoogleLogin(centralUrl) {
+export async function startGoogleLogin(centralUrl, provider = 'google') {
   const central = massageURL(centralUrl);
-  const popup = openPopup(`${central}/login/google`, 'PomegranateLogin');
+  const popup = openPopup(`${central}/login/${provider}`, 'PomegranateLogin');
   const raw = await awaitPopupMessage(popup, central, (data) =>
     data && typeof data === 'object' && typeof data.token === 'string' ? data.token : undefined
   );
@@ -365,11 +366,12 @@ export async function finishGoogleLogin(centralUrl, token, config) {
  * maps to a different pubkey than the locally active one.
  * @param {string} centralUrl
  * @param {string} expectedPubkey
+ * @param {string} [provider]
  * @returns {Promise<{ token: GoogleToken, account: PomegranateAccount }>}
  */
-export async function startRecovery(centralUrl, expectedPubkey) {
+export async function startRecovery(centralUrl, expectedPubkey, provider = 'google') {
   const central = massageURL(centralUrl);
-  const popup = openPopup(`${central}/login/google`, 'PomegranateLogin');
+  const popup = openPopup(`${central}/login/${provider}`, 'PomegranateLogin');
   const raw = await awaitPopupMessage(popup, central, (data) =>
     data && typeof data === 'object' && typeof data.token === 'string' ? data.token : undefined
   );
@@ -388,11 +390,12 @@ export async function startRecovery(centralUrl, expectedPubkey) {
  * Recover one secret-key shard from one operator (popup re-proves the Google
  * identity to that operator). Call from a user gesture.
  * @param {PomegranateOperator} operator
+ * @param {string} [provider]
  * @returns {Promise<string>}
  */
-export async function recoverShard(operator) {
+export async function recoverShard(operator, provider = 'google') {
   const operatorURL = massageURL(operator.url);
-  const popup = openPopup(`${operatorURL}/po/recover/google`, 'PomegranateRecover');
+  const popup = openPopup(`${operatorURL}/po/recover/${provider}`, 'PomegranateRecover');
   const shard = await awaitPopupMessage(popup, operatorURL, (data) =>
     typeof data === 'string' ? data : undefined
   );

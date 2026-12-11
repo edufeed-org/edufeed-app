@@ -336,6 +336,8 @@ Lets users apply for a memorable `name@<domain>` handle during signup. Requires 
 | `NPUB_LOGIN_ENABLED`        | `false`                      | Read-only "browse as npub" login method                                                                                   |
 | `GOOGLE_LOGIN_ENABLED`      | `false`                      | "Continue with Google" via the Pomegranate FROST threshold signer ([promenade](https://pkg.go.dev/fiatjaf.com/promenade)) |
 | `POMEGRANATE_CENTRAL_URL`   | `https://auth.njump.me`      | Central server (Google OAuth + NIP-46 relay + FROST coordinator)                                                          |
+| `POMEGRANATE_PROVIDER`      | `google`                     | Login provider of the central server; `oidc` for a self-hosted central in front of Keycloak or another OIDC provider      |
+| `POMEGRANATE_LABEL`         | `Google`                     | Name shown on the login button and in the login and export texts                                                          |
 | `POMEGRANATE_OPERATOR_URLS` | 5 public community operators | Comma-separated shard-operator servers; ≥2 required, signing threshold is ceil(7n/12)                                     |
 
 The Google flow generates a random key client-side, splits it into FROST shards across the operators, and signs via NIP-46 — no server ever holds the whole key. Self-hosting promenade later only requires changing these two URLs.

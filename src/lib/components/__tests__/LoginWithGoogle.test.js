@@ -111,8 +111,11 @@ describe('LoginWithGoogle', () => {
       { raw: 'r' },
       null
     );
-    // account is tagged as a pomegranate account
-    expect(fakeAccount.metadata).toEqual({ pomegranateCentral: 'https://central.test' });
+    // account is tagged as a pomegranate account and keeps its signing address for other apps
+    expect(fakeAccount.metadata).toEqual({
+      pomegranateCentral: 'https://central.test',
+      pomegranateBunker: 'bunker://x?relay=wss%3A%2F%2Fcentral.test'
+    });
     expect(mockModalStore.closeModal).toHaveBeenCalled();
     // manager.accounts$ never emits for a metadata-only mutation, so the
     // component must persist manually after tagging the account — otherwise
