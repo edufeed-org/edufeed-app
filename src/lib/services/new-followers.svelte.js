@@ -1,8 +1,7 @@
 /**
  * "X folgt dir jetzt" for the inbox (issue 891be310). Watches the contact
- * lists (kind 3) that name the user — one capped fetch per session without
- * `since` (a follow while the app was closed still counts) plus the store
- * model, which the inbox's live subscription feeds — and turns them into
+ * lists (kind 3) that name the user — one capped fetch per session plus the
+ * store model, which the inbox's live subscription feeds — and turns them into
  * stable inbox items through the per-device follower ledger
  * (helpers/follower-ledger.js explains why a kind 3 is not yet a follow).
  */
@@ -13,12 +12,24 @@ import {
   parseLedger,
   recordFollowers,
   markSeeded,
+  markChecked,
   followerNotifications
 } from '$lib/helpers/follower-ledger.js';
 
 export const FOLLOWER_LEDGER_PREFIX = 'comcal:inbox:followers:';
 /** Contact lists asked for per session; the newest are what matters. */
 const FETCH_LIMIT = 500;
+/**
+ * After the first session only lists published since the last look are asked
+ * for (a follow while the app was closed still counts): every session
+ * downloading all 500 lists was 28 MB per page load. The margin covers clock
+ * skew and a look that ended without an answer — a one-shot completes the
+ * same way when every relay failed. A week of margin still cost 12 MB per
+ * load for an account with many followers, so it is a day.
+ * shortcut: followers gained during more than a day of failed looks are
+ * missed; mark a look as checked only on a real answer if that ever matters.
+ */
+const SINCE_MARGIN_SECONDS = 24 * 3600;
 
 /** @param {string} pubkey */
 function loadLedger(pubkey) {
@@ -67,14 +78,18 @@ export function watchNewFollowers(
   // Seeded once the first full look is done — even when it found nobody:
   // a brand-new account has no followers yet and must still be told about
   // its first one.
-  const fetchSub = fetchEvents(relays, {
-    kinds: [3],
-    '#p': [pubkey],
-    limit: FETCH_LIMIT
-  }).subscribe({
-    complete: () => update(markSeeded(ledger, now())),
-    error: () => update(markSeeded(ledger, now()))
-  });
+  const startedAt = now();
+  const since =
+    ledger.seeded && ledger.checkedAt ? ledger.checkedAt - SINCE_MARGIN_SECONDS : undefined;
+  const done = () => update(markChecked(markSeeded(ledger, now()), startedAt));
+  const filter = { kinds: [3], '#p': [pubkey], limit: FETCH_LIMIT, ...(since ? { since } : {}) };
+  // Nothing on screen waits for this: the page's own content goes first.
+  // The first look records everyone silently, so one relay's answer will do
+  // (all relays at once sent each of the 500 lists several times, 37 MB);
+  // later looks are small and ask every relay so no new follower is missed.
+  const fetchSub = fetchEvents(relays, filter, { background: true, firstAnswer: !since }).subscribe(
+    { complete: done, error: done }
+  );
   const modelSub = eventStore
     .model(TimelineModel, { kinds: [3], '#p': [pubkey] })
     .subscribe((/** @type {any[]} */ events) =>

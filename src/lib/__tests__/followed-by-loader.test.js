@@ -20,7 +20,16 @@ let contactLists = new Map();
 const store = vi.hoisted(() => ({ getReplaceable: vi.fn() }));
 vi.mock('$lib/stores/nostr-infrastructure.svelte', () => ({ eventStore: store }));
 const loaders = vi.hoisted(() => ({ fetchEvents: vi.fn() }));
-vi.mock('$lib/loaders/base.js', () => ({ fetchEvents: loaders.fetchEvents }));
+// One relay at a time, after the page's own content: see fetchEventsFromFirst.
+vi.mock('$lib/loaders/base.js', () => ({ fetchEventsFromFirst: loaders.fetchEvents }));
+
+/** @type {Map<string, string>} */
+const storage = new Map();
+vi.stubGlobal('localStorage', {
+  getItem: (k) => storage.get(k) ?? null,
+  setItem: (k, v) => storage.set(k, String(v)),
+  removeItem: (k) => storage.delete(k)
+});
 vi.mock('$lib/helpers/relay-helper.js', () => ({
   getProfileLookupRelays: () => ['wss://lookup.example']
 }));
@@ -36,6 +45,7 @@ const kind3 = (pubkey, follows) => ({
 });
 
 beforeEach(() => {
+  storage.clear();
   mod._resetFollowedBy();
   contactLists = new Map([
     [F1, kind3(F1, [S1, S2])],
@@ -59,6 +69,36 @@ describe('followersAmong', () => {
 });
 
 describe('requestFollowedBy', () => {
+  // The follows' lists are not in the store yet.
+  beforeEach(() => {
+    contactLists = new Map();
+  });
+
+  // Two batches of subjects each brought back the same ~140 KB lists.
+  it('does not ask for a follow whose contact list is already in the store', () => {
+    contactLists.set(F1, kind3(F1, [S2]));
+    mod.requestFollowedBy([S1], [F1, F2]);
+    expect(loaders.fetchEvents.mock.calls[0][1].authors).toEqual([F2]);
+  });
+
+  it('starts the next request only when the one before has answered', () => {
+    const first = new Subject();
+    loaders.fetchEvents.mockReturnValueOnce(first);
+    mod.requestFollowedBy([S1], [F1, F2]);
+    mod.requestFollowedBy([S2], [F1, F2]);
+    expect(loaders.fetchEvents).toHaveBeenCalledTimes(1);
+    contactLists.set(F1, kind3(F1, [S1, S2])); // the first answer brought F1's list
+    first.complete();
+    expect(loaders.fetchEvents).toHaveBeenCalledTimes(2);
+    expect(loaders.fetchEvents.mock.calls[1][1]).toMatchObject({ authors: [F2], '#p': [S2] });
+  });
+
+  it('asks nobody when every follow’s list is in the store', () => {
+    contactLists.set(F1, kind3(F1, [S2]));
+    mod.requestFollowedBy([S1], [F1]);
+    expect(loaders.fetchEvents).not.toHaveBeenCalled();
+  });
+
   it('asks the lookup relays for the follows’ contact lists that tag the subjects', () => {
     mod.requestFollowedBy([S1, S2], [F1, F2]);
     expect(loaders.fetchEvents).toHaveBeenCalledWith(['wss://lookup.example'], {
@@ -102,5 +142,74 @@ describe('requestFollowedBy', () => {
     events.complete();
     sub.unsubscribe();
     expect(seen.length).toBeGreaterThan(0);
+  });
+});
+
+// The follows' contact lists are ~140 KB each: asking again on every page
+// load was 57 MB on the home page (2026-12-11). The answer — which follows
+// follow a subject — is a few pubkeys, kept per device.
+describe('followed-by cache', () => {
+  /** Ask, let the relays answer, then start a fresh page session with an empty store. */
+  function answeredThenReloaded() {
+    const lists = contactLists;
+    contactLists = new Map();
+    const events = new Subject();
+    loaders.fetchEvents.mockReturnValue(events);
+    mod.requestFollowedBy([S1, S2], [F1, F2]);
+    contactLists = lists; // the relay's answer lands in the store
+    events.complete();
+    mod._resetFollowedBy();
+    contactLists = new Map();
+    loaders.fetchEvents.mockReset();
+    loaders.fetchEvents.mockReturnValue(EMPTY);
+  }
+
+  it('answers from the device cache after a reload, without asking the relays', () => {
+    answeredThenReloaded();
+    expect(mod.followersAmong(S2, [F1, F2])).toEqual([F1, F2]);
+    expect(mod.followersAmong(S1, [F1, F2])).toEqual([F1]);
+    mod.requestFollowedBy([S1, S2], [F1, F2]);
+    expect(loaders.fetchEvents).not.toHaveBeenCalled();
+  });
+
+  it('remembers "nobody" too', () => {
+    const S3 = 'c'.repeat(64);
+    contactLists = new Map();
+    loaders.fetchEvents.mockReturnValue(EMPTY);
+    mod.requestFollowedBy([S3], [F1, F2]);
+    mod._resetFollowedBy();
+    loaders.fetchEvents.mockClear();
+    mod.requestFollowedBy([S3], [F1, F2]);
+    expect(loaders.fetchEvents).not.toHaveBeenCalled();
+  });
+
+  it('serves a stale answer and asks again in the background', () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      answeredThenReloaded();
+      vi.setSystemTime(Date.now() + mod.FOLLOWED_BY_TTL_MS + 1);
+      expect(mod.followersAmong(S1, [F1, F2])).toEqual([F1]);
+      mod.requestFollowedBy([S1], [F1, F2]);
+      expect(loaders.fetchEvents).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('ignores the cache of another follow list', () => {
+    answeredThenReloaded();
+    expect(mod.followersAmong(S1, [F1, F2, F3])).toEqual([]);
+    mod.requestFollowedBy([S1], [F1, F2, F3]);
+    expect(loaders.fetchEvents).toHaveBeenCalledTimes(1);
+  });
+
+  it('a request that was cut off (unsubscribed page, no answer) is not remembered', () => {
+    contactLists = new Map();
+    loaders.fetchEvents.mockReturnValue(new Subject());
+    mod.requestFollowedBy([S1], [F1, F2]);
+    mod._resetFollowedBy();
+    loaders.fetchEvents.mockClear();
+    mod.requestFollowedBy([S1], [F1, F2]);
+    expect(loaders.fetchEvents).toHaveBeenCalledTimes(1);
   });
 });

@@ -15,8 +15,9 @@ const io = vi.hoisted(() => ({ fetch: null, model: null, filters: [] }));
 vi.mock('$lib/loaders/base.js', async () => {
   const { Subject } = await import('rxjs');
   return {
-    fetchEvents: (relays, filter) => {
+    fetchEvents: (relays, filter, opts) => {
       io.filters.push([relays, filter]);
+      io.opts = opts;
       io.fetch = new Subject();
       return io.fetch;
     }
@@ -53,9 +54,31 @@ describe('watchNewFollowers', () => {
     io.filters = [];
   });
 
-  it('asks the relays once for every contact list naming the user, capped, no since', () => {
+  it('the first session asks for every contact list naming the user, capped, no since', () => {
     watchNewFollowers(ME, ['wss://r'], vi.fn());
     expect(io.filters).toEqual([[['wss://r'], { kinds: [3], '#p': [ME], limit: 500 }]]);
+  });
+
+  // 500 contact lists from five relays on every page load were 28 MB.
+  it('a later session asks only for lists published since the last look, with a day of margin', () => {
+    watchNewFollowers(ME, ['wss://r'], vi.fn(), { now: () => 5_000_000 });
+    io.fetch.complete();
+    io.filters = [];
+    watchNewFollowers(ME, ['wss://r'], vi.fn(), { now: () => 6_000_000 });
+    expect(io.filters[0][1]).toEqual({
+      kinds: [3],
+      '#p': [ME],
+      limit: 500,
+      since: 5_000_000 - 24 * 3600
+    });
+  });
+
+  it('the first look takes one relay’s answer, later looks ask every relay in the background', () => {
+    watchNewFollowers(ME, ['wss://r'], vi.fn(), { now: () => 5_000_000 });
+    expect(io.opts).toEqual({ background: true, firstAnswer: true });
+    io.fetch.complete();
+    watchNewFollowers(ME, ['wss://r'], vi.fn(), { now: () => 6_000_000 });
+    expect(io.opts).toEqual({ background: true, firstAnswer: false });
   });
 
   it('records the first session silently, then announces a newcomer', () => {
