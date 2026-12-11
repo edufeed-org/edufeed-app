@@ -15,7 +15,7 @@ import { fetchEvents, fetchOutbox } from '$lib/loaders/base.js';
 import { eventStore } from '$lib/stores/nostr-infrastructure.svelte';
 import { runtimeConfig } from '$lib/stores/config.svelte.js';
 import {
-  getProfileLookupRelays,
+  getNoteRelays,
   getCalendarRelays,
   getEducationalRelays,
   getArticleRelays,
@@ -30,7 +30,7 @@ import { participationFilter } from '$lib/helpers/educational/participation.js';
  *  path; on the outbox path the same sources supplement the user's write
  *  relays with the app's dedicated content relays. */
 export const FEED_RELAY_SOURCES = [
-  { kinds: [1], getRelays: getProfileLookupRelays },
+  { kinds: [1], getRelays: getNoteRelays },
   { kinds: [31922, 31923], getRelays: getCalendarRelays },
   { kinds: [30142], getRelays: getEducationalRelays },
   { kinds: [30023, 30146], getRelays: getArticleRelays },
@@ -165,7 +165,7 @@ export function startProfileFeedLoaders({ pubkeys, userPubkey = null, profilePag
     }
 
     // Repost loader (classic path)
-    const repostRelays = getProfileLookupRelays();
+    const repostRelays = getNoteRelays();
     if (repostRelays.length > 0) {
       subs.push(
         fetchEvents(repostRelays, { kinds: [6, 16], authors: pubkeys, limit: 50 }).subscribe()
