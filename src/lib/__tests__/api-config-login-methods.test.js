@@ -12,6 +12,8 @@ describe('GET /api/config — npubLogin + googleLogin', () => {
     expect(body.googleLogin).toEqual({
       enabled: false,
       centralUrl: 'https://auth.njump.me',
+      provider: 'google',
+      label: 'Google',
       operatorUrls: [
         'https://po.jumble.social',
         'https://po.coracle.social',

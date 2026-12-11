@@ -14,6 +14,10 @@ import {
   createPomegranateAccount,
   ensureProfile,
   aggregateNsec,
+  startGoogleLogin,
+  startRecovery,
+  recoverShard,
+  PomegranatePopupBlockedError,
   KIND_ACCOUNT_REGISTRATION,
   KIND_OPERATOR_REGISTRATION
 } from '../services/pomegranate.js';
@@ -201,5 +205,25 @@ describe('ensureProfile', () => {
     expect(profile.handler_pubkey).toBe('cd'.repeat(32));
     const [, createInit] = fetchMock.mock.calls[1];
     expect(createInit.method).toBe('POST');
+  });
+});
+
+describe('login provider', () => {
+  it('opens the popups of the configured provider, google by default', async () => {
+    const open = vi.fn(() => null); // a blocked popup: we only care about the URL
+    vi.stubGlobal('window', { open, screenX: 0, screenY: 0, outerWidth: 0, outerHeight: 0 });
+    const urls = () => open.mock.calls.map((call) => call[0]);
+
+    await expect(startGoogleLogin(CENTRAL)).rejects.toThrow(PomegranatePopupBlockedError);
+    await expect(startGoogleLogin(CENTRAL, 'oidc')).rejects.toThrow(PomegranatePopupBlockedError);
+    await expect(startRecovery(CENTRAL, 'pk', 'oidc')).rejects.toThrow();
+    await expect(recoverShard({ url: 'https://op.test', pubshard: '' }, 'oidc')).rejects.toThrow();
+
+    expect(urls()).toEqual([
+      `${CENTRAL}/login/google`,
+      `${CENTRAL}/login/oidc`,
+      `${CENTRAL}/login/oidc`,
+      'https://op.test/po/recover/oidc'
+    ]);
   });
 });

@@ -569,6 +569,11 @@ export function GET() {
     googleLogin: {
       enabled: parseBool(env.GOOGLE_LOGIN_ENABLED, false),
       centralUrl: env.POMEGRANATE_CENTRAL_URL || 'https://auth.njump.me',
+      // which of the central server's login providers to use: `oidc` for a
+      // self-hosted central in front of a Keycloak or other OIDC provider
+      provider: env.POMEGRANATE_PROVIDER || 'google',
+      // name shown on the login button and in texts, e.g. `edufeed` or a university's name
+      label: env.POMEGRANATE_LABEL || 'Google',
       operatorUrls: parseArray(env.POMEGRANATE_OPERATOR_URLS, [
         'https://po.jumble.social',
         'https://po.coracle.social',
