@@ -7,6 +7,18 @@ merge commits of the nostr PRs that landed since the previous tag.
 
 ## [Unreleased]
 
+## [0.20.1] - 2026-12-11
+
+### Fixed
+
+- Membership applications (`/admin/membership`): a row could show another
+  applicant's address and form answers, and "Adresse bereits vergeben" for
+  an address the applicant already holds; which rows were wrong changed on
+  every load. The page decrypted every application again each time one
+  finished (2022 calls for 56 applications), and under that load the nos2x
+  extension returned the answer of a different call. Each application is now
+  decrypted once, one after the other.
+
 ## [0.20.0] - 2026-12-10
 
 ### Added
