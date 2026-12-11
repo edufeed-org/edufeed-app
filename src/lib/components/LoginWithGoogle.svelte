@@ -30,6 +30,7 @@
   /** @type {import('$lib/services/pomegranate.js').GoogleToken | null} */
   let token = $state.raw(null);
 
+  const name = $derived(runtimeConfig.googleLogin?.label);
   const centralUrl = $derived(runtimeConfig.googleLogin?.centralUrl || '');
   const operatorUrls = $derived(runtimeConfig.googleLogin?.operatorUrls || []);
 
@@ -53,7 +54,8 @@
     } else if (name === 'PomegranatePopupClosedError') {
       errorMessage = m.auth_login_google_error_popup_closed();
     } else {
-      errorMessage = /** @type {Error} */ (err)?.message || m.auth_login_google_error_generic();
+      errorMessage =
+        /** @type {Error} */ (err)?.message || m.auth_login_google_error_generic({ name });
     }
     status = 'idle';
     console.warn('Google login failed:', err);
@@ -64,7 +66,7 @@
     errorMessage = '';
     status = 'authenticating';
     try {
-      const result = await startGoogleLogin(centralUrl);
+      const result = await startGoogleLogin(centralUrl, runtimeConfig.googleLogin?.provider);
       token = result.token;
       if (result.hasAccount) {
         await loginWithBunker(null);
@@ -92,7 +94,11 @@
     status = 'connecting';
     const { signer, pubkey } = await connectWithBunkerUrl(bunkerUrl, { pool });
     const { account } = registerBunkerAccount(manager, pubkey, signer);
-    account.metadata = { ...(account.metadata || {}), pomegranateCentral: central };
+    account.metadata = {
+      ...(account.metadata || {}),
+      pomegranateCentral: central,
+      pomegranateBunker: bunkerUrl
+    };
     // manager.accounts$ only emits on account add/remove, not on metadata
     // mutation, so localStorage persistence (subscribed in AccountManager.svelte)
     // never fires for this change — save manually or the Google tag (and the
@@ -153,16 +159,16 @@
 
 <dialog id={modalId} class="modal">
   <div class="modal-box">
-    <h1 class="text-lg font-bold">{m.auth_login_google_title()}</h1>
+    <h1 class="text-lg font-bold">{m.auth_login_google_title({ name })}</h1>
 
     {#if status === 'idle'}
-      <p class="py-4">{m.auth_login_google_intro()}</p>
+      <p class="py-4">{m.auth_login_google_intro({ name })}</p>
       {#if errorMessage}
         <div class="mb-4 alert alert-error"><span class="text-sm">{errorMessage}</span></div>
       {/if}
       <button data-testid="google-login-start" class="btn w-full btn-primary" onclick={start}>
-        <GoogleIcon />
-        {m.auth_login_google_start()}
+        {#if runtimeConfig.googleLogin?.provider === 'google'}<GoogleIcon />{/if}
+        {m.auth_login_google_start({ name })}
       </button>
     {:else if status === 'backup'}
       <div class="space-y-4 py-4" data-testid="google-backup-step">
@@ -202,7 +208,7 @@
       <div class="flex flex-col items-center gap-3 py-8" data-testid="google-login-progress">
         <span class="loading loading-lg loading-spinner"></span>
         <span class="text-sm opacity-80">
-          {#if status === 'authenticating'}{m.auth_login_google_status_authenticating()}
+          {#if status === 'authenticating'}{m.auth_login_google_status_authenticating({ name })}
           {:else if status === 'creating'}{m.auth_login_google_status_creating()}
           {:else}{m.auth_login_google_status_connecting()}{/if}
         </span>
