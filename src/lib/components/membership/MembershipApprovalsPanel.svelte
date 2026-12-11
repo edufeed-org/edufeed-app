@@ -168,12 +168,42 @@
     };
   });
 
-  // Decrypt each response as it arrives.
+  /**
+   * Response ids whose decryption has been started, and the chain that runs
+   * them one after the other. Checking `decrypted` here instead re-ran the
+   * effect on every decrypted row and started another decrypt for every row
+   * still in flight: 2022 calls for 56 applications. Under that flood nos2x
+   * answered calls with another call's plaintext, so a row showed someone
+   * else's handle and "already taken" — differently on every load.
+   *
+   * @type {Set<string>}
+   */
+  // eslint-disable-next-line svelte/prefer-svelte-reactivity -- ephemeral dedup, not reactive state
+  const decryptStarted = new Set();
+  /** @type {import('nostr-tools').NostrEvent[]} */
+  const decryptQueue = [];
+  let decrypting = false;
+
+  async function drainDecryptQueue() {
+    if (decrypting) return;
+    decrypting = true;
+    try {
+      for (let next = decryptQueue.shift(); next; next = decryptQueue.shift()) {
+        await decryptOne(next);
+      }
+    } finally {
+      decrypting = false;
+    }
+  }
+
+  // Decrypt each response once as it arrives.
   $effect(() => {
     for (const response of responses) {
-      if (decrypted.has(response.id)) continue;
-      decryptOne(response);
+      if (decryptStarted.has(response.id)) continue;
+      decryptStarted.add(response.id);
+      decryptQueue.push(response);
     }
+    drainDecryptQueue();
   });
 
   /**
