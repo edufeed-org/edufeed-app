@@ -275,6 +275,33 @@ describe('MembershipApprovalsPanel', () => {
     expect(names.sort()).toEqual(['maria', 'paula']);
   });
 
+  it('decrypts each application once, one at a time', async () => {
+    // The decrypt effect used to re-run on every decrypted row and start a new
+    // decrypt for every row still in flight: 2022 calls for 56 applications on
+    // edufeed.org. Under that flood nos2x answered calls with another call's
+    // plaintext, so rows showed someone else's handle and "already taken".
+    const pubkeys = ['1', '2', '3', '4'].map((c) => c.repeat(64));
+    timelineState.events = pubkeys.map((pubkey, i) =>
+      makeResponse(`user${i}`, { id: `resp-${i}`, pubkey })
+    );
+    let inFlight = 0;
+    let maxInFlight = 0;
+    nip44DecryptMock.mockImplementation(async (/** @type {string} */ pubkey) => {
+      maxInFlight = Math.max(maxInFlight, ++inFlight);
+      await new Promise((r) => setTimeout(r, 5));
+      inFlight--;
+      return JSON.stringify([['response', 'wished_handle', `user${pubkeys.indexOf(pubkey)}`]]);
+    });
+    mockFetch({ wellKnown: emptyWellKnown() });
+
+    const { findByText } = render(MembershipApprovalsPanel);
+    for (let i = 0; i < pubkeys.length; i++) await findByText(new RegExp(`user${i}@`));
+    await new Promise((r) => setTimeout(r, 50));
+
+    expect(nip44DecryptMock).toHaveBeenCalledTimes(pubkeys.length);
+    expect(maxInFlight).toBe(1);
+  });
+
   it('does not retry an upstream lookup that was rate-limited', async () => {
     const releasePaula = twoStaggeredApplicants();
     const fetchSpy = mockFetch({
