@@ -255,6 +255,17 @@ export function getProfileLookupRelays() {
 }
 
 /**
+ * Relays asked for an author's notes and reposts (kind 1, 6, 16).
+ * Not the profile lookup set: an indexer holds no notes and answers EOSE at
+ * once, which starts a one-shot's 3 s completion grace — the request then
+ * closed before the relays that hold the notes had answered.
+ * @returns {string[]}
+ */
+export function getNoteRelays() {
+  return [...new Set([...getAppRelaysForCategory('communikey'), ...getFallbackRelays()])];
+}
+
+/**
  * NIP-50 capable relays for free-text profile search (kind 0 + `search`).
  * Deliberately NOT unioned with the lookup relays: strfry-based ones reject
  * the `search` filter field outright ("bad req: unrecognised filter item"),

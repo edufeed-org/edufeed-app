@@ -9,6 +9,7 @@ const getWriteRelays = vi.fn(async () => ['wss://own/']);
 vi.mock('$lib/services/relay-service.svelte.js', () => ({ getWriteRelays }));
 vi.mock('$lib/helpers/relay-helper.js', () => ({
   getProfileLookupRelays: () => ['wss://lookup/'],
+  getNoteRelays: () => ['wss://notes/'],
   getCalendarRelays: () => ['wss://cal/'],
   getEducationalRelays: () => ['wss://edu/'],
   getArticleRelays: () => ['wss://long/'],
@@ -41,6 +42,18 @@ describe('startProfileFeedLoaders: profile page', () => {
     expect(
       calls().some(([relays, f]) => relays.includes('wss://all/') && f.kinds?.includes(30818))
     ).toBe(true);
+  });
+
+  // The lookup set contains indexers: they hold no notes, answer EOSE at
+  // once and so end the one-shot before the note relays have answered.
+  it('fetches notes and reposts from the note relays, not the profile lookup set', () => {
+    startProfileFeedLoaders({ pubkeys: ['a'.repeat(64)], profilePage: true });
+    for (const kind of [1, 6]) {
+      expect(
+        calls().some(([relays, f]) => relays.includes('wss://notes/') && f.kinds?.includes(kind))
+      ).toBe(true);
+    }
+    expect(calls().some(([relays]) => relays.includes('wss://lookup/'))).toBe(false);
   });
 
   it('leaves the feeds (dashboard) without wikis', () => {

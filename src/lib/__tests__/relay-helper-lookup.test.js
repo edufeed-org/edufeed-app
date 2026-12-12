@@ -32,7 +32,8 @@ vi.mock('$lib/services/app-relay-service.svelte.js', () => ({
   })
 }));
 
-const { getAllLookupRelays, getFallbackRelays, getEventLoaderLookupRelays } = await import(
+const { getAllLookupRelays, getFallbackRelays, getEventLoaderLookupRelays, getNoteRelays } =
+  await import(
   '$lib/helpers/relay-helper.js'
 );
 
@@ -100,5 +101,27 @@ describe('getNotificationFallbackRelays', () => {
       'wss://fallback1.example.com',
       'wss://fallback2.example.com'
     ]);
+  });
+});
+
+// An indexer holds no notes and answers EOSE at once; in a one-shot that
+// starts the 3 s completion grace, and the request closed before the relays
+// that do hold the notes had answered (a cold profile showed no notes).
+describe('getNoteRelays', () => {
+  beforeEach(() => {
+    mockAppSettings.gatedMode = false;
+  });
+
+  it('asks the communikey and fallback relays, never the indexers', () => {
+    expect(getNoteRelays()).toEqual([
+      'wss://comm.example.com',
+      'wss://fallback1.example.com',
+      'wss://fallback2.example.com'
+    ]);
+  });
+
+  it('keeps to the app relays in gated mode', () => {
+    mockAppSettings.gatedMode = true;
+    expect(getNoteRelays()).toEqual(['wss://comm.example.com']);
   });
 });
