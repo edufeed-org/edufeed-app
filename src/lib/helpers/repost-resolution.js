@@ -77,9 +77,10 @@ export function resolveRepostReferences(
       eventStore.add(embedded);
     }
 
-    // 2. Collect e-tag references for batch fetch
+    // 2. Collect e-tag references for batch fetch — not the ones already
+    // here (embedded above, or loaded with the feed).
     const eventPointer = getSharedEventPointer(repost);
-    if (eventPointer && !seenIds.has(eventPointer.id)) {
+    if (eventPointer && !seenIds.has(eventPointer.id) && !eventStore.getEvent(eventPointer.id)) {
       seenIds.add(eventPointer.id);
       newPointers.push(eventPointer);
     }

@@ -96,6 +96,25 @@ describe('resolveRepostReferences', () => {
     expect(pool.request).toHaveBeenCalledWith(relays, [{ ids: ['evt1'] }], expect.any(Object));
   });
 
+  // Every repost on the home page asked every lookup relay for an event it
+  // already held (embedded in the repost, or loaded with the feed): 3,100
+  // single-id REQs on one page load.
+  it('does not fetch a reposted event the store already holds', () => {
+    /** @type {any} */ (getEmbededSharedEvent).mockReturnValue(undefined);
+    /** @type {any} */ (getSharedEventPointer).mockReturnValue({ id: 'evt1', relays: [] });
+    /** @type {any} */ (getSharedAddressPointer).mockReturnValue(undefined);
+    eventStore.getEvent = vi.fn(() => ({ id: 'evt1' }));
+
+    resolveRepostReferences([{ id: 'rp1', kind: 6, tags: [['e', 'evt1']], content: '' }], {
+      eventStore,
+      pool,
+      loadReferenced,
+      relays
+    });
+
+    expect(pool.request).not.toHaveBeenCalled();
+  });
+
   it('resolves a-tag via loadReferenced (hints + lookup relays, then the author outboxes)', () => {
     /** @type {any} */ (getEmbededSharedEvent).mockReturnValue(undefined);
     /** @type {any} */ (getSharedEventPointer).mockReturnValue(undefined);
@@ -134,7 +153,10 @@ describe('resolveRepostReferences', () => {
     );
     /** @type {any} */ (getSharedAddressPointer).mockReturnValue(undefined);
     pool.request = vi.fn(() => of({ id: 'evt2', kind: 1, pubkey: 'p' }));
-    eventStore.getEvent = vi.fn((/** @type {string} */ id) => (id === 'evt2' ? {} : undefined));
+    // The store holds what the batch brought, not before.
+    const held = new Set();
+    eventStore.add = vi.fn((/** @type {any} */ e) => held.add(e.id));
+    eventStore.getEvent = vi.fn((/** @type {string} */ id) => (held.has(id) ? {} : undefined));
 
     resolveRepostReferences(
       [

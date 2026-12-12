@@ -1,8 +1,9 @@
 /**
  * Contacts Store — Bulk Mailbox Loading Tests
  *
- * Tests that loading contacts also bulk-loads kind 10002 (NIP-65 relay lists)
- * for all followed pubkeys, enabling the outbox model to work reactively.
+ * Tests that loading contacts also loads the relay lists (kind 10002, for
+ * the outbox model) and profiles of all followed pubkeys, through
+ * refreshFollows (its own behaviour: follows-refresh.test.js).
  *
  * @vitest-environment jsdom
  */
@@ -13,20 +14,15 @@ const CONTACT_A = 'contact_a_pubkey';
 const CONTACT_B = 'contact_b_pubkey';
 const CONTACT_C = 'contact_c_pubkey';
 
-// --- Capture what fetchEvents receives ---
+// --- Capture what refreshFollows receives ---
 
 /** @type {Array<{args: any[], subscribeFn: ReturnType<typeof vi.fn>}>} */
-const timelineLoaderCalls = [];
+const refreshCalls = [];
 
-/**
- * Each call to fetchEvents records its (relays, filters) and returns an
- * observable-like that records its subscribe call.
- * @param {any[]} args
- */
-function mockFetchEvents(...args) {
+/** @param {any[]} args */
+function mockRefreshFollows(...args) {
   const subscribeFn = vi.fn(() => ({ unsubscribe: vi.fn() }));
-  const entry = { args, subscribeFn };
-  timelineLoaderCalls.push(entry);
+  refreshCalls.push({ args, subscribeFn });
   return { subscribe: subscribeFn };
 }
 
@@ -62,20 +58,13 @@ vi.mock('$lib/loaders/contact-list-loader.js', () => ({
   }))
 }));
 
-vi.mock('$lib/loaders/base.js', () => ({
-  timedPool: vi.fn(),
-  fetchEvents: (/** @type {any[]} */ ...args) => mockFetchEvents(...args)
+vi.mock('$lib/loaders/follows-refresh.js', () => ({
+  refreshFollows: (/** @type {any[]} */ ...args) => mockRefreshFollows(...args)
 }));
 
 vi.mock('$lib/services/relay-service.svelte.js', () => ({
   getWriteRelays: vi.fn(async () => ['wss://relay.example.com']),
   getRelayListLookupRelays: vi.fn(() => ['wss://purplepag.es', 'wss://relay.nos.social'])
-}));
-
-vi.mock('$lib/loaders/profile.js', () => ({
-  profileLoader: vi.fn(() => ({
-    subscribe: vi.fn(() => ({ unsubscribe: vi.fn() }))
-  }))
 }));
 
 vi.mock('$lib/helpers/relay-helper.js', () => ({
@@ -90,14 +79,14 @@ describe('contacts store — bulk mailbox loading', () => {
   beforeEach(async () => {
     vi.clearAllMocks();
     capturedModelHandler = null;
-    timelineLoaderCalls.length = 0;
+    refreshCalls.length = 0;
 
     vi.resetModules();
     const mod = await import('../stores/contacts.svelte.js');
     contactsStore = mod.contactsStore;
   });
 
-  it('bulk-loads kind 10002 for all contacts after kind 3 loads', async () => {
+  it('loads relay lists and profiles for all contacts after kind 3 loads', async () => {
     await contactsStore.loadContacts(USER_PUBKEY);
 
     // Simulate ContactsModel emitting followed pubkeys
@@ -107,51 +96,35 @@ describe('contacts store — bulk mailbox loading', () => {
       { pubkey: CONTACT_C }
     ]);
 
-    // Find the fetchEvents call for kind 10002
-    const mailboxCall = timelineLoaderCalls.find((call) => call.args[1]?.kinds?.[0] === 10002);
-
-    expect(mailboxCall).toBeDefined();
-    // Should include all contact pubkeys in the authors filter
-    expect(mailboxCall?.args[1].authors).toEqual(
-      expect.arrayContaining([CONTACT_A, CONTACT_B, CONTACT_C])
-    );
-    // Should use relay list lookup relays
-    expect(mailboxCall?.args[0]).toEqual(
-      expect.arrayContaining(['wss://purplepag.es', 'wss://relay.nos.social'])
-    );
+    expect(refreshCalls).toHaveLength(1);
+    expect(refreshCalls[0].args).toEqual([
+      USER_PUBKEY,
+      [CONTACT_A, CONTACT_B, CONTACT_C],
+      {
+        relayListRelays: ['wss://purplepag.es', 'wss://relay.nos.social'],
+        profileRelays: ['wss://relay.example.com']
+      }
+    ]);
+    expect(refreshCalls[0].subscribeFn).toHaveBeenCalled();
   });
 
-  it('subscribes to the mailbox loader', async () => {
+  // The ContactsModel re-emits when the list changes (and on every republish).
+  it('asks for each contact once per load: a re-emission brings only the new follow', async () => {
+    await contactsStore.loadContacts(USER_PUBKEY);
+    capturedModelHandler?.next?.([{ pubkey: CONTACT_A }]);
+    capturedModelHandler?.next?.([{ pubkey: CONTACT_A }, { pubkey: CONTACT_B }]);
+
+    expect(refreshCalls.map((call) => call.args[1])).toEqual([[CONTACT_A], [CONTACT_B]]);
+  });
+
+  it('asks again after the store was cleared (another account)', async () => {
+    await contactsStore.loadContacts(USER_PUBKEY);
+    capturedModelHandler?.next?.([{ pubkey: CONTACT_A }]);
+    contactsStore.clear();
     await contactsStore.loadContacts(USER_PUBKEY);
     capturedModelHandler?.next?.([{ pubkey: CONTACT_A }]);
 
-    const mailboxCall = timelineLoaderCalls.find((call) => call.args[1]?.kinds?.[0] === 10002);
-    expect(mailboxCall).toBeDefined();
-    expect(mailboxCall?.subscribeFn).toHaveBeenCalled();
-  });
-
-  it('skips mailbox loading when no contacts', async () => {
-    await contactsStore.loadContacts(USER_PUBKEY);
-    capturedModelHandler?.next?.([]);
-
-    const mailboxCall = timelineLoaderCalls.find((call) => call.args[1]?.kinds?.[0] === 10002);
-    expect(mailboxCall).toBeUndefined();
-  });
-
-  it('skips mailbox loading when no lookup relays configured', async () => {
-    const { getRelayListLookupRelays } = await import('$lib/services/relay-service.svelte.js');
-    vi.mocked(getRelayListLookupRelays).mockReturnValue([]);
-
-    vi.resetModules();
-    timelineLoaderCalls.length = 0;
-    const mod = await import('../stores/contacts.svelte.js');
-    contactsStore = mod.contactsStore;
-
-    await contactsStore.loadContacts(USER_PUBKEY);
-    capturedModelHandler?.next?.([{ pubkey: CONTACT_A }]);
-
-    const mailboxCall = timelineLoaderCalls.find((call) => call.args[1]?.kinds?.[0] === 10002);
-    expect(mailboxCall).toBeUndefined();
+    expect(refreshCalls.map((call) => call.args[1])).toEqual([[CONTACT_A], [CONTACT_A]]);
   });
 
   // Note: cleanup of mailbox subscriptions on clear() is verified by
