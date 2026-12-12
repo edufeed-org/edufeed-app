@@ -31,6 +31,10 @@ merge commits of the nostr PRs that landed since the previous tag.
     (about 6,300 requests on a home page load, now about 1,900).
 - One-shot reads answer a relay's `auth-required` with the active account
   and ask again. The relay then knows which account is reading.
+- Pictures of people outside your network stay blurred on their profile
+  and in follower lists, with two exceptions now: files on the deployment's
+  own Blossom server are always shown, and so are people who hold a NIP-05
+  handle on one of the deployment's domains. Inbox folding is unchanged.
 
 ### Fixed
 
@@ -46,6 +50,11 @@ merge commits of the nostr PRs that landed since the previous tag.
   (`patches/nostr-idb@6.2.0.patch`); a local checkout needs `pnpm install`.
 - `purplepag.es` ignores `limit` and is left out of the capped contact-list
   requests (fixed list in `src/lib/loaders/followed-by.js`).
+- The blur exceptions follow existing settings: the own server is
+  `DEFAULT_BLOSSOM_SERVERS` while the upload gate is on, the domains are
+  `BLOSSOM_ELIGIBLE_NIP05_DOMAINS`. With `PROFILE_IMAGE_UPLOAD_NSEC` set,
+  avatars of accounts that are not eligible land on the own server too and
+  are shown unblurred.
 
 ## [0.20.1] - 2026-12-11
 
