@@ -3,12 +3,14 @@
 /** @vitest-environment jsdom */
 /**
  * useFollowGraph(getPubkey) — followers (contact lists that p-tag the
- * person) and following (their own contact list) for a profile, fetched
- * from the lookup relays with a capped follower REQ and read back from the
- * EventStore, store first.
+ * person) and following (their own contact list) for a profile. The number
+ * of followers comes from a NIP-45 COUNT; the follower lists themselves
+ * (~50 KB each, 59 MB for one profile view) load only when the list is
+ * opened, or when no relay can count.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { flushSync } from 'svelte';
+import { Subject } from 'rxjs';
 
 const P = 'f'.repeat(64);
 const A = 'a'.repeat(64);
@@ -32,8 +34,17 @@ vi.mock('$lib/stores/nostr-infrastructure.svelte', async () => {
   };
 });
 vi.mock('applesauce-core/models', () => ({ TimelineModel: 'TimelineModel' }));
-const loaders = vi.hoisted(() => ({ fetchEvents: vi.fn() }));
-vi.mock('$lib/loaders/base.js', () => ({ fetchEvents: loaders.fetchEvents }));
+const loaders = vi.hoisted(() => ({
+  fetchEvents: vi.fn(),
+  fetchEventsFromFirst: vi.fn(),
+  countEvents: vi.fn(),
+  count: null
+}));
+vi.mock('$lib/loaders/base.js', () => ({
+  fetchEvents: loaders.fetchEvents,
+  fetchEventsFromFirst: loaders.fetchEventsFromFirst,
+  countEvents: loaders.countEvents
+}));
 vi.mock('$lib/helpers/relay-helper.js', () => ({
   getProfileLookupRelays: () => ['wss://lookup.example']
 }));
@@ -53,6 +64,11 @@ describe('useFollowGraph', () => {
     store.filters = [];
     loaders.fetchEvents.mockReset();
     loaders.fetchEvents.mockReturnValue({ subscribe: () => ({ unsubscribe: () => {} }) });
+    loaders.fetchEventsFromFirst.mockReset();
+    loaders.fetchEventsFromFirst.mockReturnValue({ subscribe: () => ({ unsubscribe: () => {} }) });
+    loaders.count = new Subject();
+    loaders.countEvents.mockReset();
+    loaders.countEvents.mockReturnValue(loaders.count);
   });
   afterEach(() => {
     cleanup?.();
@@ -68,17 +84,56 @@ describe('useFollowGraph', () => {
     return () => get();
   }
 
-  it('asks the lookup relays for the followers (capped) and the person’s own list', () => {
+  const followerListRequest = [
+    ['wss://lookup.example'],
+    { kinds: [3], '#p': [P], limit: FOLLOWER_CAP }
+  ];
+
+  it('asks for the person’s own list and a follower COUNT, not for the follower lists', () => {
     mount(P);
     expect(loaders.fetchEvents).toHaveBeenCalledWith(
       ['wss://lookup.example'],
-      [
-        { kinds: [3], '#p': [P], limit: FOLLOWER_CAP },
-        { kinds: [3], authors: [P], limit: 1 }
-      ],
+      { kinds: [3], authors: [P], limit: 1 },
       { cache: true }
     );
+    expect(loaders.countEvents).toHaveBeenCalledWith(['wss://lookup.example'], {
+      kinds: [3],
+      '#p': [P]
+    });
+    expect(loaders.fetchEventsFromFirst).not.toHaveBeenCalled();
     expect(store.filters).toEqual([{ kinds: [3], '#p': [P] }]);
+  });
+
+  it('shows the counted number, uncapped', () => {
+    const get = mount(P);
+    loaders.count.next(884);
+    loaders.count.next(12889);
+    loaders.count.complete();
+    flushSync();
+    expect(get()).toMatchObject({ followerCount: 12889, capped: false });
+    expect(loaders.fetchEventsFromFirst).not.toHaveBeenCalled();
+  });
+
+  it('loads the follower lists (one relay at a time, capped) when the list is opened, once', () => {
+    const get = mount(P);
+    get().loadFollowers();
+    get().loadFollowers();
+    expect(loaders.fetchEventsFromFirst).toHaveBeenCalledTimes(1);
+    expect(loaders.fetchEventsFromFirst).toHaveBeenCalledWith(...followerListRequest);
+  });
+
+  it('falls back to loading the lists when no relay can count', () => {
+    mount(P);
+    loaders.count.complete();
+    expect(loaders.fetchEventsFromFirst).toHaveBeenCalledWith(...followerListRequest);
+  });
+
+  it('never shows fewer followers than the lists in the store', () => {
+    const get = mount(P);
+    loaders.count.next(1);
+    store.timeline.next([kind3(A, [P]), kind3(B, [P])]);
+    flushSync();
+    expect(get().followerCount).toBe(2);
   });
 
   it('reads followers and following from the store as they arrive', () => {
@@ -90,7 +145,7 @@ describe('useFollowGraph', () => {
     expect(get()).toMatchObject({ followers: [A, B], following: [A], capped: false });
   });
 
-  it('marks the follower count capped once the capped fetch is full', () => {
+  it('marks the follower count capped when the capped list is full and nothing was counted', () => {
     const get = mount(P);
     const many = Array.from({ length: FOLLOWER_CAP }, (_, i) =>
       kind3(i.toString(16).padStart(64, '0'), [P])

@@ -16,11 +16,11 @@
  * republished.
  */
 
-/** @typedef {{ seeded: boolean, seededAt: number, known: Record<string, number> }} FollowerLedger */
+/** @typedef {{ seeded: boolean, seededAt: number, checkedAt: number, known: Record<string, number> }} FollowerLedger */
 
 /** @returns {FollowerLedger} */
 export function emptyLedger() {
-  return { seeded: false, seededAt: 0, known: {} };
+  return { seeded: false, seededAt: 0, checkedAt: 0, known: {} };
 }
 
 /**
@@ -30,6 +30,17 @@ export function emptyLedger() {
  */
 export function markSeeded(ledger, now) {
   return ledger.seeded ? ledger : { ...ledger, seeded: true, seededAt: now };
+}
+
+/**
+ * Remember when the relays were last asked (unix seconds), so the next
+ * session asks only for lists published since.
+ * @param {FollowerLedger} ledger
+ * @param {number} at
+ * @returns {FollowerLedger}
+ */
+export function markChecked(ledger, at) {
+  return { ...ledger, checkedAt: at };
 }
 
 /**
@@ -94,7 +105,8 @@ export function parseLedger(raw) {
     for (const [pk, at] of Object.entries(value.known)) {
       if (/^[0-9a-f]{64}$/.test(pk) && typeof at === 'number') known[pk] = at;
     }
-    return { seeded: value.seeded, seededAt, known };
+    const checkedAt = typeof value.checkedAt === 'number' ? value.checkedAt : 0;
+    return { seeded: value.seeded, seededAt, checkedAt, known };
   } catch {
     return emptyLedger();
   }

@@ -8,8 +8,12 @@ import { lastValueFrom, of, Subject, throwError, toArray } from 'rxjs';
 
 const eventStore = new EventStore({ verifyEvent: () => true });
 const request = vi.fn();
+const count = vi.fn();
 vi.mock('$lib/stores/nostr-infrastructure.svelte', () => ({
-  pool: { request: (/** @type {any[]} */ ...args) => request(...args) },
+  pool: {
+    request: (/** @type {any[]} */ ...args) => request(...args),
+    count: (/** @type {any[]} */ ...args) => count(...args)
+  },
   eventStore
 }));
 /** @type {import('vitest').Mock<(filters: any) => Promise<any[]>>} */
@@ -40,6 +44,7 @@ const B = 'b'.repeat(64);
 
 beforeEach(() => {
   request.mockReset();
+  count.mockReset();
   cacheRequest.mockClear();
 });
 
@@ -81,6 +86,158 @@ describe('fetchEvents', () => {
 
     const got = await lastValueFrom(
       fetchEvents(['wss://a.example/'], { kinds: [1] }).pipe(toArray())
+    );
+    expect(got).toEqual([]);
+  });
+});
+
+// Contact lists (kind 3) are ~50 KB each and the same list sits on every
+// lookup relay: asking five relays at once downloaded each list five times
+// (171 MB on a cold profile page, 2026-12-11).
+describe('fetchEventsFromFirst', () => {
+  it('stops at the first relay that sends anything', async () => {
+    const { fetchEventsFromFirst } = await import('$lib/loaders/base.js');
+    request.mockReturnValue(of(ev(500)));
+
+    const got = await lastValueFrom(
+      fetchEventsFromFirst(['wss://a.example/', 'wss://b.example/'], { kinds: [3] }).pipe(toArray())
+    );
+
+    expect(request.mock.calls.map(([relays]) => relays)).toEqual([['wss://a.example/']]);
+    expect(got.map((e) => e.id)).toEqual(['id-500']);
+    expect(eventStore.hasEvent('id-500')).toBe(true);
+  });
+
+  it('is also reachable as fetchEvents(…, { firstAnswer: true })', async () => {
+    const { fetchEvents } = await import('$lib/loaders/base.js');
+    request.mockReturnValue(of(ev(503)));
+    await lastValueFrom(
+      fetchEvents(
+        ['wss://a.example/', 'wss://b.example/'],
+        { kinds: [3] },
+        { firstAnswer: true }
+      ).pipe(toArray())
+    );
+    expect(request.mock.calls.map(([relays]) => relays)).toEqual([['wss://a.example/']]);
+  });
+
+  it('asks the next relay when one fails or has nothing', async () => {
+    const { fetchEventsFromFirst } = await import('$lib/loaders/base.js');
+    request
+      .mockReturnValueOnce(throwError(() => new Error('down')))
+      .mockReturnValueOnce(of())
+      .mockReturnValueOnce(of(ev(501)));
+
+    const got = await lastValueFrom(
+      fetchEventsFromFirst(['wss://a.example/', 'wss://b.example/', 'wss://c.example/'], {
+        kinds: [3]
+      }).pipe(toArray())
+    );
+
+    expect(request.mock.calls.map(([relays]) => relays[0])).toEqual([
+      'wss://a.example/',
+      'wss://b.example/',
+      'wss://c.example/'
+    ]);
+    expect(got.map((e) => e.id)).toEqual(['id-501']);
+  });
+
+  // A relay whose whole answer is already in the store answered all the
+  // same: the next relay must not be asked for it again.
+  it('counts an answer of already known events as an answer', async () => {
+    const { fetchEventsFromFirst } = await import('$lib/loaders/base.js');
+    eventStore.add(ev(502));
+    request.mockReturnValue(of(ev(502)));
+
+    await lastValueFrom(
+      fetchEventsFromFirst(['wss://a.example/', 'wss://b.example/'], { kinds: [3] }).pipe(
+        toArray()
+      ),
+      { defaultValue: null }
+    );
+    expect(request).toHaveBeenCalledTimes(1);
+  });
+});
+
+// Background requests (who follows whom) must not share a socket's queue
+// with what the page shows: a relay answered a profile's notes 7-12 s late
+// behind 24 MB of contact lists, past the one-shot cap.
+describe('fetchEvents background', () => {
+  it('waits until the foreground one-shots in flight have ended', async () => {
+    vi.useFakeTimers();
+    try {
+      const { fetchEvents, BACKGROUND_MIN_DELAY_MS } = await import('$lib/loaders/base.js');
+      const foreground = new Subject();
+      request.mockReturnValueOnce(foreground).mockReturnValue(of(ev(601)));
+
+      fetchEvents(['wss://a.example/'], { kinds: [1] }).subscribe();
+      let done = false;
+      fetchEvents(['wss://a.example/'], { kinds: [3] }, { background: true }).subscribe({
+        complete: () => (done = true)
+      });
+
+      await vi.advanceTimersByTimeAsync(BACKGROUND_MIN_DELAY_MS + 1000);
+      expect(request).toHaveBeenCalledTimes(1);
+
+      foreground.complete();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(request).toHaveBeenCalledTimes(2);
+      expect(request.mock.calls[1][1]).toEqual([{ kinds: [3] }]);
+      expect(done).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('never waits forever for a foreground request that hangs', async () => {
+    vi.useFakeTimers();
+    try {
+      const { fetchEvents, BACKGROUND_MAX_WAIT_MS } = await import('$lib/loaders/base.js');
+      request.mockReturnValueOnce(new Subject()).mockReturnValue(of());
+      fetchEvents(['wss://a.example/'], { kinds: [1] }).subscribe();
+      fetchEvents(['wss://a.example/'], { kinds: [3] }, { background: true }).subscribe();
+      await vi.advanceTimersByTimeAsync(BACKGROUND_MAX_WAIT_MS + 5000);
+      expect(request).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
+// NIP-45: a number instead of the events. purplepag.es answers "unsupported",
+// relay.primal.net and relay.edufeed.org answer (measured 2026-12-11).
+describe('countEvents', () => {
+  it('emits the highest count the relays have answered so far', async () => {
+    const { countEvents } = await import('$lib/loaders/base.js');
+    count.mockReturnValue(
+      of(
+        { 'wss://a.example/': { ok: false, error: new Error('unsupported') } },
+        {
+          'wss://a.example/': { ok: false, error: new Error('unsupported') },
+          'wss://b.example/': { ok: true, value: { count: 884 } }
+        },
+        {
+          'wss://a.example/': { ok: false, error: new Error('unsupported') },
+          'wss://b.example/': { ok: true, value: { count: 884 } },
+          'wss://c.example/': { ok: true, value: { count: 12889 } }
+        }
+      )
+    );
+    const got = await lastValueFrom(
+      countEvents(['wss://a.example/', 'wss://b.example/', 'wss://c.example/'], {
+        kinds: [3],
+        '#p': [A]
+      }).pipe(toArray())
+    );
+    expect(got).toEqual([884, 12889]);
+    expect(count.mock.calls[0][1]).toEqual({ kinds: [3], '#p': [A] });
+  });
+
+  it('completes without a number when no relay can count', async () => {
+    const { countEvents } = await import('$lib/loaders/base.js');
+    count.mockReturnValue(throwError(() => new Error('all relays failed')));
+    const got = await lastValueFrom(
+      countEvents(['wss://a.example/'], { kinds: [3] }).pipe(toArray())
     );
     expect(got).toEqual([]);
   });

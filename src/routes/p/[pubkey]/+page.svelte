@@ -427,7 +427,11 @@
   // hasn't loaded yet), fall back to the first visible tab; return to the
   // wanted tab once it shows (posts often count in after communities).
   $effect(() => {
-    const next = resolveActiveTab(wantedTab, activeTab, visibleTabs.map((t) => t.id));
+    const next = resolveActiveTab(
+      wantedTab,
+      activeTab,
+      visibleTabs.map((t) => t.id)
+    );
     if (next !== activeTab) {
       activeTab = next;
       activatedTabs.add(next);
@@ -539,11 +543,14 @@
       {isFollowing}
       {followLoading}
       postsCount={tabCounts.posts}
-      followersCount={followGraph.followers.length}
+      followersCount={followGraph.followerCount}
       followersCapped={followGraph.capped}
       followingCount={followGraph.following.length}
       onShowPosts={postsStatTab ? showPostsTab : undefined}
-      onShowFollowers={() => (openFollowList = 'followers')}
+      onShowFollowers={() => {
+        followGraph.loadFollowers();
+        openFollowList = 'followers';
+      }}
       onShowFollowing={() => (openFollowList = 'following')}
       editing={editingTabs}
       {isCommunity}

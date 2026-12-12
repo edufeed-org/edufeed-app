@@ -18,8 +18,31 @@ import {
   relayLiveness,
   watchConnectDeadline
 } from '$lib/stores/relay-liveness.js';
-import { EMPTY, defer, from, isObservable, merge, mergeAll, mergeMap, of } from 'rxjs';
-import { catchError, filter } from 'rxjs/operators';
+import {
+  EMPTY,
+  Subject,
+  defer,
+  from,
+  isObservable,
+  merge,
+  mergeAll,
+  mergeMap,
+  of,
+  timer
+} from 'rxjs';
+import {
+  catchError,
+  concatMap,
+  distinctUntilChanged,
+  filter,
+  finalize,
+  first,
+  map,
+  switchMap,
+  take,
+  timeout,
+  toArray
+} from 'rxjs/operators';
 import {
   createAddressLoader,
   createEventLoader,
@@ -53,21 +76,64 @@ import { createRevalidatingCacheRequest } from '$lib/helpers/cache-revalidate.js
  *
  * @param {string[]} relays
  * @param {Filter[]} filters
- * @param {{ onError?: (error: unknown) => void }} [options]
+ * `background`: not counted as a foreground request (see whenForegroundIdle).
+ *
+ * @param {{ onError?: (error: unknown) => void, background?: boolean }} [options]
  * @returns {import('rxjs').Observable<any>}
  */
-export const timedPool = (relays, filters, { onError } = {}) =>
-  pool
-    // Relays the liveness tracker has parked (recent connection failures) are
-    // left out so one dead relay does not hold this one-shot for the full cap;
-    // never all of them — see skipParkedRelays.
-    .request(skipParkedRelays(relayLiveness, relays), filters, { timeout: 10_000 })
-    .pipe(
-      catchError((error) => {
-        onError?.(error);
-        return EMPTY;
-      })
+export const timedPool = (relays, filters, { onError, background = false } = {}) =>
+  defer(() => {
+    if (!background) foreground++;
+    return (
+      pool
+        // Relays the liveness tracker has parked (recent connection failures) are
+        // left out so one dead relay does not hold this one-shot for the full cap;
+        // never all of them — see skipParkedRelays.
+        .request(skipParkedRelays(relayLiveness, relays), filters, { timeout: 10_000 })
+        .pipe(
+          catchError((error) => {
+            onError?.(error);
+            return EMPTY;
+          }),
+          finalize(() => {
+            if (background) return;
+            foreground--;
+            foregroundChange$.next();
+          })
+        )
     );
+  });
+
+/** Foreground one-shots in flight: what a page asked for to show itself. */
+let foreground = 0;
+/** @type {Subject<void>} */
+const foregroundChange$ = new Subject();
+
+/** A background request never starts sooner than this: page loaders start ~100 ms after mount. */
+export const BACKGROUND_MIN_DELAY_MS = 1_500;
+/** …and never waits longer than this for the foreground to go quiet. */
+export const BACKGROUND_MAX_WAIT_MS = 15_000;
+
+/**
+ * Emits once when no foreground one-shot is in flight. Background requests
+ * (who follows whom) share the relays' sockets with the page's own content,
+ * and a relay answers a socket's REQs in order: a profile's notes arrived
+ * 7-12 s late behind 24 MB of contact lists, past the one-shot cap.
+ * shortcut: a fixed minimum delay stands in for "the page has started its
+ * loaders"; give pages an explicit signal if 1.5 s ever proves too short.
+ */
+const whenForegroundIdle = () =>
+  timer(BACKGROUND_MIN_DELAY_MS).pipe(
+    switchMap(() =>
+      foreground === 0
+        ? of(null)
+        : foregroundChange$.pipe(
+            filter(() => foreground === 0),
+            timeout({ first: BACKGROUND_MAX_WAIT_MS, with: () => of(null) })
+          )
+    ),
+    take(1)
+  );
 
 /**
  * Upstream request of the event/address loaders below. A loader stage asks
@@ -124,15 +190,72 @@ const asList = (filters) => (Array.isArray(filters) ? filters : [filters]);
  * swallows them) and the cache leg catches its own failures, so subscribe
  * without an error handler — one would be dead code.
  *
+ * `background: true` starts the relay request only once the page's own
+ * one-shots have ended — for data nothing on screen waits for.
+ *
+ * `firstAnswer: true` is `fetchEventsFromFirst` (below) as an option, for a
+ * caller that picks per request.
+ *
  * @param {string[]} relays
  * @param {Filter | Filter[]} filters
- * @param {{ cache?: boolean }} [opts]
+ * @param {{ cache?: boolean, background?: boolean, firstAnswer?: boolean }} [opts]
  * @returns {import('rxjs').Observable<NostrEvent>}
  */
-export function fetchEvents(relays, filters, { cache = false } = {}) {
+export function fetchEvents(
+  relays,
+  filters,
+  { cache = false, background = false, firstAnswer = false } = {}
+) {
+  if (firstAnswer) return fetchEventsFromFirst(relays, filters);
   const list = asList(filters);
   const cache$ = cache ? defer(() => from(cacheRequest(list))).pipe(mergeAll()) : EMPTY;
-  return merge(cache$, timedPool(relays, list)).pipe(mapEventsToStore(eventStore, true));
+  const relays$ = background
+    ? whenForegroundIdle().pipe(mergeMap(() => timedPool(relays, list, { background })))
+    : timedPool(relays, list);
+  return merge(cache$, relays$).pipe(mapEventsToStore(eventStore, true));
+}
+
+/**
+ * One-shot request that asks the relays one after another and stops at the
+ * first that sends anything. For big replaceables every lookup relay holds a
+ * copy of (contact lists, ~50 KB each): asking all relays at once downloads
+ * each list once per relay. A relay that fails or has nothing passes the
+ * question on. Always a background request.
+ *
+ * @param {string[]} relays - in order of preference
+ * @param {Filter | Filter[]} filters
+ * @returns {import('rxjs').Observable<NostrEvent>}
+ */
+export function fetchEventsFromFirst(relays, filters) {
+  const list = asList(filters);
+  return whenForegroundIdle().pipe(
+    mergeMap(() => from(relays)),
+    concatMap((relay) => timedPool([relay], list, { background: true }).pipe(toArray())),
+    first((events) => events.length > 0, []),
+    mergeAll(),
+    mapEventsToStore(eventStore, true)
+  );
+}
+
+/**
+ * NIP-45 COUNT: how many events match, without downloading them. Emits the
+ * highest count answered so far, again whenever a relay raises it, and
+ * completes when every relay has answered or failed — without a value when no
+ * relay can count (not every relay supports NIP-45).
+ *
+ * @param {string[]} relays
+ * @param {Filter} countFilter
+ * @returns {import('rxjs').Observable<number>}
+ */
+export function countEvents(relays, countFilter) {
+  return defer(() => pool.count(relays, countFilter)).pipe(
+    map((outcomes) =>
+      Math.max(-1, ...Object.values(outcomes).map((o) => (o.ok ? Number(o.value?.count) : -1)))
+    ),
+    filter((n) => n >= 0),
+    distinctUntilChanged(),
+    catchError(() => EMPTY)
+  );
 }
 
 /**
