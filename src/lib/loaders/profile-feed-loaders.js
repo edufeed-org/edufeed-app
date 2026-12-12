@@ -123,6 +123,22 @@ export function startProfileFeedLoaders({ pubkeys, userPubkey = null, profilePag
   subs.push(...startParticipationLoaders(pubkeys));
   if (profilePage) {
     subs.push(startWriteRelayLoaders(pubkeys, [...sources.map((s) => s.kinds), [6, 16]]));
+    // Gated mode drops the fallback relays from getNoteRelays(). A profile's
+    // own notes are often only there, or on a write relay that wants AUTH —
+    // which an anonymous visitor or a slow signer cannot answer in time.
+    const noteRelays = getNoteRelays();
+    /** @type {string[]} */
+    const fallbacks = (runtimeConfig.fallbackRelays || []).filter(
+      (/** @type {string} */ relay) => !noteRelays.includes(relay)
+    );
+    if (fallbacks.length > 0) {
+      subs.push(
+        fetchEvents(fallbacks, [
+          { kinds: [1], authors: pubkeys, limit: 50 },
+          { kinds: [6, 16], authors: pubkeys, limit: 50 }
+        ]).subscribe()
+      );
+    }
   }
 
   if (userPubkey) {

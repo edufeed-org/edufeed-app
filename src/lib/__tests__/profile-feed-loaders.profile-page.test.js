@@ -4,7 +4,8 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 const fetchEvents = vi.fn(() => ({ subscribe: () => ({ unsubscribe() {} }) }));
 vi.mock('$lib/loaders/base.js', () => ({ fetchEvents, fetchOutbox: fetchEvents }));
 vi.mock('$lib/stores/nostr-infrastructure.svelte', () => ({ eventStore: {} }));
-vi.mock('$lib/stores/config.svelte.js', () => ({ runtimeConfig: {} }));
+const runtimeConfig = vi.hoisted(() => /** @type {{ fallbackRelays?: string[] }} */ ({}));
+vi.mock('$lib/stores/config.svelte.js', () => ({ runtimeConfig }));
 const getWriteRelays = vi.fn(async () => ['wss://own/']);
 vi.mock('$lib/services/relay-service.svelte.js', () => ({ getWriteRelays }));
 vi.mock('$lib/helpers/relay-helper.js', () => ({
@@ -28,6 +29,7 @@ describe('startProfileFeedLoaders: profile page', () => {
   beforeEach(() => {
     fetchEvents.mockClear();
     getWriteRelays.mockClear();
+    delete runtimeConfig.fallbackRelays;
   });
 
   it('fetches kind 30040 from the educational relays for the profile page', () => {
@@ -54,6 +56,28 @@ describe('startProfileFeedLoaders: profile page', () => {
       ).toBe(true);
     }
     expect(calls().some(([relays]) => relays.includes('wss://lookup/'))).toBe(false);
+  });
+
+  // Gated mode: the note relays are the app relays only. The newest notes of
+  // a profile were then missing unless a write relay's AUTH got answered.
+  it('also asks the fallback relays the note relays leave out for notes and reposts', () => {
+    runtimeConfig.fallbackRelays = ['wss://notes/', 'wss://public/'];
+    startProfileFeedLoaders({ pubkeys: ['a'.repeat(64)], profilePage: true });
+    const call = calls().find(([relays]) => relays.includes('wss://public/'));
+    expect(call?.[0]).toEqual(['wss://public/']);
+    expect(call?.[1].map((/** @type {any} */ f) => f.kinds)).toEqual([[1], [6, 16]]);
+    expect(call?.[1][0].authors).toEqual(['a'.repeat(64)]);
+  });
+
+  it('asks no fallback relay twice, and none for the dashboard feeds', () => {
+    runtimeConfig.fallbackRelays = ['wss://notes/'];
+    startProfileFeedLoaders({ pubkeys: ['a'.repeat(64)], profilePage: true });
+    // The fallback request is the only synchronous one with a filter list.
+    expect(calls().some(([, f]) => Array.isArray(f))).toBe(false);
+    fetchEvents.mockClear();
+    runtimeConfig.fallbackRelays = ['wss://public/'];
+    startProfileFeedLoaders({ pubkeys: ['a'.repeat(64)] });
+    expect(calls().some(([relays]) => relays.includes('wss://public/'))).toBe(false);
   });
 
   it('leaves the feeds (dashboard) without wikis', () => {
