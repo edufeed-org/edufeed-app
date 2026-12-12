@@ -14,8 +14,7 @@ import { ContactsModel } from 'applesauce-core/models';
 import { getProfileContent } from 'applesauce-core/helpers';
 import { getWriteRelays } from '$lib/services/relay-service.svelte.js';
 import { getRelayListLookupRelays } from '$lib/services/relay-service.svelte.js';
-import { fetchEvents } from '$lib/loaders/base.js';
-import { profileLoader } from '$lib/loaders/profile.js';
+import { refreshFollows } from '$lib/loaders/follows-refresh.js';
 import { getProfileLookupRelays } from '$lib/helpers/relay-helper.js';
 
 /**
@@ -33,7 +32,9 @@ import { getProfileLookupRelays } from '$lib/helpers/relay-helper.js';
 let followedPubkeys = $state([]);
 let isLoading = $state(false);
 let isLoaded = $state(false);
-let mailboxLoadStarted = false;
+/** Follows whose relay list and profile were asked for in this load. */
+// eslint-disable-next-line svelte/prefer-svelte-reactivity -- bookkeeping, not rendered
+let refreshed = new Set();
 /** @type {import('rxjs').Subscription[]} */
 let activeSubscriptions = [];
 
@@ -80,26 +81,19 @@ export const contactsStore = {
           isLoading = false;
           isLoaded = true;
 
-          // Bulk-load kind 10002 (NIP-65 relay lists) for all contacts.
-          // This populates the eventStore so OutboxModel/includeMailboxes can
-          // reactively build outbox maps for the follows feed.
-          // Guard against duplicate loads on ContactsModel re-emission.
-          const lookupRelays = getRelayListLookupRelays();
-          if (!mailboxLoadStarted && lookupRelays.length > 0 && pubkeys.length > 0) {
-            mailboxLoadStarted = true;
-            activeSubscriptions.push(
-              fetchEvents(lookupRelays, { kinds: [10002], authors: pubkeys }).subscribe()
-            );
-          }
-
-          // Load profiles for contacts
-          const relays = getProfileLookupRelays();
-          if (relays.length > 0) {
-            pubkeys.forEach((pubkey) => {
-              const profileSub = profileLoader({ kind: 0, pubkey, relays }).subscribe();
-              activeSubscriptions.push(profileSub);
-            });
-          }
+          // Relay lists (kind 10002) and profiles (kind 0) of the follows:
+          // the outbox model builds its maps from the relay lists, the
+          // contact search reads the profiles. Each follow is asked for once
+          // per load (the model re-emits when the list changes), and only
+          // for what changed since the last look — see follows-refresh.js.
+          const fresh = pubkeys.filter((pk) => !refreshed.has(pk));
+          for (const pk of fresh) refreshed.add(pk);
+          activeSubscriptions.push(
+            refreshFollows(userPubkey, fresh, {
+              relayListRelays: getRelayListLookupRelays(),
+              profileRelays: getProfileLookupRelays()
+            }).subscribe()
+          );
         },
         error: (error) => {
           console.error('Error loading contact profiles:', error);
@@ -173,6 +167,7 @@ export const contactsStore = {
     followedPubkeys = [];
     isLoading = false;
     isLoaded = false;
-    mailboxLoadStarted = false;
+    // eslint-disable-next-line svelte/prefer-svelte-reactivity -- bookkeeping, not rendered
+    refreshed = new Set();
   }
 };

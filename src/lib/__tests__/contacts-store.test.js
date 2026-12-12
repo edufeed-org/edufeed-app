@@ -82,6 +82,10 @@ vi.mock('$lib/loaders/base.js', () => ({
   }))
 }));
 
+vi.mock('$lib/loaders/follows-refresh.js', () => ({
+  refreshFollows: vi.fn(() => ({ subscribe: vi.fn(() => ({ unsubscribe: vi.fn() })) }))
+}));
+
 vi.mock('$lib/loaders/profile.js', () => ({
   profileLoader: vi.fn(() => ({
     subscribe: vi.fn(() => ({ unsubscribe: vi.fn() }))
