@@ -43,6 +43,11 @@ merge commits of the nostr PRs that landed since the previous tag.
   relays, so the request no longer ends before they arrive.
 - Cached contact lists were mostly invisible after a reload (nostr-idb lost
   reads of large events in Chrome) and were downloaded again.
+- Profile pages in gated mode missed a person's newest notes when these sit
+  on a relay that wants a login signature and the signature did not arrive
+  in time (not logged in, read-only account, signer still connecting): the
+  profile page now also asks the fallback relays for that person's notes
+  and reposts.
 
 ### Deploy notes
 
