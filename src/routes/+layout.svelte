@@ -117,12 +117,10 @@
   const getActiveUser = useActiveUser();
 
   // Media on the deployment's own Blossom server is never blurred as a
-  // stranger's (laoc, 2026-12-12) — but only while that server is closed:
-  // gated to eligible accounts, and no app-server upload path for the rest.
+  // stranger's (laoc, 2026-12-12). Only under the upload gate: without it the
+  // default servers are public ones anyone can upload to.
   let ownMediaSelector = $derived(
-    runtimeConfig.blossom?.gated && !runtimeConfig.blossom?.profileImageUpload
-      ? mediaOnServersSelector(runtimeConfig.defaultBlossomServers)
-      : ''
+    runtimeConfig.blossom?.gated ? mediaOnServersSelector(runtimeConfig.defaultBlossomServers) : ''
   );
 
   // Scroll restoration for the root <main> scroll surface.
