@@ -7,6 +7,46 @@ merge commits of the nostr PRs that landed since the previous tag.
 
 ## [Unreleased]
 
+## [0.20.2] - 2026-12-12
+
+### Changed
+
+- Far less is downloaded from relays. Measured for an account with 587
+  follows: a first profile page load on a device went from 194 MB to about
+  10 MB, a first home page load from 143 MB to about 18 MB, a repeat home
+  page load from about 30 MB to about 9 MB. In detail:
+  - The follower number on a profile is a NIP-45 count; the follower lists
+    load only when the list is opened. The number is now the highest count a
+    relay reports (it was "500+").
+  - "Is this person in my network" asks for three signed contact lists per
+    person, not for every list.
+  - New followers are looked for since the last look (an hour of margin),
+    not across all contact lists on every page load.
+  - Profiles and relay lists of the people you follow are read from the
+    local cache and only asked for when they changed since the last look.
+  - Community content is loaded by negentropy sync (NIP-77): a relay sends
+    only what the device does not have yet. Relays without NIP-77 are asked
+    as before.
+  - Reposts in communities are resolved in batches, not one request each
+    (about 6,300 requests on a home page load, now about 1,900).
+- One-shot reads answer a relay's `auth-required` with the active account
+  and ask again. The relay then knows which account is reading.
+
+### Fixed
+
+- Profile pages showed few or no notes for people whose notes are on other
+  relays than the indexers: notes and reposts are asked from the note
+  relays, so the request no longer ends before they arrive.
+- Cached contact lists were mostly invisible after a reload (nostr-idb lost
+  reads of large events in Chrome) and were downloaded again.
+
+### Deploy notes
+
+- No new settings. The build applies a patch to nostr-idb 6.2.0
+  (`patches/nostr-idb@6.2.0.patch`); a local checkout needs `pnpm install`.
+- `purplepag.es` ignores `limit` and is left out of the capped contact-list
+  requests (fixed list in `src/lib/loaders/followed-by.js`).
+
 ## [0.20.1] - 2026-12-11
 
 ### Fixed
