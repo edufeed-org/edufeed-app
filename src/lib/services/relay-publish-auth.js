@@ -20,9 +20,9 @@
  *      a second AUTH is refused and marks the connection unauthenticated);
  *   3. re-send once.
  *
- * Only relays the user publishes to are ever authenticated, and only when
- * they ask. Anonymous visitors have no signer, so nothing is signed and no
- * prompt appears; reads are untouched. A slow NIP-46 approval only delays the
+ * A relay is only ever authenticated when it asks. Anonymous visitors have no
+ * signer, so nothing is signed and no prompt appears. One-shot reads answer
+ * the same way (`answerAuthRequired`, wired into `timedPool`). A slow NIP-46 approval only delays the
  * relay that asked — callers publish to each relay independently.
  */
 import { throwError, timer } from 'rxjs';
@@ -41,6 +41,21 @@ let getSigner = () => null;
  */
 export function setRelayAuthSigner(getter) {
   getSigner = typeof getter === 'function' ? getter : () => null;
+}
+
+/**
+ * NIP-42 AUTH on the read path: the `onAuthRequired` handler of a request.
+ * applesauce-relay 7 calls it when a relay closes a REQ with `auth-required:`
+ * and re-sends the REQ once the connection is authenticated. Rejecting makes
+ * that relay fail at once instead of holding the request for the 30 s auth
+ * wait — the case for anonymous visitors and refused AUTHs.
+ * @param {{ relay: any }} context
+ */
+export async function answerAuthRequired({ relay }) {
+  const signer = getSigner();
+  if (!signer) throw new Error('auth-required: nobody is logged in');
+  const response = await authenticateOnce(relay, signer);
+  if (!response.ok) throw new Error(response.message ?? 'auth refused');
 }
 
 /**

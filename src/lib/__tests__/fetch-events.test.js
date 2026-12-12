@@ -60,7 +60,7 @@ describe('fetchEvents', () => {
     expect(request).toHaveBeenCalledWith(
       ['wss://a.example/'],
       [{ kinds: [1] }],
-      expect.objectContaining({ timeout: 10_000 })
+      expect.objectContaining({ timeout: 10_000, onAuthRequired: expect.any(Function) })
     );
     expect(got.map((e) => e.id)).toEqual(['id-300']);
     expect(eventStore.hasEvent('id-300')).toBe(true);

@@ -26,6 +26,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import {
   publishWithAuth,
   setRelayAuthSigner,
+  answerAuthRequired,
   isAuthRequiredResponse
 } from '$lib/services/relay-publish-auth.js';
 import { __resetAuthAttempts } from '$lib/groups/relay-auth.js';
@@ -157,5 +158,38 @@ describe('publishWithAuth', () => {
       authenticate: vi.fn()
     };
     await expect(publishWithAuth(relay, EVENT, { timeout: 1000 })).rejects.toThrow('Timeout');
+  });
+});
+
+// The read side: applesauce-relay 7 calls a request's `onAuthRequired` handler
+// when a relay closes the REQ with `auth-required:` and re-sends the REQ once
+// the connection is authenticated. Measured 2026-12-11: relay.nostr.build
+// (a NIP-65 write relay of real profiles) refuses every unauthenticated REQ.
+describe('answerAuthRequired', () => {
+  beforeEach(() => {
+    __resetAuthAttempts();
+  });
+
+  it('authenticates the refusing relay with the active signer', async () => {
+    setRelayAuthSigner(() => SIGNER);
+    const relay = strfryLikeRelay();
+    relay.challenge = 'chal-1';
+    await answerAuthRequired({ relay });
+    expect(relay.authenticate).toHaveBeenCalledWith(SIGNER);
+  });
+
+  it('rejects without signing when nobody is logged in, so the relay fails at once', async () => {
+    setRelayAuthSigner(() => null);
+    const relay = strfryLikeRelay();
+    relay.challenge = 'chal-1';
+    await expect(answerAuthRequired({ relay })).rejects.toThrow();
+    expect(relay.authenticate).not.toHaveBeenCalled();
+  });
+
+  it('rejects when the relay refuses the AUTH', async () => {
+    setRelayAuthSigner(() => SIGNER);
+    const relay = strfryLikeRelay({ authOk: false });
+    relay.challenge = 'chal-1';
+    await expect(answerAuthRequired({ relay })).rejects.toThrow('restricted');
   });
 });
