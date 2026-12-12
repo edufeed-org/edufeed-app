@@ -27,6 +27,7 @@
   import { createOwnedSlot } from '$lib/helpers/owned-slot.svelte.js';
   import { startPublishOutboxReplay } from '$lib/services/publish-service.js';
   import { configReady } from '$lib/stores/config.svelte.js';
+  import { mediaOnServersSelector } from '$lib/helpers/blossom-trust.js';
   import {
     initializeAllCuratedAuthors,
     initializeAllWotAuthors
@@ -114,6 +115,13 @@
   let { children, data } = $props();
 
   const getActiveUser = useActiveUser();
+
+  // Media on the deployment's own Blossom server is never blurred as a
+  // stranger's (laoc, 2026-12-12). Only under the upload gate: without it the
+  // default servers are public ones anyone can upload to.
+  let ownMediaSelector = $derived(
+    runtimeConfig.blossom?.gated ? mediaOnServersSelector(runtimeConfig.defaultBlossomServers) : ''
+  );
 
   // Scroll restoration for the root <main> scroll surface.
   // SvelteKit only restores window scroll — <main> is the only scroll surface
@@ -535,6 +543,12 @@
     sizes="16x16"
     href={runtimeConfig.favicon?.png16 || '/favicon-16x16.png'}
   />
+  {#if ownMediaSelector}
+    <!-- Lifts the stranger blur (profile page, follower list) for our own server's media. -->
+    <svelte:element this={'style'}>
+      {`:is(.pf-media-hidden, .stranger-media) :is(img, video):is(${ownMediaSelector}) { filter: none !important; pointer-events: auto !important; }`}
+    </svelte:element>
+  {/if}
 </svelte:head>
 
 <div class="flex h-dvh flex-col overflow-hidden">

@@ -87,3 +87,29 @@ export function urlIsOnTrustedServer(url, servers) {
     return normalizedUrl === normalizedServer || normalizedUrl.startsWith(normalizedServer + '/');
   });
 }
+
+/**
+ * CSS selector for elements whose `src` is a file on one of `servers`, either
+ * directly or resized through /api/image (helpers/image-proxy.js). Used to
+ * lift the stranger blur for media on the deployment's own closed server.
+ * Empty string when no server parses.
+ *
+ * @param {string[] | null | undefined} servers
+ * @returns {string}
+ */
+export function mediaOnServersSelector(servers) {
+  /** @type {string[]} */
+  const prefixes = [];
+  for (const server of servers ?? []) {
+    let origin;
+    try {
+      origin = new URL(server).origin;
+    } catch {
+      continue;
+    }
+    // An origin is scheme + host + port: no quotes or backslashes to escape.
+    if (!/^https?:\/\//.test(origin)) continue;
+    prefixes.push(`${origin}/`, `/api/image?url=${encodeURIComponent(origin + '/')}`);
+  }
+  return prefixes.map((prefix) => `[src^="${prefix}" i]`).join(',');
+}

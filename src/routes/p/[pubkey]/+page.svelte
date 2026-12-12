@@ -44,6 +44,7 @@
   import FollowListModal from '$lib/components/profile/FollowListModal.svelte';
   import { useFollowGraph } from '$lib/stores/follow-graph.svelte.js';
   import { isInNetwork } from '$lib/stores/network-trust.svelte.js';
+  import { hasDeploymentHandle } from '$lib/stores/deployment-handles.svelte.js';
   import ProfileHeader from '$lib/components/profile/ProfileHeader.svelte';
   import ProfileRail from '$lib/components/profile/ProfileRail.svelte';
   import ProfileTabBar from '$lib/components/profile/ProfileTabBar.svelte';
@@ -111,7 +112,8 @@
   let hideMedia = $derived(
     !isOwnProfile &&
       mediaRevealedFor !== data.pubkey &&
-      !isInNetwork(data.pubkey, activeUser?.pubkey)
+      !isInNetwork(data.pubkey, activeUser?.pubkey) &&
+      !hasDeploymentHandle(data.pubkey)
   );
 
   // "N Follower · M Gefolgt" and the list behind each (issue 891be310)

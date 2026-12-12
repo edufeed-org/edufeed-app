@@ -5,7 +5,8 @@ import { describe, it, expect } from 'vitest';
 import {
   normalizeServerUrl,
   urlIsOnTrustedServer,
-  reconcileBlobUrlScheme
+  reconcileBlobUrlScheme,
+  mediaOnServersSelector
 } from '$lib/helpers/blossom-trust.js';
 
 describe('normalizeServerUrl', () => {
@@ -134,5 +135,25 @@ describe('reconcileBlobUrlScheme', () => {
 
   it('returns empty string when blob URL is empty', () => {
     expect(reconcileBlobUrlScheme('', 'https://blossom.edufeed.org')).toBe('');
+  });
+});
+
+describe('mediaOnServersSelector', () => {
+  it('matches direct and proxied sources on the server', () => {
+    expect(mediaOnServersSelector(['https://blossom.edufeed.org/'])).toBe(
+      '[src^="https://blossom.edufeed.org/" i],' +
+        '[src^="/api/image?url=https%3A%2F%2Fblossom.edufeed.org%2F" i]'
+    );
+  });
+
+  it('ends the prefix after the host, so look-alike domains do not match', () => {
+    const selector = mediaOnServersSelector(['https://blossom.edufeed.org']);
+    expect(selector).not.toContain('"https://blossom.edufeed.org"');
+    expect(selector).toContain('"https://blossom.edufeed.org/"');
+  });
+
+  it('skips unparsable and non-http entries', () => {
+    expect(mediaOnServersSelector(['not a url', 'javascript:alert(1)'])).toBe('');
+    expect(mediaOnServersSelector(null)).toBe('');
   });
 });

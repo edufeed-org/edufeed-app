@@ -14,6 +14,7 @@
   import { useActiveUser } from '$lib/stores/accounts.svelte.js';
   import { contactsStore } from '$lib/stores/contacts.svelte.js';
   import { isInNetwork } from '$lib/stores/network-trust.svelte.js';
+  import { hasDeploymentHandle } from '$lib/stores/deployment-handles.svelte.js';
   import { eventStore } from '$lib/stores/nostr-infrastructure.svelte';
   import { toggleFollow } from '$lib/helpers/follow.js';
   import { hexToNpub } from '$lib/helpers/pubkey.js';
@@ -206,7 +207,8 @@
           {@const isFollowed = followed.has(entry.pubkey)}
           <li
             class="flex items-center gap-2"
-            class:stranger-media={!isInNetwork(entry.pubkey, me)}
+            class:stranger-media={!isInNetwork(entry.pubkey, me) &&
+              !hasDeploymentHandle(entry.pubkey)}
             data-testid="follow-list-row"
             data-pubkey={entry.pubkey}
           >
