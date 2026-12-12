@@ -241,6 +241,8 @@ async function handleClick() {
 
 ## Event Kinds
 
+The complete list is `src/lib/protocol/kinds.js`: every kind the app reads or writes, with its spec and status (`nip`, `registered`, `draft`, `app`). `protocol-kinds.test.js` fails when code names a kind without an entry, when an entry is no longer used, or when a kind we call our own is taken upstream (`upstream-kinds.json`, refreshed by `scripts/update-upstream-kinds.mjs` from clones of nostr-protocol/registry-of-kinds and nostr-protocol/nips). Before picking a new kind number for something of our own, check both and prefer an existing kind. The tables below are a summary.
+
 ### Core Kinds
 
 | Kind | NIP            | Description                                                                                     |
