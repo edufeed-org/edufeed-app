@@ -1,0 +1,14 @@
+diff --git a/dist/database/query-filter.js b/dist/database/query-filter.js
+index 68bc57d..6ca6f9c 100644
+--- a/dist/database/query-filter.js
++++ b/dist/database/query-filter.js
+@@ -456,7 +456,8 @@ async function loadEventsByUID(db, uids, filters, eventMap, readEvent = (row) =>
+                 request.onsuccess = handleEntry;
+                 request.onerror = handleError;
+             }
+-            trans.commit();
++            // No explicit commit: Chrome completes the transaction without
++            // delivering the pending reads of large rows (edufeed patch).
+         });
+         return selectEventsForFilters(eventBuffer, filters);
+     }

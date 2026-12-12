@@ -120,6 +120,7 @@
   "pnpm": {
     "patchedDependencies": {
       "applesauce-content@7.0.0": "patches/applesauce-content@7.0.0.patch",
+      "nostr-idb@6.2.0": "patches/nostr-idb@6.2.0.patch",
       "ts-mls": "patches/ts-mls.patch"
     },
     "overrides": {
