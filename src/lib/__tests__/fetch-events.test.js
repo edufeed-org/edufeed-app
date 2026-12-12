@@ -9,10 +9,15 @@ import { lastValueFrom, of, Subject, throwError, toArray } from 'rxjs';
 const eventStore = new EventStore({ verifyEvent: () => true });
 const request = vi.fn();
 const count = vi.fn();
+/** @type {import('vitest').Mock<(relay: string, store: any, filter: any) => any>} */
+const sync = vi.fn();
 vi.mock('$lib/stores/nostr-infrastructure.svelte', () => ({
   pool: {
     request: (/** @type {any[]} */ ...args) => request(...args),
-    count: (/** @type {any[]} */ ...args) => count(...args)
+    count: (/** @type {any[]} */ ...args) => count(...args),
+    relay: (/** @type {string} */ url) => ({
+      sync: (/** @type {any} */ store, /** @type {any} */ filter) => sync(url, store, filter)
+    })
   },
   eventStore
 }));
@@ -45,6 +50,7 @@ const B = 'b'.repeat(64);
 beforeEach(() => {
   request.mockReset();
   count.mockReset();
+  sync.mockReset();
   cacheRequest.mockClear();
 });
 
@@ -240,6 +246,83 @@ describe('countEvents', () => {
       countEvents(['wss://a.example/'], { kinds: [3] }).pipe(toArray())
     );
     expect(got).toEqual([]);
+  });
+});
+
+// Community content: five relays each sent the same 50 events per community,
+// 13-15 MB of a home page load of which 11 MB were copies.
+describe('syncEvents', () => {
+  const FILTER = { kinds: [1], '#h': ['community'], limit: 2 };
+  const received = (/** @type {any} */ event) => ({ type: 'received', from: 'wss://x/', event });
+
+  it('fills the store from the cache, then syncs every relay against the store', async () => {
+    cacheRequest.mockResolvedValueOnce([ev(410, 'cached-410')]);
+    sync.mockImplementation(() => {
+      // By the time a relay is asked, the cached event counts as held.
+      expect(eventStore.getEvent('cached-410')).toBeTruthy();
+      return of(received(ev(411)));
+    });
+    const { syncEvents } = await import('$lib/loaders/base.js');
+
+    await lastValueFrom(syncEvents(['wss://a/', 'wss://b/'], FILTER).pipe(toArray()));
+
+    expect(cacheRequest).toHaveBeenCalledWith([FILTER]);
+    expect(sync.mock.calls).toEqual([
+      ['wss://a/', eventStore, FILTER],
+      ['wss://b/', eventStore, FILTER]
+    ]);
+    expect(eventStore.getEvent('id-411')).toBeTruthy();
+    expect(request).not.toHaveBeenCalled();
+  });
+
+  it('a relay that cannot sync (no NIP-77, or the sync fails) gets the plain request', async () => {
+    cacheRequest.mockResolvedValueOnce([]);
+    sync.mockImplementation((relay) =>
+      relay === 'wss://old/' ? throwError(() => new Error('no NIP-77')) : of()
+    );
+    request.mockReturnValue(of(ev(420)));
+    const { syncEvents } = await import('$lib/loaders/base.js');
+
+    await lastValueFrom(syncEvents(['wss://old/', 'wss://new/'], FILTER).pipe(toArray()));
+
+    expect(request).toHaveBeenCalledTimes(1);
+    expect(request).toHaveBeenCalledWith(['wss://old/'], [FILTER], expect.any(Object));
+    expect(eventStore.getEvent('id-420')).toBeTruthy();
+  });
+
+  it('takes no more events from a relay than the filter’s limit', async () => {
+    cacheRequest.mockResolvedValueOnce([]);
+    const source = new Subject();
+    sync.mockReturnValue(source);
+    const { syncEvents } = await import('$lib/loaders/base.js');
+
+    const done = vi.fn();
+    syncEvents(['wss://a/'], FILTER).subscribe({ complete: done });
+    await vi.waitFor(() => expect(source.observed).toBe(true));
+    source.next(received(ev(431)));
+    source.next(received(ev(432)));
+
+    expect(source.observed).toBe(false);
+    expect(done).toHaveBeenCalled();
+  });
+
+  it('gives a relay ten seconds in total, however steadily it sends', async () => {
+    vi.useFakeTimers();
+    cacheRequest.mockResolvedValueOnce([]);
+    const source = new Subject();
+    sync.mockReturnValue(source);
+    const { syncEvents } = await import('$lib/loaders/base.js');
+
+    const done = vi.fn();
+    syncEvents(['wss://a/'], { ...FILTER, limit: 500 }).subscribe({ complete: done });
+    await vi.advanceTimersByTimeAsync(9_000);
+    source.next(received(ev(441)));
+    expect(done).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1_000);
+    vi.useRealTimers();
+
+    expect(source.observed).toBe(false);
+    expect(done).toHaveBeenCalled();
   });
 });
 

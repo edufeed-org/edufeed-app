@@ -21,6 +21,7 @@ import {
 import {
   EMPTY,
   Subject,
+  concat,
   defer,
   from,
   isObservable,
@@ -40,6 +41,7 @@ import {
   map,
   switchMap,
   take,
+  takeUntil,
   timeout,
   toArray
 } from 'rxjs/operators';
@@ -262,6 +264,38 @@ export function countEvents(relays, countFilter) {
     distinctUntilChanged(),
     catchError(() => EMPTY)
   );
+}
+
+/** Total time one relay's sync may take. */
+const SYNC_MAX_MS = 10_000;
+
+/**
+ * Like `fetchEvents(relays, filter, { cache: true })`, but by NIP-77
+ * negentropy: the cache fills the store first, then each relay is told which
+ * of the matching events are already here and sends only the others. For
+ * content several relays hold copies of — five relays each sent the same 50
+ * events per community, 11 MB of copies on a home page load.
+ *
+ * A relay without NIP-77, or whose sync fails, gets the plain request. Per
+ * relay no more events than the filter's `limit` are taken and no more than
+ * ten seconds in total (a sync has no timeout of its own). Never errors.
+ *
+ * @param {string[]} relays
+ * @param {Filter} syncFilter
+ * @returns {import('rxjs').Observable<NostrEvent>}
+ */
+export function syncEvents(relays, syncFilter) {
+  const cache$ = defer(() => from(cacheRequest([syncFilter]))).pipe(mergeAll());
+  /** @param {string} relay */
+  const relay$ = (relay) =>
+    defer(() => pool.relay(relay).sync(eventStore, syncFilter)).pipe(
+      mergeMap((message) => (message.type === 'received' ? of(message.event) : EMPTY)),
+      take(syncFilter.limit ?? Infinity),
+      takeUntil(timer(SYNC_MAX_MS)),
+      catchError(() => timedPool([relay], [syncFilter]))
+    );
+  const relays$ = defer(() => merge(...skipParkedRelays(relayLiveness, relays).map(relay$)));
+  return concat(cache$, relays$).pipe(mapEventsToStore(eventStore, true));
 }
 
 /**

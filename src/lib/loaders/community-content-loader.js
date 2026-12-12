@@ -11,7 +11,7 @@ import { TimelineModel } from 'applesauce-core/models';
 import { debounceTime } from 'rxjs/operators';
 import { getTagValue } from 'applesauce-core/helpers';
 import { parseAddressPointerFromATag } from '$lib/helpers/nostrUtils.js';
-import { addressLoader, fetchEvents } from './base.js';
+import { addressLoader, syncEvents } from './base.js';
 import { loadReferencedEvent } from './referenced-event.js';
 import { communityTargetedPublicationsLoader } from './targeted-publications.js';
 import { getCommunityGlobalRelays } from '$lib/helpers/communityRelays.js';
@@ -59,11 +59,7 @@ export function createCommunityContentLoader(kinds, getRelays) {
     // h-tag scoping IS the curation — do NOT add an `authors:` restriction.
     subscriptions.set(
       'direct',
-      fetchEvents(
-        relays,
-        { kinds, '#h': [communityPubkey], limit: 50 },
-        { cache: true }
-      ).subscribe()
+      syncEvents(relays, { kinds, '#h': [communityPubkey], limit: 50 }).subscribe()
     );
 
     // 2. NIP-18 reposts (kind 6/16 with h-tag targeting this community)
@@ -71,11 +67,7 @@ export function createCommunityContentLoader(kinds, getRelays) {
     // Use broad relay set to discover them.
     subscriptions.set(
       'reposts',
-      fetchEvents(
-        lookupRelays,
-        { kinds: [6, 16], '#h': [communityPubkey], limit: 50 },
-        { cache: true }
-      ).subscribe()
+      syncEvents(lookupRelays, { kinds: [6, 16], '#h': [communityPubkey], limit: 50 }).subscribe()
     );
 
     // 3. Legacy targeted publications (kind 30222) — backward compat
