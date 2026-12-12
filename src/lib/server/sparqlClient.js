@@ -3,7 +3,7 @@
  *
  * Single round-trip POST against the configured endpoint. Used by
  * `/api/curricula` to drive the curriculum-picker cascade against the
- * publicly reachable Lehrplan ontology Virtuoso at sparql.mem.edufeed.org.
+ * publicly reachable Lehrplan ontology Virtuoso at mem.bmi.fwu.de/sparql.
  *
  * Body is the raw SPARQL string (no JSON wrapping) — Virtuoso accepts this
  * via `Content-Type: application/sparql-query`. Response is the standard
