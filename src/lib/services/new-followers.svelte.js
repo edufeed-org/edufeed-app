@@ -24,12 +24,14 @@ const FETCH_LIMIT = 500;
  * for (a follow while the app was closed still counts): every session
  * downloading all 500 lists was 28 MB per page load. The margin covers clock
  * skew and a look that ended without an answer — a one-shot completes the
- * same way when every relay failed. A week of margin still cost 12 MB per
- * load for an account with many followers, so it is a day.
- * shortcut: followers gained during more than a day of failed looks are
- * missed; mark a look as checked only on a real answer if that ever matters.
+ * same way when every relay failed. A day of margin still cost 3.7 MB on
+ * every page load for an account with many followers, so it is an hour, and
+ * a look made offline does not count as one.
+ * shortcut: followers gained during more than an hour of looks that failed
+ * while online are missed; mark a look as checked only on a real answer if
+ * that ever matters.
  */
-const SINCE_MARGIN_SECONDS = 24 * 3600;
+const SINCE_MARGIN_SECONDS = 3600;
 
 /** @param {string} pubkey */
 function loadLedger(pubkey) {
@@ -81,7 +83,11 @@ export function watchNewFollowers(
   const startedAt = now();
   const since =
     ledger.seeded && ledger.checkedAt ? ledger.checkedAt - SINCE_MARGIN_SECONDS : undefined;
-  const done = () => update(markChecked(markSeeded(ledger, now()), startedAt));
+  const done = () => {
+    const seeded = markSeeded(ledger, now());
+    const offline = typeof navigator !== 'undefined' && navigator.onLine === false;
+    update(offline ? seeded : markChecked(seeded, startedAt));
+  };
   const filter = { kinds: [3], '#p': [pubkey], limit: FETCH_LIMIT, ...(since ? { since } : {}) };
   // Nothing on screen waits for this: the page's own content goes first.
   // The first look records everyone silently, so one relay's answer will do

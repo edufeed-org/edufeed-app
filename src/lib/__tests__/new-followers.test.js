@@ -60,7 +60,7 @@ describe('watchNewFollowers', () => {
   });
 
   // 500 contact lists from five relays on every page load were 28 MB.
-  it('a later session asks only for lists published since the last look, with a day of margin', () => {
+  it('a later session asks only for lists published since the last look, with an hour of margin', () => {
     watchNewFollowers(ME, ['wss://r'], vi.fn(), { now: () => 5_000_000 });
     io.fetch.complete();
     io.filters = [];
@@ -69,7 +69,7 @@ describe('watchNewFollowers', () => {
       kinds: [3],
       '#p': [ME],
       limit: 500,
-      since: 5_000_000 - 24 * 3600
+      since: 5_000_000 - 3600
     });
   });
 
@@ -79,6 +79,16 @@ describe('watchNewFollowers', () => {
     io.fetch.complete();
     watchNewFollowers(ME, ['wss://r'], vi.fn(), { now: () => 6_000_000 });
     expect(io.opts).toEqual({ background: true, firstAnswer: false });
+  });
+
+  it('a look made offline does not move the last look', () => {
+    vi.stubGlobal('navigator', { onLine: false });
+    watchNewFollowers(ME, ['wss://r'], vi.fn(), { now: () => 5_000_000 });
+    io.fetch.complete();
+    vi.unstubAllGlobals();
+    io.filters = [];
+    watchNewFollowers(ME, ['wss://r'], vi.fn(), { now: () => 6_000_000 });
+    expect(io.filters[0][1].since).toBeUndefined();
   });
 
   it('records the first session silently, then announces a newcomer', () => {
