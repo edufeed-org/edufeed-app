@@ -15,6 +15,9 @@ patchedDependencies:
   applesauce-content@7.0.0:
     hash: 809facd426729602632d9fd71810399d910081f429d7900da3c4e6204bf7d62f
     path: patches/applesauce-content@7.0.0.patch
+  nostr-idb@6.2.0:
+    hash: 692d4a94ee9e54eaba7d2747196c3da0a9393e5f6a39c476fde834c1bc268410
+    path: patches/nostr-idb@6.2.0.patch
   ts-mls:
     hash: 025c515ac4e3ff477cd2d740445af3c1086088e1c30e4ffb47e9b5614eec5ed4
     path: patches/ts-mls.patch
@@ -109,7 +112,7 @@ importers:
         version: 0.18.12
       nostr-idb:
         specifier: ^6.2.0
-        version: 6.2.0
+        version: 6.2.0(patch_hash=692d4a94ee9e54eaba7d2747196c3da0a9393e5f6a39c476fde834c1bc268410)
       nostr-tools:
         specifier: ^2.24.1
         version: 2.24.1(typescript@5.9.3)
@@ -7233,7 +7236,7 @@ snapshots:
       fetch-blob: 3.2.0
       formdata-polyfill: 4.0.10
 
-  nostr-idb@6.2.0:
+  nostr-idb@6.2.0(patch_hash=692d4a94ee9e54eaba7d2747196c3da0a9393e5f6a39c476fde834c1bc268410):
     dependencies:
       idb: 8.0.4
 
