@@ -21,7 +21,10 @@ const store = vi.hoisted(() => ({ getReplaceable: vi.fn() }));
 vi.mock('$lib/stores/nostr-infrastructure.svelte', () => ({ eventStore: store }));
 const loaders = vi.hoisted(() => ({ fetchEvents: vi.fn() }));
 // One relay at a time, after the page's own content: see fetchEventsFromFirst.
-vi.mock('$lib/loaders/base.js', () => ({ fetchEventsFromFirst: loaders.fetchEvents }));
+vi.mock('$lib/loaders/base.js', () => ({
+  fetchEventsFromFirst: loaders.fetchEvents,
+  fetchEvents: loaders.fetchEvents
+}));
 
 /** @type {Map<string, string>} */
 const storage = new Map();
@@ -30,8 +33,9 @@ vi.stubGlobal('localStorage', {
   setItem: (k, v) => storage.set(k, String(v)),
   removeItem: (k) => storage.delete(k)
 });
+const relayConfig = vi.hoisted(() => ({ lookup: ['wss://lookup.example'] }));
 vi.mock('$lib/helpers/relay-helper.js', () => ({
-  getProfileLookupRelays: () => ['wss://lookup.example']
+  getProfileLookupRelays: () => relayConfig.lookup
 }));
 
 const mod = await import('$lib/loaders/followed-by.js');
@@ -211,5 +215,79 @@ describe('followed-by cache', () => {
     loaders.fetchEvents.mockClear();
     mod.requestFollowedBy([S1], [F1, F2]);
     expect(loaders.fetchEvents).toHaveBeenCalledTimes(1);
+  });
+});
+
+// The blur decision needs "at least three follows follow this person", not
+// every list: all lists for ten people were 37 MB of a first page load.
+describe('requestFollowedBy with atLeast', () => {
+  beforeEach(() => {
+    contactLists = new Map();
+  });
+
+  it('asks per subject for no more lists than needed', () => {
+    mod.requestFollowedBy([S1, S2], [F1, F2], { atLeast: 3 });
+    expect(loaders.fetchEvents.mock.calls).toEqual([
+      [
+        ['wss://lookup.example'],
+        { kinds: [3], authors: [F1, F2], '#p': [S1], limit: 3 },
+        { background: true }
+      ],
+      [
+        ['wss://lookup.example'],
+        { kinds: [3], authors: [F1, F2], '#p': [S2], limit: 3 },
+        { background: true }
+      ]
+    ]);
+  });
+
+  // purplepag.es answers `limit: 3` with every match, 12-19 MB per chunk.
+  it('leaves out a relay known to ignore the limit', () => {
+    relayConfig.lookup = ['wss://purplepag.es', 'wss://lookup.example'];
+    mod.requestFollowedBy([S1], [F1, F2], { atLeast: 3 });
+    relayConfig.lookup = ['wss://lookup.example'];
+    expect(loaders.fetchEvents.mock.calls.map((c) => c[0])).toEqual([['wss://lookup.example']]);
+  });
+
+  // An unknown relay that ignores the limit is at least not listened to further.
+  it('stops listening to a relay that sends more than asked for', () => {
+    const answer = new Subject();
+    loaders.fetchEvents.mockReturnValueOnce(answer);
+    mod.requestFollowedBy([S1], [F1, F2], { atLeast: 2 });
+    answer.next(kind3(F1, [S1]));
+    answer.next(kind3(F2, [S1]));
+    expect(answer.observed).toBe(false);
+  });
+
+  it('stops asking further chunks once enough follows are found', () => {
+    const follows = Array.from({ length: 450 }, (_, i) => i.toString(16).padStart(64, '0'));
+    const answer = new Subject();
+    loaders.fetchEvents.mockReturnValueOnce(answer);
+    mod.requestFollowedBy([S1], follows, { atLeast: 3 });
+    for (const pk of follows.slice(0, 3)) contactLists.set(pk, kind3(pk, [S1]));
+    answer.complete();
+    expect(loaders.fetchEvents).toHaveBeenCalledTimes(1);
+  });
+
+  it('asks the next chunk while not enough are found', () => {
+    const follows = Array.from({ length: 450 }, (_, i) => i.toString(16).padStart(64, '0'));
+    mod.requestFollowedBy([S1], follows, { atLeast: 3 });
+    expect(loaders.fetchEvents.mock.calls.map((c) => c[1].authors.length)).toEqual([200, 200, 50]);
+  });
+
+  it('a capped answer does not stand in for the full list', () => {
+    const answer = new Subject();
+    loaders.fetchEvents.mockReturnValueOnce(answer);
+    mod.requestFollowedBy([S1], [F1, F2, F3], { atLeast: 2 });
+    contactLists.set(F1, kind3(F1, [S1]));
+    contactLists.set(F2, kind3(F2, [S1]));
+    answer.complete();
+    mod._resetFollowedBy(); // reload: memory gone, the device cache stays
+    contactLists = new Map();
+    loaders.fetchEvents.mockClear();
+    mod.requestFollowedBy([S1], [F1, F2, F3], { atLeast: 2 });
+    expect(loaders.fetchEvents).not.toHaveBeenCalled(); // enough is known
+    mod.requestFollowedBy([S1], [F1, F2, F3]);
+    expect(loaders.fetchEvents).toHaveBeenCalledTimes(1); // the names need every list
   });
 });

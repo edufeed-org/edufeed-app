@@ -13,10 +13,18 @@
  * subject — is kept per device for a day and served stale while it is asked
  * again.
  */
-import { Subject, merge } from 'rxjs';
+import { EMPTY, Subject, concatMap, from, merge, take } from 'rxjs';
 import { eventStore } from '$lib/stores/nostr-infrastructure.svelte';
-import { fetchEventsFromFirst } from '$lib/loaders/base.js';
+import { fetchEvents, fetchEventsFromFirst } from '$lib/loaders/base.js';
 import { getProfileLookupRelays } from '$lib/helpers/relay-helper.js';
+
+/**
+ * Relays that answer a REQ with `limit: 3` with every match: purplepag.es
+ * sent all 200 contact lists of a chunk (12-19 MB) where strfry sends three
+ * (measured 2026-12-12).
+ * shortcut: a fixed list, drop the entry when the relay honours `limit`.
+ */
+const IGNORES_LIMIT = new Set(['wss://purplepag.es']);
 
 /** Authors per REQ; a long follow list is split, relays cap filter sizes. */
 const AUTHOR_CHUNK = 200;
@@ -45,7 +53,7 @@ const CACHE_KEY = 'edufeed:followed-by';
 /** Subjects kept per device; the oldest answers go first. */
 const CACHE_MAX_SUBJECTS = 300;
 
-/** @typedef {{ sig: string, by: Record<string, { at: number, f: string[] }> }} FollowedByCache */
+/** @typedef {{ sig: string, by: Record<string, { at: number, f: string[], capped?: boolean }> }} FollowedByCache */
 
 /** Identifies a follow list: answers of another list (another account) do not apply. */
 const signatureOf = (/** @type {string[]} */ follows) =>
@@ -70,8 +78,9 @@ function cacheFor(sig) {
  * Keep what the store says now about the answered subjects.
  * @param {string[]} subjects
  * @param {string[]} follows
+ * @param {number} [cap] - the request stopped at this many followers
  */
-function remember(subjects, follows) {
+function remember(subjects, follows, cap) {
   // shortcut: a one-shot completes the same way when every relay failed, so
   // an offline look would be remembered as "nobody" for a day; skip it then.
   // Give fetchEventsFromFirst a failure signal if this guard proves too thin.
@@ -79,7 +88,9 @@ function remember(subjects, follows) {
   const current = cacheFor(signatureOf(follows));
   const at = Date.now();
   for (const subject of subjects) {
-    current.by[subject] = { at, f: followersAmong(subject, follows) };
+    const f = followersAmong(subject, follows);
+    // An answer cut off at `cap` is not the whole list of followers.
+    current.by[subject] = cap && f.length >= cap ? { at, f, capped: true } : { at, f };
   }
   const entries = Object.entries(current.by);
   if (entries.length > CACHE_MAX_SUBJECTS) {
@@ -114,6 +125,8 @@ export function followersAmong(subject, follows) {
 
 /** Subjects asked about for the current follow list (ask-once, like trust scores). */
 let asked = new Set();
+/** Subjects asked about with `atLeast` only. */
+let askedCapped = new Set();
 /** The follow list `asked` belongs to; a different list starts over. */
 let askedFor = '';
 
@@ -124,23 +137,36 @@ export const followedByUpdates = new Subject();
  * Fetch the follows' contact lists that tag subjects not asked about yet —
  * neither in this session nor, within the last day, on this device.
  * Fire-and-forget; events land in the EventStore.
+ *
+ * `atLeast: n` is for a caller that only needs to know whether n follows
+ * follow a subject (the blur decision): each subject is asked for with
+ * `limit: n`, so a relay sends at most n signed lists instead of all of them.
  * @param {Iterable<string>} subjects
  * @param {string[]} follows
+ * @param {{ atLeast?: number }} [opts]
  */
-export function requestFollowedBy(subjects, follows) {
+export function requestFollowedBy(subjects, follows, { atLeast } = {}) {
   if (follows.length === 0) return;
   const signature = signatureOf(follows);
   if (signature !== askedFor) {
     askedFor = signature;
     asked = new Set();
+    askedCapped = new Set();
   }
   const known = cacheFor(signature).by;
   const now = Date.now();
   const fresh = [...subjects].filter(
-    (pk) => !asked.has(pk) && !(known[pk] && now - known[pk].at < FOLLOWED_BY_TTL_MS)
+    (pk) =>
+      !asked.has(pk) &&
+      !(atLeast && askedCapped.has(pk)) &&
+      !(known[pk] && now - known[pk].at < FOLLOWED_BY_TTL_MS && (atLeast || !known[pk].capped))
   );
   if (fresh.length === 0) return;
-  for (const pk of fresh) asked.add(pk);
+  for (const pk of fresh) (atLeast ? askedCapped : asked).add(pk);
+  if (atLeast) {
+    for (const subject of fresh) requestAtLeast(subject, follows, atLeast);
+    return;
+  }
   enqueue((done) => {
     const relays = getProfileLookupRelays();
     // A follow whose list is in the store has answered for every subject: an
@@ -168,6 +194,43 @@ export function requestFollowedBy(subjects, follows) {
 }
 
 /**
+ * One subject, at most `atLeast` lists per request. Not queued behind the
+ * full requests: these are small and a person stays blurred until answered.
+ * Asked relay by relay and chunk by chunk, and no further once enough follow.
+ * Relays that ignore `limit` are left out: the lists arrive in one burst
+ * that `take` cannot stop.
+ * @param {string} subject
+ * @param {string[]} follows
+ * @param {number} atLeast
+ */
+function requestAtLeast(subject, follows, atLeast) {
+  const relays = getProfileLookupRelays().filter((relay) => !IGNORES_LIMIT.has(relay));
+  const unknown = follows.filter((pk) => !eventStore.getReplaceable(3, pk));
+  /** @type {Array<[string[], string]>} */
+  const steps = [];
+  for (let i = 0; i < unknown.length; i += AUTHOR_CHUNK) {
+    for (const relay of relays) steps.push([unknown.slice(i, i + AUTHOR_CHUNK), relay]);
+  }
+  from(steps)
+    .pipe(
+      concatMap(([authors, relay]) =>
+        followersAmong(subject, follows).length >= atLeast
+          ? EMPTY
+          : fetchEvents(
+              [relay],
+              { kinds: [3], authors, '#p': [subject], limit: atLeast },
+              { background: true }
+            ).pipe(take(atLeast))
+      )
+    )
+    .subscribe({
+      next: () => followedByUpdates.next(undefined),
+      complete: () => remember([subject], follows, atLeast),
+      error: () => {}
+    });
+}
+
+/**
  * Requests run one after another: two batches of subjects asked at the same
  * moment each got the same lists back (15 MB twice); the second one now
  * starts when the first has filled the store and asks only for the rest.
@@ -191,6 +254,7 @@ function runNext() {
 /** Test helper — forget what was asked (the stored cache stays). */
 export function _resetFollowedBy() {
   asked = new Set();
+  askedCapped = new Set();
   askedFor = '';
   cache = null;
   waiting = [];

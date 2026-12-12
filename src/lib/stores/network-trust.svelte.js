@@ -13,7 +13,7 @@ import {
   getCuratedCacheVersion
 } from '$lib/services/curated-authors-service.svelte.js';
 import { CATEGORIES } from '$lib/services/app-relay-service.svelte.js';
-import { isInNetworkOf } from '$lib/helpers/network-trust.js';
+import { isInNetworkOf, MIN_FOLLOWS_FOLLOWING } from '$lib/helpers/network-trust.js';
 
 let followedByVersion = $state(0);
 followedByUpdates.subscribe(() => followedByVersion++);
@@ -28,7 +28,8 @@ function askLater(pubkey, follows) {
     queueMicrotask(() => {
       const subjects = pending;
       pending = new Set();
-      requestFollowedBy(subjects, follows);
+      // Signed lists, but only as many as the rule needs.
+      requestFollowedBy(subjects, follows, { atLeast: MIN_FOLLOWS_FOLLOWING });
     });
   }
   pending.add(pubkey);
