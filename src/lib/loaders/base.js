@@ -18,8 +18,19 @@ import {
   relayLiveness,
   watchConnectDeadline
 } from '$lib/stores/relay-liveness.js';
-import { EMPTY, defer, from, isObservable, merge, mergeAll, mergeMap, of } from 'rxjs';
-import { catchError, filter } from 'rxjs/operators';
+import {
+  EMPTY,
+  concat,
+  defer,
+  from,
+  isObservable,
+  merge,
+  mergeAll,
+  mergeMap,
+  of,
+  timer
+} from 'rxjs';
+import { catchError, filter, take, takeUntil } from 'rxjs/operators';
 import {
   createAddressLoader,
   createEventLoader,
@@ -133,6 +144,38 @@ export function fetchEvents(relays, filters, { cache = false } = {}) {
   const list = asList(filters);
   const cache$ = cache ? defer(() => from(cacheRequest(list))).pipe(mergeAll()) : EMPTY;
   return merge(cache$, timedPool(relays, list)).pipe(mapEventsToStore(eventStore, true));
+}
+
+/** Total time one relay's sync may take. */
+const SYNC_MAX_MS = 10_000;
+
+/**
+ * Like `fetchEvents(relays, filter, { cache: true })`, but by NIP-77
+ * negentropy: the cache fills the store first, then each relay is told which
+ * of the matching events are already here and sends only the others. For
+ * content several relays hold copies of — five relays each sent the same 50
+ * events per community, 11 MB of copies on a home page load.
+ *
+ * A relay without NIP-77, or whose sync fails, gets the plain request. Per
+ * relay no more events than the filter's `limit` are taken and no more than
+ * ten seconds in total (a sync has no timeout of its own). Never errors.
+ *
+ * @param {string[]} relays
+ * @param {Filter} syncFilter
+ * @returns {import('rxjs').Observable<NostrEvent>}
+ */
+export function syncEvents(relays, syncFilter) {
+  const cache$ = defer(() => from(cacheRequest([syncFilter]))).pipe(mergeAll());
+  /** @param {string} relay */
+  const relay$ = (relay) =>
+    defer(() => pool.relay(relay).sync(eventStore, syncFilter)).pipe(
+      mergeMap((message) => (message.type === 'received' ? of(message.event) : EMPTY)),
+      take(syncFilter.limit ?? Infinity),
+      takeUntil(timer(SYNC_MAX_MS)),
+      catchError(() => timedPool([relay], [syncFilter]))
+    );
+  const relays$ = defer(() => merge(...skipParkedRelays(relayLiveness, relays).map(relay$)));
+  return concat(cache$, relays$).pipe(mapEventsToStore(eventStore, true));
 }
 
 /**
