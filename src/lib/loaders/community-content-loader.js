@@ -8,6 +8,7 @@
  */
 import { pool, eventStore } from '$lib/stores/nostr-infrastructure.svelte';
 import { TimelineModel } from 'applesauce-core/models';
+import { debounceTime } from 'rxjs/operators';
 import { getTagValue } from 'applesauce-core/helpers';
 import { parseAddressPointerFromATag } from '$lib/helpers/nostrUtils.js';
 import { addressLoader, fetchEvents } from './base.js';
@@ -16,6 +17,9 @@ import { communityTargetedPublicationsLoader } from './targeted-publications.js'
 import { getCommunityGlobalRelays } from '$lib/helpers/communityRelays.js';
 import { getAllLookupRelays } from '$lib/helpers/relay-helper.js';
 import { fetchEventsByIds, resolveRepostReferences } from '$lib/helpers/repost-resolution.js';
+
+/** How long the repost model must be quiet before its references are resolved. */
+const REPOST_BATCH_MS = 300;
 
 /**
  * Create a community content loader for any content type.
@@ -129,6 +133,10 @@ export function createCommunityContentLoader(kinds, getRelays) {
         '#h': [communityPubkey],
         limit: 100
       })
+      // Reposts arrive one by one and the model emits for each: resolved per
+      // emission, every repost was its own REQ on every lookup relay (3,100
+      // single-id REQs on a home page load). A short pause collects them.
+      .pipe(debounceTime(REPOST_BATCH_MS))
       .subscribe((repostEvents) => {
         const subs = resolveRepostReferences(repostEvents, {
           eventStore,

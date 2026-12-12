@@ -310,6 +310,7 @@ describe('createCommunityContentLoader', () => {
       return modelCallCount === 1 ? legacySubject : repostSubject;
     });
 
+    vi.useFakeTimers();
     const loader = createCommunityContentLoader([30142], getRelays);
     loader(COMMUNITY_PK);
 
@@ -326,6 +327,8 @@ describe('createCommunityContentLoader', () => {
         content: ''
       }
     ]);
+    vi.advanceTimersByTime(300);
+    vi.useRealTimers();
 
     // e-tag resolved via pool.request (one-shot, no deduplication)
     expect(pool.request).toHaveBeenCalledWith(
@@ -342,6 +345,38 @@ describe('createCommunityContentLoader', () => {
         identifier: 'wiki-slug'
       })
     );
+  });
+
+  // The model emits once per arriving repost; each emission was its own REQ
+  // on every lookup relay (3,100 single-id REQs on a home page load).
+  it('resolves reposts that arrive one after another in one request', () => {
+    const repostSubject = new Subject();
+    let modelCallCount = 0;
+    /** @type {any} */ (eventStore.model).mockImplementation(() =>
+      ++modelCallCount === 2 ? repostSubject : new Subject()
+    );
+    const repost = (/** @type {string} */ id) => ({
+      id: `repost-${id}`,
+      kind: 16,
+      tags: [
+        ['e', id],
+        ['h', COMMUNITY_PK]
+      ],
+      content: ''
+    });
+
+    vi.useFakeTimers();
+    createCommunityContentLoader([30142], getRelays)(COMMUNITY_PK);
+    /** @type {any} */ (pool.request).mockClear();
+    repostSubject.next([repost('one')]);
+    repostSubject.next([repost('one'), repost('two')]);
+    vi.advanceTimersByTime(300);
+    vi.useRealTimers();
+
+    /** @type {any[][]} */
+    const calls = /** @type {any} */ (pool.request).mock.calls;
+    const byId = calls.filter((c) => c[1]?.[0]?.ids);
+    expect(byId.map((c) => c[1][0].ids)).toEqual([['one', 'two']]);
   });
 
   it('uses pool.request and addressLoader when resolving legacy 30222 references', () => {
