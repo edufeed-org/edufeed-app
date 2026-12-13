@@ -6,7 +6,7 @@
   import { runtimeConfig } from '$lib/stores/config.svelte.js';
   import { modalStore } from '$lib/stores/modal.svelte.js';
   import { connectWithBunkerUrl } from '$lib/helpers/bunker-connection.js';
-  import { activatePomegranateAccount } from '$lib/helpers/pomegranate-account.js';
+  import { activatePomegranateAccount, parseSecretKey } from '$lib/helpers/pomegranate-account.js';
   import { getPublicKey } from 'nostr-tools/pure';
   import { downloadRecoveryFile } from '$lib/helpers/recoveryFile.js';
   import { markBackupDownloaded } from '$lib/stores/backup-flags.svelte.js';
@@ -20,7 +20,7 @@
 
   let { modalId } = $props();
 
-  /** @type {'idle' | 'authenticating' | 'backup' | 'creating' | 'connecting'} */
+  /** @type {'idle' | 'authenticating' | 'backup' | 'import' | 'creating' | 'connecting'} */
   let status = $state('idle');
   let errorMessage = $state('');
   let copied = $state(false);
@@ -28,6 +28,9 @@
   // Raw refs — Uint8Array must not be deep-proxied (see CLAUDE.md).
   let newSecretKey = $state.raw(/** @type {Uint8Array | null} */ (null));
   let newNsec = $state('');
+  // an existing key the person pastes instead of taking the fresh one
+  let importInput = $state('');
+  let importPassword = $state('');
   /** @type {import('$lib/services/pomegranate.js').GoogleToken | null} */
   let token = $state.raw(null);
 
@@ -86,18 +89,26 @@
    * creation config. On success the account is registered through the normal
    * bunker path and tagged with the central URL.
    * @param {{ operators: string[], threshold: number, secretKey: Uint8Array } | null} config
+   * @param {boolean} [imported] - the key is one the person already had
    */
-  async function loginWithBunker(config) {
+  async function loginWithBunker(config, imported = false) {
     if (!token) return;
     status = config ? 'creating' : 'connecting';
     const isNew = !!config;
     const { bunkerUrl, central } = await finishGoogleLogin(centralUrl, token, config);
     status = 'connecting';
     const { signer, pubkey } = await connectWithBunkerUrl(bunkerUrl, { pool });
-    activatePomegranateAccount(manager, pubkey, signer, { central, bunkerUrl });
+    activatePomegranateAccount(manager, pubkey, signer, {
+      central,
+      bunkerUrl,
+      replaceLocal: imported
+    });
     newSecretKey = null;
     newNsec = '';
-    if (isNew) {
+    importInput = '';
+    importPassword = '';
+    // an imported key already has a profile: the signup wizard would overwrite it
+    if (isNew && !imported) {
       // Hand the fresh account to the signup wizard (profile → communities →
       // publish defaults). The wizard reads the active account (externalSignup).
       modalStore.transitionModal('googleLogin', 'signup', { externalSignup: true });
@@ -118,6 +129,31 @@
       });
     } catch (err) {
       surfaceError(err);
+    }
+  }
+
+  /** Create the account from a pasted key instead of the fresh one. */
+  async function importAccount() {
+    errorMessage = '';
+    const secretKey = parseSecretKey(importInput, importPassword);
+    if (!secretKey) {
+      errorMessage = importInput.trim().startsWith('ncryptsec1')
+        ? m.auth_login_private_key_error_decrypt_failed()
+        : m.auth_login_private_key_error_invalid_format();
+      return;
+    }
+    try {
+      await loginWithBunker(
+        {
+          operators: operatorUrls,
+          threshold: defaultThreshold(operatorUrls.length),
+          secretKey
+        },
+        true
+      );
+    } catch (err) {
+      surfaceError(err);
+      status = 'import';
     }
   }
 
@@ -190,7 +226,66 @@
             {m.auth_login_google_backup_continue()}
           </button>
         </div>
+        <button
+          data-testid="google-import-toggle"
+          class="btn w-full btn-ghost btn-sm"
+          onclick={() => ((errorMessage = ''), (status = 'import'))}
+        >
+          {m.auth_login_google_import_toggle()}
+        </button>
       </div>
+    {:else if status === 'import'}
+      <form
+        class="space-y-4 py-4"
+        data-testid="google-import-step"
+        onsubmit={(e) => (e.preventDefault(), importAccount())}
+      >
+        <h2 class="font-semibold">{m.auth_login_google_import_toggle()}</h2>
+        <p class="text-sm opacity-80">{m.auth_login_google_import_description({ name })}</p>
+        <input
+          class="input-bordered input w-full font-mono text-xs"
+          type="password"
+          autocomplete="off"
+          placeholder="nsec1… / ncryptsec1…"
+          aria-label={m.auth_login_google_import_toggle()}
+          bind:value={importInput}
+          oninput={() => (errorMessage = '')}
+          data-testid="google-import-key"
+        />
+        {#if importInput.trim().startsWith('ncryptsec1')}
+          <input
+            class="input-bordered input w-full"
+            type="password"
+            autocomplete="off"
+            placeholder={m.auth_login_private_key_password_placeholder()}
+            aria-label={m.auth_login_private_key_password_label()}
+            bind:value={importPassword}
+            data-testid="google-import-password"
+          />
+        {/if}
+        {#if errorMessage}
+          <div class="alert alert-error" role="alert">
+            <span class="text-sm">{errorMessage}</span>
+          </div>
+        {/if}
+        <div class="flex justify-end gap-2">
+          <button
+            type="button"
+            class="btn btn-ghost"
+            onclick={() => ((errorMessage = ''), (status = 'backup'))}
+          >
+            {m.common_back()}
+          </button>
+          <button
+            type="submit"
+            data-testid="google-import-submit"
+            class="btn btn-primary"
+            disabled={!importInput.trim()}
+          >
+            {m.auth_login_google_import_submit()}
+          </button>
+        </div>
+      </form>
     {:else}
       <div class="flex flex-col items-center gap-3 py-8" data-testid="google-login-progress">
         <span class="loading loading-lg loading-spinner"></span>

@@ -69,6 +69,14 @@ vi.mock('$lib/paraglide/messages', () => {
     'auth_login_google_error_popup_blocked',
     'auth_login_google_error_popup_closed',
     'auth_login_google_error_generic',
+    'auth_login_google_import_toggle',
+    'auth_login_google_import_description',
+    'auth_login_google_import_submit',
+    'auth_login_private_key_error_invalid_format',
+    'auth_login_private_key_error_decrypt_failed',
+    'auth_login_private_key_password_label',
+    'auth_login_private_key_password_placeholder',
+    'common_back',
     'common_close'
   ];
   return Object.fromEntries(keys.map((k) => [k, () => k]));
@@ -167,5 +175,33 @@ describe('LoginWithGoogle', () => {
     const { getByTestId, getByText } = render(LoginWithGoogle, { modalId: 'g4' });
     await fireEvent.click(getByTestId('google-login-start'));
     await waitFor(() => expect(getByText('auth_login_google_error_popup_blocked')).toBeTruthy());
+  });
+
+  it('existing key: splits the pasted key and skips the signup wizard', async () => {
+    const { nip19 } = await import('nostr-tools');
+    const key = new Uint8Array(32).fill(9);
+    mockService.startGoogleLogin.mockResolvedValue({ token: { raw: 'r' }, hasAccount: false });
+    mockService.finishGoogleLogin.mockResolvedValue({ bunkerUrl: 'bunker://x', central: 'c' });
+    mockBunker.connectWithBunkerUrl.mockResolvedValue({ signer: {}, pubkey: 'p'.repeat(64) });
+    mockBunker.registerBunkerAccount.mockReturnValue({ account: {} });
+
+    const { getByTestId, findByText } = render(LoginWithGoogle, { modalId: 'g9' });
+    await fireEvent.click(getByTestId('google-login-start'));
+    await waitFor(() => getByTestId('google-backup-step'));
+    await fireEvent.click(getByTestId('google-import-toggle'));
+
+    await fireEvent.input(getByTestId('google-import-key'), { target: { value: 'not a key' } });
+    await fireEvent.click(getByTestId('google-import-submit'));
+    // the dialog is closed in jsdom, so role queries would skip its content
+    await findByText('auth_login_private_key_error_invalid_format');
+    expect(mockService.finishGoogleLogin).not.toHaveBeenCalled();
+
+    await fireEvent.input(getByTestId('google-import-key'), {
+      target: { value: nip19.nsecEncode(key) }
+    });
+    await fireEvent.click(getByTestId('google-import-submit'));
+    await waitFor(() => expect(mockModalStore.closeModal).toHaveBeenCalled());
+    expect(mockService.finishGoogleLogin.mock.calls[0][2].secretKey).toEqual(key);
+    expect(mockModalStore.transitionModal).not.toHaveBeenCalled();
   });
 });
