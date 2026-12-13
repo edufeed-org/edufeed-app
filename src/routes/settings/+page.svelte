@@ -50,6 +50,7 @@
   import { modalStore } from '$lib/stores/modal.svelte.js';
   import MembershipCard from '$lib/components/membership/MembershipCard.svelte';
   import PomegranateExportCard from '$lib/components/settings/PomegranateExportCard.svelte';
+  import PomegranateImportCard from '$lib/components/settings/PomegranateImportCard.svelte';
   import * as m from '$lib/paraglide/messages';
 
   // Use $state + $effect for reactive RxJS subscription bridge (Svelte 5 pattern)
@@ -731,6 +732,8 @@
         </div>
       </div>
     {/if}
+
+    <PomegranateImportCard />
 
     <!-- Local Cache Panel (visible to all users) -->
     <div class="mb-6">
