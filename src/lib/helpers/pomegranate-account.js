@@ -63,3 +63,6 @@ export function parseSecretKey(input, password = '') {
     return null;
   }
 }
+
+/** The service answers without a human, so a connect that takes longer than this has failed. */
+export const POMEGRANATE_CONNECT_TIMEOUT = 60_000;

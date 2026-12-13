@@ -3703,6 +3703,7 @@
   "auth_login_google_error_popup_blocked": "The sign-in popup was blocked. Please allow popups for this site and try again.",
   "auth_login_google_error_popup_closed": "The sign-in window was closed before completing. Please try again.",
   "auth_login_google_error_generic": "{name} sign-in failed. Please try again.",
+  "auth_login_google_error_timeout": "The signing service did not answer. Please try again.",
   "auth_google_account_badge": "{name}",
   "dashboard_nav_groups": "Groups",
   "settings_cordn_groups_title": "Private Groups (Beta)",

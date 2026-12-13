@@ -33,7 +33,10 @@ const service = vi.hoisted(() => ({
 vi.mock('$lib/services/pomegranate.js', () => service);
 const bunker = vi.hoisted(() => ({ connectWithBunkerUrl: vi.fn() }));
 vi.mock('$lib/helpers/bunker-connection.js', () => bunker);
-const helper = vi.hoisted(() => ({ activatePomegranateAccount: vi.fn() }));
+const helper = vi.hoisted(() => ({
+  activatePomegranateAccount: vi.fn(),
+  POMEGRANATE_CONNECT_TIMEOUT: 60000
+}));
 vi.mock('$lib/helpers/pomegranate-account.js', () => helper);
 // A plain object mock — a Proxy-based mock crashes under this repo's Vitest 4.
 vi.mock('$lib/paraglide/messages', () => ({
