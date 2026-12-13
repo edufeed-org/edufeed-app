@@ -5,7 +5,8 @@
   import { pool } from '$lib/stores/nostr-infrastructure.svelte';
   import { runtimeConfig } from '$lib/stores/config.svelte.js';
   import { modalStore } from '$lib/stores/modal.svelte.js';
-  import { connectWithBunkerUrl, registerBunkerAccount } from '$lib/helpers/bunker-connection.js';
+  import { connectWithBunkerUrl } from '$lib/helpers/bunker-connection.js';
+  import { activatePomegranateAccount } from '$lib/helpers/pomegranate-account.js';
   import { getPublicKey } from 'nostr-tools/pure';
   import { downloadRecoveryFile } from '$lib/helpers/recoveryFile.js';
   import { markBackupDownloaded } from '$lib/stores/backup-flags.svelte.js';
@@ -93,21 +94,7 @@
     const { bunkerUrl, central } = await finishGoogleLogin(centralUrl, token, config);
     status = 'connecting';
     const { signer, pubkey } = await connectWithBunkerUrl(bunkerUrl, { pool });
-    const { account } = registerBunkerAccount(manager, pubkey, signer);
-    account.metadata = {
-      ...(account.metadata || {}),
-      pomegranateCentral: central,
-      pomegranateBunker: bunkerUrl
-    };
-    // manager.accounts$ only emits on account add/remove, not on metadata
-    // mutation, so localStorage persistence (subscribed in AccountManager.svelte)
-    // never fires for this change — save manually or the Google tag (and the
-    // badge/export UI that reads it) is lost on reload.
-    try {
-      localStorage.setItem('accounts', JSON.stringify(manager.toJSON()));
-    } catch (err) {
-      console.warn('Failed to persist account metadata:', err);
-    }
+    activatePomegranateAccount(manager, pubkey, signer, { central, bunkerUrl });
     newSecretKey = null;
     newNsec = '';
     if (isNew) {
