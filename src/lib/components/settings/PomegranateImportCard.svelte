@@ -4,7 +4,10 @@
   import { pool } from '$lib/stores/nostr-infrastructure.svelte';
   import { runtimeConfig } from '$lib/stores/config.svelte.js';
   import { connectWithBunkerUrl } from '$lib/helpers/bunker-connection.js';
-  import { activatePomegranateAccount } from '$lib/helpers/pomegranate-account.js';
+  import {
+    activatePomegranateAccount,
+    POMEGRANATE_CONNECT_TIMEOUT
+  } from '$lib/helpers/pomegranate-account.js';
   import {
     startGoogleLogin,
     finishGoogleLogin,
@@ -43,7 +46,10 @@
               secretKey
             }
       );
-      const { signer, pubkey } = await connectWithBunkerUrl(bunkerUrl, { pool });
+      const { signer, pubkey } = await connectWithBunkerUrl(bunkerUrl, {
+        pool,
+        timeout: POMEGRANATE_CONNECT_TIMEOUT
+      });
       if (pubkey !== local.pubkey) {
         await signer.close?.();
         throw new Error(m.settings_pomegranate_error_mismatch({ name }));
@@ -54,7 +60,10 @@
         replaceLocal: true
       });
     } catch (err) {
-      errorMessage = /** @type {Error} */ (err)?.message || String(err);
+      errorMessage =
+        /** @type {Error} */ (err)?.name === 'BunkerConnectTimeoutError'
+          ? m.auth_login_google_error_timeout()
+          : /** @type {Error} */ (err)?.message || String(err);
     } finally {
       busy = false;
     }

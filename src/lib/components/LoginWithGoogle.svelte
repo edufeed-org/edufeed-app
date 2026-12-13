@@ -6,7 +6,11 @@
   import { runtimeConfig } from '$lib/stores/config.svelte.js';
   import { modalStore } from '$lib/stores/modal.svelte.js';
   import { connectWithBunkerUrl } from '$lib/helpers/bunker-connection.js';
-  import { activatePomegranateAccount, parseSecretKey } from '$lib/helpers/pomegranate-account.js';
+  import {
+    activatePomegranateAccount,
+    parseSecretKey,
+    POMEGRANATE_CONNECT_TIMEOUT
+  } from '$lib/helpers/pomegranate-account.js';
   import { getPublicKey } from 'nostr-tools/pure';
   import { downloadRecoveryFile } from '$lib/helpers/recoveryFile.js';
   import { markBackupDownloaded } from '$lib/stores/backup-flags.svelte.js';
@@ -57,6 +61,8 @@
       errorMessage = m.auth_login_google_error_popup_blocked();
     } else if (name === 'PomegranatePopupClosedError') {
       errorMessage = m.auth_login_google_error_popup_closed();
+    } else if (name === 'BunkerConnectTimeoutError') {
+      errorMessage = m.auth_login_google_error_timeout();
     } else {
       errorMessage =
         /** @type {Error} */ (err)?.message || m.auth_login_google_error_generic({ name });
@@ -97,7 +103,10 @@
     const isNew = !!config;
     const { bunkerUrl, central } = await finishGoogleLogin(centralUrl, token, config);
     status = 'connecting';
-    const { signer, pubkey } = await connectWithBunkerUrl(bunkerUrl, { pool });
+    const { signer, pubkey } = await connectWithBunkerUrl(bunkerUrl, {
+      pool,
+      timeout: POMEGRANATE_CONNECT_TIMEOUT
+    });
     activatePomegranateAccount(manager, pubkey, signer, {
       central,
       bunkerUrl,

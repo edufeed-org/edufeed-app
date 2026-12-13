@@ -3703,6 +3703,7 @@
   "auth_login_google_error_popup_blocked": "Das Anmeldefenster wurde blockiert. Bitte erlaube Popups für diese Seite und versuche es erneut.",
   "auth_login_google_error_popup_closed": "Das Anmeldefenster wurde geschlossen, bevor die Anmeldung abgeschlossen war. Bitte versuche es erneut.",
   "auth_login_google_error_generic": "{name}-Anmeldung fehlgeschlagen. Bitte versuche es erneut.",
+  "auth_login_google_error_timeout": "Der Signierdienst hat nicht geantwortet. Bitte versuche es erneut.",
   "auth_google_account_badge": "{name}",
   "dashboard_nav_groups": "Gruppen",
   "settings_cordn_groups_title": "Private Gruppen (Beta)",
