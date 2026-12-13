@@ -60,6 +60,8 @@
   const childrenByParent = new SvelteMap();
   /** Per-node URI: is a fetch currently in flight? */
   const loadingByParent = new SvelteSet();
+  /** Per-node URI: the last fetch failed. Not a leaf — expanding again retries. */
+  const failedNodes = new SvelteSet();
 
   // Reset caches when rootNodes is replaced — i.e. when the parent picker
   // switches to a different Lehrplan. The picker's `{#if rootNodes.length > 0}`
@@ -73,6 +75,7 @@
     fetched.clear();
     childrenByParent.clear();
     loadingByParent.clear();
+    failedNodes.clear();
   });
 
   /**
@@ -95,6 +98,7 @@
     expanded.add(node.id);
     if (fetched.has(node.id) || loadingByParent.has(node.id)) return;
     loadingByParent.add(node.id);
+    failedNodes.delete(node.id);
     try {
       const res = await fetch('/api/curricula', {
         method: 'POST',
@@ -105,10 +109,11 @@
       const body = await res.json();
       const items = Array.isArray(body.items) ? body.items : [];
       childrenByParent.set(node.id, items);
-    } catch {
-      childrenByParent.set(node.id, []);
-    } finally {
       fetched.add(node.id);
+    } catch {
+      failedNodes.add(node.id);
+      expanded.delete(node.id);
+    } finally {
       loadingByParent.delete(node.id);
     }
   }
@@ -186,6 +191,11 @@
           </button>
         </div>
       </div>
+      {#if failedNodes.has(node.id)}
+        <span role="alert" class="mt-1 ml-6 block text-xs text-error">
+          {m.curriculum_picker_load_error()}
+        </span>
+      {/if}
       {#if isOpen && !isKnownLeaf}
         <div class="mt-1 ml-6">
           {#if isLoading}

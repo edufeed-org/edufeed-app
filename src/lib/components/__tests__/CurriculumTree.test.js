@@ -23,7 +23,8 @@ vi.mock('$lib/paraglide/messages', () => ({
   curriculum_picker_expand_node: () => 'Aufklappen',
   curriculum_picker_collapse_node: () => 'Zuklappen',
   curriculum_picker_no_children: () => 'Keine Unterthemen',
-  curriculum_picker_loading: () => 'Lade…'
+  curriculum_picker_loading: () => 'Lade…',
+  curriculum_picker_load_error: () => 'Die Lehrpläne konnten nicht geladen werden.'
 }));
 
 /** @param {object} body */
@@ -117,6 +118,21 @@ describe('CurriculumTree', () => {
     // The label still renders, alongside a non-interactive leaf glyph.
     expect(await findByText('Vielfalt der Erde')).toBeTruthy();
     expect(container.textContent).toContain('•');
+  });
+
+  it('says so when children cannot be loaded, and loads them on the next expand', async () => {
+    fetchMock.mockImplementationOnce(async () => ({ ok: false, status: 502 }));
+    const { getByLabelText, findByRole, findByText, queryByRole } = render(CurriculumTree, {
+      props: { rootNodes: [PLANET], onaction: vi.fn() }
+    });
+    await fireEvent.click(getByLabelText(`Aufklappen: Planet Erde`));
+    const alert = await findByRole('alert');
+    expect(alert.textContent).toContain('Die Lehrpläne konnten nicht geladen werden.');
+
+    // Not a leaf: the chevron is back so the user can try again.
+    await fireEvent.click(getByLabelText(`Aufklappen: Planet Erde`));
+    expect(await findByText(/Einzigartigkeit/)).toBeTruthy();
+    expect(queryByRole('alert')).toBeNull();
   });
 
   it('collapse hides children but keeps cache (no second fetch)', async () => {

@@ -73,6 +73,11 @@
   let loadingSchularten = $state(false);
   let loadingSchulfaecher = $state(false);
   let loadingLehrplaene = $state(false);
+  // A failed request must not look like "no data": each later step shows the
+  // same error + retry as the Bundesland step. Retrying re-runs only that
+  // step's effect, so the selections above it stay.
+  let failed = $state({ schularten: false, schulfaecher: false, lehrplaene: false, topics: false });
+  let retries = $state({ schularten: 0, schulfaecher: 0, lehrplaene: 0, topics: 0 });
 
   /**
    * POST to /api/curricula and return parsed JSON body.
@@ -108,6 +113,8 @@
 
   $effect(() => {
     const bl = bundeslandUri;
+    void retries.schularten;
+    failed.schularten = false;
     schulartUri = '';
     schulfachUri = '';
     lehrplanUri = '';
@@ -123,6 +130,7 @@
       })
       .catch(() => {
         schularten = [];
+        failed.schularten = true;
       })
       .finally(() => {
         loadingSchularten = false;
@@ -132,6 +140,8 @@
   $effect(() => {
     const sa = schulartUri;
     const bl = bundeslandUri;
+    void retries.schulfaecher;
+    failed.schulfaecher = false;
     schulfachUri = '';
     lehrplanUri = '';
     schulfaecher = [];
@@ -150,6 +160,7 @@
       })
       .catch(() => {
         schulfaecher = [];
+        failed.schulfaecher = true;
       })
       .finally(() => {
         loadingSchulfaecher = false;
@@ -160,6 +171,8 @@
     const sf = schulfachUri;
     const sa = schulartUri;
     const bl = bundeslandUri;
+    void retries.lehrplaene;
+    failed.lehrplaene = false;
     lehrplanUri = '';
     lehrplaene = [];
     rootNodes = [];
@@ -174,6 +187,7 @@
       })
       .catch(() => {
         lehrplaene = [];
+        failed.lehrplaene = true;
       })
       .finally(() => {
         loadingLehrplaene = false;
@@ -182,6 +196,8 @@
 
   $effect(() => {
     const lp = lehrplanUri;
+    void retries.topics;
+    failed.topics = false;
     rootNodes = [];
     if (!lp) return;
     fetchTool('get_node_children', { nodeUri: lp })
@@ -190,6 +206,7 @@
       })
       .catch(() => {
         rootNodes = [];
+        failed.topics = true;
       });
   });
 
@@ -204,6 +221,17 @@
     }
   ]);
 </script>
+
+{#snippet loadError(/** @type {keyof typeof failed} */ step)}
+  {#if failed[step]}
+    <span role="alert" class="mt-1 flex flex-wrap items-center gap-2 text-sm text-error">
+      {m.curriculum_picker_load_error()}
+      <button type="button" class="btn btn-ghost btn-sm" onclick={() => retries[step]++}>
+        {m.error_try_again()}
+      </button>
+    </span>
+  {/if}
+{/snippet}
 
 <div class="flex flex-col gap-3">
   <label class="form-control">
@@ -250,6 +278,7 @@
         <option value={item.id}>{item.label}</option>
       {/each}
     </select>
+    {@render loadError('schularten')}
   </label>
 
   <label class="form-control">
@@ -269,6 +298,7 @@
         <option value={item.id}>{item.label}</option>
       {/each}
     </select>
+    {@render loadError('schulfaecher')}
   </label>
 
   <label class="form-control">
@@ -288,8 +318,10 @@
         <option value={item.id}>{item.label}</option>
       {/each}
     </select>
+    {@render loadError('lehrplaene')}
   </label>
 
+  {@render loadError('topics')}
   {#if lehrplanUri && rootNodes.length > 0}
     <div class="rounded-md border border-base-300 p-2">
       <div class="mb-1 text-sm font-medium">{m.curriculum_picker_topic()}</div>

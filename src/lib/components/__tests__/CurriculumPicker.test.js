@@ -292,6 +292,41 @@ describe('CurriculumPicker', () => {
     expect(queryByRole('alert')).toBeNull();
   });
 
+  it('says so when a later step cannot be loaded, and retries without losing the steps above', async () => {
+    const ok = /** @type {(...args: any[]) => any} */ (fetchMock.getMockImplementation());
+    let fail = true;
+    fetchMock.mockImplementation(async (input, init) =>
+      fail && JSON.parse(init.body).tool === 'list_schulfaecher'
+        ? { ok: false, status: 502, json: async () => ({}) }
+        : ok(input, init)
+    );
+    const { findByRole, findByLabelText, queryByRole } = render(CurriculumPicker, {
+      props: {
+        teaches: [],
+        assesses: [],
+        competencyRequired: [],
+        onadd: vi.fn(),
+        onremove: vi.fn()
+      }
+    });
+    const bundesland = /** @type {HTMLSelectElement} */ (await findByLabelText('Bundesland'));
+    await waitFor(() => expect(bundesland.textContent).toContain('Bayern'));
+    await fireEvent.change(bundesland, { target: { value: BAYERN } });
+    const schulart = /** @type {HTMLSelectElement} */ (await findByLabelText('Schulart'));
+    await waitFor(() => expect(schulart.textContent).toContain('Gymnasium'));
+    await fireEvent.change(schulart, { target: { value: GYMNASIUM } });
+
+    const alert = await findByRole('alert');
+    expect(alert.textContent).toContain('Die Lehrpläne konnten nicht geladen werden.');
+
+    fail = false;
+    await fireEvent.click(/** @type {HTMLButtonElement} */ (alert.querySelector('button')));
+    const schulfach = await findByLabelText('Schulfach');
+    await waitFor(() => expect(schulfach.textContent).toContain('Geographie'));
+    expect(schulart.value).toBe(GYMNASIUM);
+    expect(queryByRole('alert')).toBeNull();
+  });
+
   it('clicking a chip × calls onremove(id, relation)', async () => {
     const onremove = vi.fn();
     const { getByLabelText } = render(CurriculumPicker, {
