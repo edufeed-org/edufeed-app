@@ -20,7 +20,10 @@
   import LicensedImageInput from '$lib/components/shared/LicensedImageInput.svelte';
   import ImageWithFallback from '$lib/components/shared/ImageWithFallback.svelte';
   import LicenseBadge from '$lib/components/shared/LicenseBadge.svelte';
-  import { CloseIcon } from '$lib/components/icons';
+  import EmojiPicker from '$lib/components/shared/EmojiPicker.svelte';
+  import { CloseIcon, SmilePlusIcon } from '$lib/components/icons';
+  import { customEmojisIn } from '$lib/helpers/emoji-autocomplete.js';
+  import { useUserEmojiSets } from '$lib/stores/user-emoji-sets.svelte.js';
   import {
     insertImageUrl,
     removeImageUrl,
@@ -57,8 +60,18 @@
   /** @type {import('$lib/helpers/noteImages.js').NoteImage[]} */
   let images = $state.raw([]);
   const shownImages = $derived(imagesInText(content, images));
-  /** @type {{ getSelection: () => { start: number, end: number } } | undefined} */
+  /** @type {import('$lib/components/shared/ComposerInput.svelte').default | undefined} */
   let composer = $state();
+
+  const getUserEmojiSets = useUserEmojiSets();
+  const customEmojiSets = $derived(getUserEmojiSets());
+  let pickerOpen = $state(false);
+
+  /** @param {string | { shortcode: string, url: string }} emoji */
+  function pickEmoji(emoji) {
+    composer?.insert(emoji);
+    pickerOpen = false;
+  }
   // Where the cursor was when "choose image" was pressed: the chooser and
   // the license dialog take the selection away before the image arrives.
   /** @type {number | undefined} */
@@ -94,7 +107,10 @@
     return {
       kind: 1,
       content,
-      tags: noteImetaTags(content, images),
+      tags: [
+        ...noteImetaTags(content, images),
+        ...customEmojisIn(content, customEmojiSets).map((e) => ['emoji', e.shortcode, e.url])
+      ],
       pubkey: getActiveUser()?.pubkey ?? '',
       created_at: Math.floor(Date.now() / 1000),
       id: '',
@@ -127,7 +143,10 @@
         communityEvent = eventStore.getReplaceable(10222, communityPubkey) || null;
       }
 
-      const draft = await finalizeDraft(NoteFactory.create(content.trim()));
+      const draft = await finalizeDraft(
+        // NIP-30: custom emojis the text still references become emoji tags
+        NoteFactory.create(content.trim(), { emojis: customEmojisIn(content, customEmojiSets) })
+      );
       draft.tags.push(...noteImetaTags(content, images));
 
       // NoteFactory doesn't add h-tags; append for community targeting.
@@ -207,7 +226,23 @@
         class="textarea-bordered textarea w-full"
         placeholder={m.note_create_modal_content_placeholder()}
         testid="note-content-input"
+        {customEmojiSets}
       />
+      <button
+        type="button"
+        class="btn mt-1 btn-circle btn-ghost btn-sm"
+        data-testid="note-emoji-button"
+        title={m.chat_emoji_button()}
+        aria-label={m.chat_emoji_button()}
+        aria-expanded={pickerOpen}
+        onclick={() => (pickerOpen = !pickerOpen)}><SmilePlusIcon class="h-5 w-5" /></button
+      >
+      <!-- in the flow, not a popover: the modal box scrolls and would clip one -->
+      {#if pickerOpen}
+        <div class="mt-1 flex max-h-80 w-72 max-w-full flex-col rounded-lg border border-base-300 bg-base-100">
+          <EmojiPicker onSelect={pickEmoji} {customEmojiSets} onSelectCustom={pickEmoji} />
+        </div>
+      {/if}
     {:else}
       <div
         class="min-h-32 rounded-lg border border-base-300 bg-base-200/30 p-3"
