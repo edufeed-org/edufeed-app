@@ -7,6 +7,27 @@ merge commits of the nostr PRs that landed since the previous tag.
 
 ## [Unreleased]
 
+## [0.20.3] - 2026-12-14
+
+### Fixed
+
+- The curriculum picker (Lehrplanbezug) showed an empty list when a step
+  could not be loaded. Schulart, Schulfach, Lehrplan and the topic list now
+  show the error with "Try again"; the selections above stay. A topic whose
+  sub-topics could not be loaded shows the error and loads on the next
+  expand.
+
+### Changed
+
+- The privacy policy and `.env.example` name the Lehrplan data source:
+  `sparql-mirror.mem.edufeed.org`, the edufeed mirror of FWU's
+  `mem.bmi.fwu.de/sparql`.
+
+### Deploy notes
+
+- `SPARQL_ENDPOINT_URL=https://sparql-mirror.mem.edufeed.org/sparql`
+  (already set on dev and prod).
+
 ## [0.20.2] - 2026-12-12
 
 ### Changed
