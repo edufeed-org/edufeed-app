@@ -12,6 +12,9 @@
   import {
     validateEventForm,
     getCurrentTimezone,
+    timeZoneOptions,
+    timeZoneLabel,
+    isValidTimeZone,
     wallClockToTimestamp,
     zonedWallClock
   } from '../../helpers/calendar.js';
@@ -43,6 +46,7 @@
   import { CloseIcon } from '../icons';
   import { pool } from '$lib/stores/nostr-infrastructure.svelte';
   import { canHaveGuestLink, defaultMeetingSlot } from '$lib/groups/meetings.js';
+  import SKOSDropdown from '$lib/components/educational/SKOSDropdown.svelte';
   import { scheduleGroupMeeting, sendMeetingInvites } from '$lib/groups/schedule-meeting.js';
   import { updateGroupMeeting, notifyMeetingChange } from '$lib/groups/edit-meeting.js';
   import { isPubliclyListed, syncPublicCopy } from '$lib/groups/public-meeting.js';
@@ -104,6 +108,9 @@
   let allowGuests = $state(false);
   // Open channels only: the meeting also gets a public calendar entry.
   let listPublicly = $state(false);
+  // New meetings also get a chat message naming them (other clients show
+  // only that in the channel); on unless the organiser switches it off.
+  let announceInChannel = $state(true);
 
   // Get calendar actions - updates when communityPubkey changes
   // Using $state + $effect instead of $derived because useCalendarActions
@@ -171,6 +178,60 @@
   // the last time the end moved. Typing "16:00" binds 01:00 and 16:00 on the
   // way; measuring from such a passing value would blow the duration up.
   let durationFromTime = '';
+
+  // ── Zone picker ────────────────────────────────────────────────────────
+  // The zone the times are shown in: a stored zone Intl does not know falls
+  // back to the editor's own (as zonedWallClock does), never to "nothing".
+  let shownTimezone = $derived(
+    isValidTimeZone(formData.startTimezone) ? formData.startTimezone : getCurrentTimezone()
+  );
+  // Offsets are those of the event's day (daylight saving), noon UTC.
+  let zoneLabelDay = $derived.by(() => {
+    const day = new Date(`${formData.startDate}T12:00:00Z`);
+    return Number.isNaN(day.getTime()) ? new Date() : day;
+  });
+  // One Intl formatter per zone (~400): built per day, not per pick.
+  let zoneLabels = $derived(
+    new Map(timeZoneOptions(null).map((zone) => [zone, timeZoneLabel(zone, zoneLabelDay)]))
+  );
+  /** @param {string} zone */
+  const zoneLabel = (zone) => zoneLabels.get(zone) ?? timeZoneLabel(zone, zoneLabelDay);
+  // Shaped for SKOSDropdown, the app's searchable select.
+  let zoneConcepts = $derived(
+    timeZoneOptions(shownTimezone).map((zone) => {
+      const label = zoneLabel(zone);
+      return { id: zone, labels: { de: label, en: label } };
+    })
+  );
+  // Bumped when the picker is cleared, so the dropdown gets its value back.
+  let zoneResets = $state(0);
+  let zoneSelected = $derived.by(() => {
+    void zoneResets;
+    return [{ id: shownTimezone, label: zoneLabel(shownTimezone) }];
+  });
+
+  /** One zone for start and end. @param {string} zone */
+  function setTimezone(zone) {
+    // An end stored in another zone than the start: show it in the new zone
+    // first (same instant), so it does not move without the user seeing it.
+    const endZone = formData.endTimezone || formData.startTimezone;
+    if (endZone !== formData.startTimezone && formData.endDate && formData.endTime) {
+      const end = zonedWallClock(
+        wallClockToTimestamp(formData.endDate, formData.endTime, endZone),
+        zone
+      );
+      formData.endDate = end.date;
+      formData.endTime = end.time;
+    }
+    formData.startTimezone = zone;
+    formData.endTimezone = zone;
+  }
+
+  /** Clearing the picker means "my own zone". @param {{id: string}[]} picked */
+  function handleTimezoneChange(picked) {
+    setTimezone(picked[0]?.id ?? getCurrentTimezone());
+    zoneResets += 1;
+  }
 
   /** @param {string} value */
   function setStartTime(value) {
@@ -381,6 +442,7 @@
     selectedCommunityIds = [];
     allowGuests = false;
     listPublicly = false;
+    announceInChannel = true;
   }
 
   /**
@@ -433,6 +495,7 @@
     submitError = '';
     allowGuests = false;
     listPublicly = false;
+    announceInChannel = true;
   }
 
   /**
@@ -455,6 +518,7 @@
     submitError = '';
     allowGuests = false;
     listPublicly = false;
+    announceInChannel = true;
   }
 
   /**
@@ -726,7 +790,8 @@
         user,
         origin: window.location.origin,
         allowGuests: allowGuests && canGuests && guestLinksPossible,
-        listed: wantsPublicEntry
+        listed: wantsPublicEntry,
+        announce: announceInChannel
       });
     } catch (error) {
       console.error('Error scheduling meeting:', error);
@@ -777,7 +842,8 @@
         title: form.title.trim(),
         start: result.start,
         channelName: meeting.channelName,
-        channelUrl: meeting.channelUrl
+        channelUrl: meeting.channelUrl,
+        timeZone: form.startTimezone
       });
       if (failed.length > 0) {
         showToast(m.meeting_invites_failed_toast({ count: failed.length }), 'warning');
@@ -893,7 +959,8 @@
         previousStart: result.previous.start,
         rescheduled: result.rescheduled,
         channelName: meeting.channelName,
-        channelUrl: meeting.channelUrl
+        channelUrl: meeting.channelUrl,
+        timeZone: form.startTimezone
       });
       if (failed.length > 0) {
         showToast(m.meeting_invites_failed_toast({ count: failed.length }), 'warning');
@@ -1069,6 +1136,26 @@
           {/if}
         </div>
 
+        {#if formData.eventType === 'time'}
+          <!-- The zone the times above are meant in (NIP-52 start_tzid /
+               end_tzid): one zone for both. -->
+          <div class="mb-4">
+            <span class="mb-1 block text-sm font-medium text-base-content"
+              >{m.event_modal_timezone_label()}</span
+            >
+            <div data-testid="event-timezone">
+              <SKOSDropdown
+                concepts={zoneConcepts}
+                selected={zoneSelected}
+                multiple={false}
+                compact
+                plain
+                onchange={handleTimezoneChange}
+              />
+            </div>
+          </div>
+        {/if}
+
         {#if isGroupMeeting}
           <!-- Guest link (the meeting's location is always the channel) —
                only where the channel's relay speaks call passes (GroupChat
@@ -1103,6 +1190,23 @@
             <p class="mb-4 text-xs text-base-content/60" data-testid="meeting-guests-need-calls">
               {m.meeting_modal_guests_calls_off()}
             </p>
+          {/if}
+          {#if !isGroupMeetingEdit}
+            <div class="mb-4">
+              <label class="flex cursor-pointer items-center gap-3">
+                <input
+                  type="checkbox"
+                  class="toggle toggle-primary toggle-sm"
+                  data-testid="meeting-announce-toggle"
+                  bind:checked={announceInChannel}
+                  disabled={isSubmitting}
+                />
+                <span class="text-sm font-medium text-base-content"
+                  >{m.meeting_modal_announce_label()}</span
+                >
+              </label>
+              <p class="mt-1 text-xs text-base-content/60">{m.meeting_modal_announce_help()}</p>
+            </div>
           {/if}
           {#if groupMeeting?.openChannel}
             <div class="mb-4">

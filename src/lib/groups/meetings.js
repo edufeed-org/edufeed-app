@@ -117,6 +117,39 @@ export function meetingCoordinate(event) {
 }
 
 /**
+ * The meeting a chat message (kind 9) announces: the coordinate in its `a`
+ * tag. Scheduling can post such a message so that clients which do not draw
+ * calendar events in the chat still show the meeting (schedule-meeting.js).
+ *
+ * @param {{kind?: number, tags?: string[][]} | null | undefined} event
+ * @returns {string | null}
+ */
+export function announcedCoordinate(event) {
+  if (event?.kind !== 9) return null;
+  const coordinate = event.tags?.find((tag) => tag[0] === 'a')?.[1];
+  return coordinate?.startsWith(`${MEETING_KIND}:`) ? coordinate : null;
+}
+
+/**
+ * A channel's events without the announcements of meetings that are in the
+ * list themselves: here the meeting's card stands for both. An announcement
+ * whose meeting is missing (deleted, outside the window) stays as the plain
+ * message it is, and so does anyone else's message naming the meeting.
+ *
+ * @param {any[]} events
+ * @returns {any[]}
+ */
+export function withoutMeetingAnnouncements(events) {
+  const meetings = new Set(
+    events.filter((event) => event?.kind === MEETING_KIND).map((event) => meetingCoordinate(event))
+  );
+  return events.filter((event) => {
+    const coordinate = announcedCoordinate(event);
+    return !(coordinate && meetings.has(coordinate) && coordinate.split(':')[1] === event.pubkey);
+  });
+}
+
+/**
  * The call pass window for a meeting's guest link: opens `GUEST_EARLY_S`
  * before `start`, stays valid until `GUEST_LATE_S` after `end`.
  *

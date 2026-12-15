@@ -11,7 +11,7 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/svelte';
 import { tick } from 'svelte';
 import { finalizeEvent, generateSecretKey, getPublicKey } from 'nostr-tools';
 import * as m from '$lib/paraglide/messages';
-import { formatTimestamp, formatTimeOfDay } from '$lib/helpers/dates.js';
+import { formatTimestamp, formatTimeOfDay, formatTimeZoneName } from '$lib/helpers/dates.js';
 
 const MY_SK = generateSecretKey();
 const OTHER_SK = generateSecretKey();
@@ -143,7 +143,7 @@ describe('MeetingCard', () => {
     const dateOf = (ts) =>
       formatTimestamp(ts, { day: '2-digit', month: '2-digit', year: 'numeric' });
     expect(screen.getByTestId('meeting-card-time').textContent.trim()).toBe(
-      `${dateOf(start)} ${formatTimeOfDay(start)} – ${dateOf(end)} ${formatTimeOfDay(end)}`
+      `${dateOf(start)} ${formatTimeOfDay(start)} – ${dateOf(end)} ${formatTimeOfDay(end)} ${formatTimeZoneName(start)}`
     );
   });
 
@@ -163,7 +163,7 @@ describe('MeetingCard', () => {
     expect(screen.getByTestId('meeting-card-title').classList.contains('select-none')).toBe(false);
     const date = formatTimestamp(start, { day: '2-digit', month: '2-digit', year: 'numeric' });
     expect(screen.getByTestId('meeting-card-time').textContent.trim()).toBe(
-      `${date} ${formatTimeOfDay(start)}–${formatTimeOfDay(start + 3600)}`
+      `${date} ${formatTimeOfDay(start)}–${formatTimeOfDay(start + 3600)} ${formatTimeZoneName(start)}`
     );
     expect(screen.getByText('Bitte pünktlich')).toBeTruthy();
     // The duplicated p tag must not crash the keyed list, and shows once.
@@ -537,6 +537,21 @@ describe('MeetingCard', () => {
         MY_SK
       );
       h.deleteMeeting.mockImplementation(async () => deletion);
+      // The chat message announcing the meeting is handed along for deletion.
+      const d = event.tags.find((t) => t[0] === 'd')[1];
+      const note = finalizeEvent(
+        {
+          kind: 9,
+          created_at: Math.floor(Date.now() / 1000),
+          content: 'Neuer Termin',
+          tags: [
+            ['h', 'g1'],
+            ['a', `31923:${event.pubkey}:${d}`, RELAY]
+          ]
+        },
+        MY_SK
+      );
+      eventStore.add(note);
       render(MeetingCard, { props: { event, pointer: POINTER, user: me, isAdmin: true } });
       await fireEvent.click(screen.getByTestId('meeting-card-delete'));
       expect(h.deleteMeeting).not.toHaveBeenCalled();
@@ -546,7 +561,8 @@ describe('MeetingCard', () => {
         relayConn: { url: RELAY },
         event,
         user: me,
-        asAdmin: true
+        asAdmin: true,
+        announcements: [expect.objectContaining({ id: note.id })]
       });
       await waitFor(() => expect(eventStore.getEvent(event.id)).toBeFalsy());
       expect(h.showToast).toHaveBeenCalledWith(m.meeting_card_deleted(), 'success');

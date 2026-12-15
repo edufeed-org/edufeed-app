@@ -46,9 +46,12 @@ vi.mock('$lib/stores/nostr-infrastructure.svelte', () => ({
   eventStore: { add: (...a) => eventStoreAdd(...a) }
 }));
 
-const { updateGroupMeeting, meetingRescheduledText, notifyMeetingChange } = await import(
-  '$lib/groups/edit-meeting.js'
-);
+const {
+  updateGroupMeeting,
+  meetingRescheduledText,
+  meetingRescheduledDmText,
+  notifyMeetingChange
+} = await import('$lib/groups/edit-meeting.js');
 const { formatTimeOfDay, formatTimestamp, formatTimeZoneName } = await import(
   '$lib/helpers/dates.js'
 );
@@ -399,6 +402,37 @@ describe('meetingRescheduledText', () => {
       formatTimestamp(previousStart, { day: '2-digit', month: '2-digit', year: 'numeric' })
     );
     expect(text).toContain(formatTimeOfDay(previousStart));
+  });
+});
+
+describe('reschedule texts in the meeting zone', () => {
+  const start = Date.UTC(2027, 0, 15, 14, 0) / 1000; // 09:00 New York
+  const previousStart = start - 3600; // 08:00 New York
+  const dm = {
+    title: 'Elternabend',
+    start,
+    previousStart,
+    channelName: 'A',
+    channelUrl: 'https://x/c'
+  };
+  it('prints the channel notice in the meeting zone, old time included', () => {
+    const text = meetingRescheduledText({ ...dm, timeZone: 'America/New_York' });
+    expect(text).toContain('09:00');
+    expect(text).toContain('08:00');
+    expect(text).toContain(formatTimeZoneName(start, 'America/New_York'));
+  });
+  it('prints the DM in the meeting zone, old time included', () => {
+    const text = meetingRescheduledDmText({ ...dm, timeZone: 'America/New_York' });
+    expect(text).toContain('09:00');
+    expect(text).toContain('08:00');
+  });
+  it('falls back to the viewer zone for an invalid zone', () => {
+    expect(meetingRescheduledText({ ...dm, timeZone: 'Mars/Phobos' })).toBe(
+      meetingRescheduledText(dm)
+    );
+    expect(meetingRescheduledDmText({ ...dm, timeZone: 'Mars/Phobos' })).toBe(
+      meetingRescheduledDmText(dm)
+    );
   });
 });
 

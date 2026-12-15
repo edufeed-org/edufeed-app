@@ -9,7 +9,9 @@
 // a channel member.
 //
 // Plain module (no runes): called from the modal and tested in node.
+import { nip19 } from 'nostr-tools';
 import { publishToGroupRelay } from './group-management.js';
+import { buildGroupMessageTemplate } from './groups.js';
 import { createMeetingLink } from './call-passes.js';
 import { enableGroupCalls } from './enable-group-calls.js';
 import {
@@ -22,6 +24,7 @@ import {
 import { sendWrappedDm } from '$lib/services/wrapped-dm.js';
 import { eventStore } from '$lib/stores/nostr-infrastructure.svelte';
 import { formatTimestamp, formatTimeOfDay, formatTimeZoneName } from '$lib/helpers/dates.js';
+import { isValidTimeZone } from '$lib/helpers/calendar.js';
 import * as m from '$lib/paraglide/messages';
 
 const HEX_PUBKEY_RE = /^[0-9a-f]{64}$/;
@@ -53,9 +56,11 @@ function tagNumber(tags, name) {
  *
  * @param {{relayConn: any, formData: import('../types/calendar.js').EventFormData,
  *   groupMeeting: GroupMeeting, user: {pubkey: string, signer: any}, origin: string,
- *   allowGuests: boolean, listed?: boolean, nowS?: number}} p
+ *   allowGuests: boolean, listed?: boolean, announce?: boolean, nowS?: number}} p
+ *   `announce`: also post a chat message naming the meeting (announceMeeting).
  * @returns {Promise<{event: any, start: number, end: number, guestUrl: string | null,
- *   guestStatus: 'off' | 'created' | 'too_far' | 'failed'}>}
+ *   guestStatus: 'off' | 'created' | 'too_far' | 'failed',
+ *   announceStatus: 'off' | 'sent' | 'failed'}>}
  */
 export async function scheduleGroupMeeting({
   relayConn,
@@ -65,6 +70,7 @@ export async function scheduleGroupMeeting({
   origin,
   allowGuests,
   listed = false,
+  announce = false,
   nowS = Math.floor(Date.now() / 1000)
 }) {
   const { pointer, channelUrl } = groupMeeting;
@@ -113,21 +119,88 @@ export async function scheduleGroupMeeting({
       }
     }
   }
-  return { event, start, end, guestUrl, guestStatus };
+  /** @type {'off' | 'sent' | 'failed'} */
+  let announceStatus = 'off';
+  if (announce) {
+    try {
+      const note = await publishToGroupRelay(
+        relayConn,
+        meetingAnnouncementTemplate({
+          event,
+          groupId: pointer.id,
+          relay: pointer.relay,
+          title: formData.title.trim(),
+          start,
+          timeZone: formData.startTimezone
+        }),
+        user
+      );
+      eventStore.add(note);
+      announceStatus = 'sent';
+    } catch (err) {
+      console.warn('meeting: announcement failed', err);
+      announceStatus = 'failed';
+    }
+  }
+  return { event, start, end, guestUrl, guestStatus, announceStatus };
+}
+
+/**
+ * The chat message (kind 9) announcing a meeting: one readable line — title,
+ * date and time in the meeting's zone — then the meeting's address, and an
+ * `a` tag naming it. Other NIP-29 clients show the line in the channel; this
+ * app hides the message behind the meeting's card
+ * (withoutMeetingAnnouncements) and deletes it with the meeting.
+ *
+ * @param {{event: any, groupId: string, relay: string, title: string, start: number,
+ *   timeZone?: string}} p
+ */
+export function meetingAnnouncementTemplate({ event, groupId, relay, title, start, timeZone }) {
+  const zone = isValidTimeZone(timeZone) ? timeZone : undefined;
+  const text = m.meeting_announce_chat({
+    title,
+    date: formatTimestamp(start, {
+      day: '2-digit',
+      month: '2-digit',
+      year: 'numeric',
+      timeZone: zone
+    }),
+    time: formatTimeOfDay(start, zone),
+    zone: formatTimeZoneName(start, zone)
+  });
+  const identifier = event.tags?.find((/** @type {string[]} */ t) => t[0] === 'd')?.[1] || '';
+  const naddr = nip19.naddrEncode({
+    kind: MEETING_KIND,
+    pubkey: event.pubkey,
+    identifier,
+    relays: [relay]
+  });
+  const template = buildGroupMessageTemplate(groupId, `${text}\nnostr:${naddr}`);
+  template.tags.push(['a', meetingCoordinate(event), relay]);
+  return template;
 }
 
 /**
  * The invitation DM: title, DD.MM.YYYY, HH:MM with the time-zone name, the channel and its link —
  * plus the guest link when one is given (only for invitees off the roster).
+ * Printed in `timeZone` (the meeting's start_tzid) — the text is static, so
+ * the sender's own zone would mean nothing to the reader; an invalid or
+ * missing zone falls back to the sender's.
  * @param {{title: string, start: number, channelName: string, channelUrl: string,
- *   guestUrl?: string | null}} p
+ *   guestUrl?: string | null, timeZone?: string}} p
  */
-export function meetingInviteText({ title, start, channelName, channelUrl, guestUrl }) {
+export function meetingInviteText({ title, start, channelName, channelUrl, guestUrl, timeZone }) {
+  const zone = isValidTimeZone(timeZone) ? timeZone : undefined;
   const text = m.meeting_invite_dm({
     title,
-    date: formatTimestamp(start, { day: '2-digit', month: '2-digit', year: 'numeric' }),
-    time: formatTimeOfDay(start),
-    zone: formatTimeZoneName(start),
+    date: formatTimestamp(start, {
+      day: '2-digit',
+      month: '2-digit',
+      year: 'numeric',
+      timeZone: zone
+    }),
+    time: formatTimeOfDay(start, zone),
+    zone: formatTimeZoneName(start, zone),
     channel: channelName,
     channelUrl
   });
@@ -142,7 +215,7 @@ export function meetingInviteText({ title, start, channelName, channelUrl, guest
  *
  * @param {{participants?: Array<{pubkey?: string, name?: string}>, self: string,
  *   memberPubkeys?: string[] | null, guestUrl?: string | null, title: string,
- *   start: number, channelName: string, channelUrl: string}} p
+ *   start: number, channelName: string, channelUrl: string, timeZone?: string}} p
  * @returns {Promise<{sent: number, failed: string[]}>}
  */
 export async function sendMeetingInvites({
@@ -153,7 +226,8 @@ export async function sendMeetingInvites({
   title,
   start,
   channelName,
-  channelUrl
+  channelUrl,
+  timeZone
 }) {
   const roster = Array.isArray(memberPubkeys) ? new Set(memberPubkeys) : null;
   /** @type {string[]} */
@@ -172,6 +246,7 @@ export async function sendMeetingInvites({
           start,
           channelName,
           channelUrl,
+          timeZone,
           guestUrl: roster && roster.has(pubkey) ? null : guestUrl
         })
       )

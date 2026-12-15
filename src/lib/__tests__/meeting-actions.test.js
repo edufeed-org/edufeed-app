@@ -65,6 +65,44 @@ beforeEach(() => {
   publishToGroupRelay.mockClear();
 });
 
+describe('deleteMeeting — the chat announcement goes with the meeting', () => {
+  const note = (id, pubkey) => ({
+    id,
+    kind: 9,
+    pubkey,
+    tags: [
+      ['h', 'g1'],
+      ['a', coordinate, RELAY]
+    ]
+  });
+
+  it("author: the same kind 5 names the meeting and the author's announcement", async () => {
+    const del = await deleteMeeting({
+      relayConn: relayWith([]),
+      event: meeting,
+      user: user(ME),
+      announcements: [note('n-mine', ME)]
+    });
+    expect(published).toHaveLength(1);
+    expect(del.kind).toBe(5);
+    expect(del.tags).toContainEqual(['e', meeting.id]);
+    expect(del.tags).toContainEqual(['e', 'n-mine']);
+    expect(del.tags).toContainEqual(['k', '9']);
+  });
+
+  it('moderator: one kind 9005 each for the meeting and its announcement', async () => {
+    await deleteMeeting({
+      relayConn: relayWith([]),
+      event: meeting,
+      user: user(MOD),
+      asAdmin: true,
+      announcements: [note('n-theirs', ME)]
+    });
+    expect(published.map((e) => e.kind)).toEqual([9005, 9005]);
+    expect(published.flatMap((e) => e.tags)).toContainEqual(['e', 'n-theirs']);
+  });
+});
+
 describe('deleteMeeting', () => {
   it('author: revokes the meeting pass (kind 5), then deletes the meeting with a kind 5', async () => {
     const relay = relayWith([

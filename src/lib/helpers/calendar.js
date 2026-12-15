@@ -427,6 +427,50 @@ export function isValidTimeZone(timeZone) {
 const pad2 = (/** @type {number} */ n) => String(n).padStart(2, '0');
 
 /**
+ * The zones a time-zone select offers: the viewer's first, then the event's
+ * (when valid and another one), then every zone the runtime knows. A runtime
+ * without `Intl.supportedValuesOf` (Safari < 15.4) still offers the first two.
+ *
+ * @param {string | null} [current] - the event's zone (untrusted tag value)
+ * @param {string} [viewer]
+ * @returns {string[]}
+ */
+export function timeZoneOptions(current, viewer = getCurrentTimezone()) {
+  /** @type {string[]} */
+  let known = [];
+  try {
+    known = Intl.supportedValuesOf('timeZone');
+  } catch {
+    // no list: the two zones below are all we can name
+  }
+  // Only the two outside values need checking: the runtime's own list is valid.
+  const own = [viewer, current].filter(isValidTimeZone);
+  // UTC is missing from the runtime's list, yet the zone people look for.
+  return [...new Set([...own, 'UTC', ...known])];
+}
+
+/**
+ * How a zone select names a zone: the id without underscores plus its UTC
+ * offset on `date` ("America/New York (GMT-5)"), so a search finds it by
+ * city, region or offset. The offset depends on the day (daylight saving).
+ *
+ * @param {string} timeZone - a VALID IANA zone
+ * @param {Date} [date]
+ * @returns {string}
+ */
+export function timeZoneLabel(timeZone, date = new Date()) {
+  const offset = new Intl.DateTimeFormat(activeDateLocale(), {
+    timeZone,
+    timeZoneName: 'shortOffset'
+  })
+    .formatToParts(date)
+    .find((part) => part.type === 'timeZoneName')?.value;
+  const name = timeZone.replaceAll('_', ' ');
+  // UTC's own offset reads "GMT": the name alone says it.
+  return offset && timeZone !== 'UTC' ? `${name} (${offset})` : name;
+}
+
+/**
  * Wall-clock fields of an instant in `timeZone` (a valid zone), as the ms of
  * the same fields read as UTC — the difference to `ms` is the zone offset.
  * @param {number} ms
@@ -768,14 +812,22 @@ export function convertFormDataToEvent(formData, communityPubkey, originalEvent)
     // Timezone tags: a no-op field keeps the original's zone presence
     // exactly (including staying zone-less) — only a field the user actually
     // changed adopts the shown zone.
-    if (startUnchanged) {
+    // A zone other than the one the form opens with (the stored zone, else
+    // the editor's own — CalendarEventModal) was picked by the user: it wins
+    // even when the instant stays the same (Berlin → Paris).
+    const own = getCurrentTimezone();
+    const startZonePicked = formData.startTimezone !== (stored?.startTimezone || own);
+    const endZonePicked =
+      formData.endTimezone !== (stored?.endTimezone || stored?.startTimezone || own);
+
+    if (startUnchanged && !startZonePicked) {
       if (stored?.startTimezone) event.startTimezone = stored.startTimezone;
     } else if (formData.startTimezone) {
       event.startTimezone = formData.startTimezone;
     }
 
     if (hasEnd) {
-      if (endUnchanged) {
+      if (endUnchanged && !endZonePicked) {
         if (stored?.endTimezone) event.endTimezone = stored.endTimezone;
       } else if (formData.endTimezone) {
         event.endTimezone = formData.endTimezone;

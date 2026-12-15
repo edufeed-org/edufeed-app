@@ -30,6 +30,7 @@ import { meetingInviteText } from './schedule-meeting.js';
 import { sendWrappedDm } from '$lib/services/wrapped-dm.js';
 import { eventStore } from '$lib/stores/nostr-infrastructure.svelte';
 import { formatTimestamp, formatTimeOfDay, formatTimeZoneName } from '$lib/helpers/dates.js';
+import { isValidTimeZone } from '$lib/helpers/calendar.js';
 import * as m from '$lib/paraglide/messages';
 
 const HEX_PUBKEY_RE = /^[0-9a-f]{64}$/;
@@ -131,7 +132,12 @@ export async function updateGroupMeeting({
         relayConn,
         buildGroupMessageTemplate(
           pointer.id,
-          meetingRescheduledText({ title, start, previousStart: previous.start })
+          meetingRescheduledText({
+            title,
+            start,
+            previousStart: previous.start,
+            timeZone: formData.startTimezone
+          })
         ),
         user
       );
@@ -198,22 +204,28 @@ async function settleGuestLink({
   }
 }
 
-/** @param {number} s */
-const dateOf = (s) => formatTimestamp(s, { day: '2-digit', month: '2-digit', year: 'numeric' });
+/** @param {number} s @param {string} [timeZone] */
+const dateOf = (s, timeZone) =>
+  formatTimestamp(s, { day: '2-digit', month: '2-digit', year: 'numeric', timeZone });
+
+/** The meeting's zone when Intl knows it, else the sender's. @param {unknown} timeZone */
+const zoneOrOwn = (timeZone) => (isValidTimeZone(timeZone) ? timeZone : undefined);
 
 /**
  * The channel notice (kind 9) for a moved meeting: title, the new
  * DD.MM.YYYY HH:MM with the time-zone name, and the previous date/time.
- * @param {{title: string, start: number, previousStart: number}} p
+ * All times in `timeZone` (the meeting's start_tzid), else the sender's zone.
+ * @param {{title: string, start: number, previousStart: number, timeZone?: string}} p
  */
-export function meetingRescheduledText({ title, start, previousStart }) {
+export function meetingRescheduledText({ title, start, previousStart, timeZone }) {
+  const zone = zoneOrOwn(timeZone);
   return m.meeting_rescheduled_chat({
     title,
-    date: dateOf(start),
-    time: formatTimeOfDay(start),
-    zone: formatTimeZoneName(start),
-    oldDate: dateOf(previousStart),
-    oldTime: formatTimeOfDay(previousStart)
+    date: dateOf(start, zone),
+    time: formatTimeOfDay(start, zone),
+    zone: formatTimeZoneName(start, zone),
+    oldDate: dateOf(previousStart, zone),
+    oldTime: formatTimeOfDay(previousStart, zone)
   });
 }
 
@@ -221,7 +233,7 @@ export function meetingRescheduledText({ title, start, previousStart }) {
  * The reschedule DM: like the channel notice, plus the channel and its link
  * — and the guest link when one is given (only for invitees off the roster).
  * @param {{title: string, start: number, previousStart: number, channelName: string,
- *   channelUrl: string, guestUrl?: string | null}} p
+ *   channelUrl: string, guestUrl?: string | null, timeZone?: string}} p
  */
 export function meetingRescheduledDmText({
   title,
@@ -229,15 +241,17 @@ export function meetingRescheduledDmText({
   previousStart,
   channelName,
   channelUrl,
-  guestUrl
+  guestUrl,
+  timeZone
 }) {
+  const zone = zoneOrOwn(timeZone);
   const text = m.meeting_rescheduled_dm({
     title,
-    date: dateOf(start),
-    time: formatTimeOfDay(start),
-    zone: formatTimeZoneName(start),
-    oldDate: dateOf(previousStart),
-    oldTime: formatTimeOfDay(previousStart),
+    date: dateOf(start, zone),
+    time: formatTimeOfDay(start, zone),
+    zone: formatTimeZoneName(start, zone),
+    oldDate: dateOf(previousStart, zone),
+    oldTime: formatTimeOfDay(previousStart, zone),
     channel: channelName,
     channelUrl
   });
@@ -255,7 +269,7 @@ export function meetingRescheduledDmText({
  * @param {{participants?: Array<{pubkey?: string, name?: string}>,
  *   previousParticipants?: string[], self: string, memberPubkeys?: string[] | null,
  *   guestUrl?: string | null, title: string, start: number, previousStart: number,
- *   rescheduled: boolean, channelName: string, channelUrl: string}} p
+ *   rescheduled: boolean, channelName: string, channelUrl: string, timeZone?: string}} p
  * @returns {Promise<{sent: number, failed: string[]}>}
  */
 export async function notifyMeetingChange({
@@ -269,7 +283,8 @@ export async function notifyMeetingChange({
   previousStart,
   rescheduled,
   channelName,
-  channelUrl
+  channelUrl,
+  timeZone
 }) {
   const roster = Array.isArray(memberPubkeys) ? new Set(memberPubkeys) : null;
   const before = new Set(previousParticipants || []);
@@ -285,7 +300,7 @@ export async function notifyMeetingChange({
   const results = await Promise.allSettled(
     recipients.map((pubkey) => {
       const link = roster && roster.has(pubkey) ? null : guestUrl;
-      const common = { title, start, channelName, channelUrl, guestUrl: link };
+      const common = { title, start, channelName, channelUrl, guestUrl: link, timeZone };
       const text = before.has(pubkey)
         ? meetingRescheduledDmText({ ...common, previousStart })
         : meetingInviteText(common);

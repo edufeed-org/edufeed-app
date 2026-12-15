@@ -35,6 +35,7 @@ vi.mock('$lib/stores/nostr-infrastructure.svelte', () => ({
 const { scheduleGroupMeeting, sendMeetingInvites, meetingInviteText } = await import(
   '$lib/groups/schedule-meeting.js'
 );
+const { wallClockToTimestamp } = await import('$lib/helpers/calendar.js');
 const { formatTimeOfDay, formatTimestamp, formatTimeZoneName } = await import(
   '$lib/helpers/dates.js'
 );
@@ -112,6 +113,28 @@ describe('scheduleGroupMeeting', () => {
     expect(guestStatus).toBe('off');
   });
 
+  it("reads the form's wall-clock time in the chosen zone and tags it", async () => {
+    const form = {
+      ...formIn(3),
+      startTimezone: 'America/New_York',
+      endTimezone: 'America/New_York'
+    };
+    await scheduleGroupMeeting({
+      relayConn: RELAY,
+      formData: form,
+      groupMeeting: GROUP_MEETING,
+      user: USER,
+      origin: 'https://app.example',
+      allowGuests: false
+    });
+    const tags = publishToGroupRelay.mock.calls[0][1].tags;
+    expect(tags).toContainEqual(['start_tzid', 'America/New_York']);
+    expect(tags).toContainEqual(['end_tzid', 'America/New_York']);
+    expect(tags.find((t) => t[0] === 'start')[1]).toBe(
+      String(wallClockToTimestamp(form.startDate, '10:00', 'America/New_York'))
+    );
+  });
+
   it('mints a guest link tied to the meeting coordinate when guests are allowed', async () => {
     const formData = formIn(3);
     const { event, start, end, guestUrl, guestStatus } = await scheduleGroupMeeting({
@@ -153,6 +176,65 @@ describe('scheduleGroupMeeting', () => {
     expect(createMeetingLink).not.toHaveBeenCalled();
     expect(guestStatus).toBe('too_far');
     expect(guestUrl).toBeNull();
+  });
+
+  it('announces the meeting with a chat message naming it, when asked', async () => {
+    const { event, announceStatus } = await scheduleGroupMeeting({
+      relayConn: RELAY,
+      formData: formIn(3),
+      groupMeeting: GROUP_MEETING,
+      user: USER,
+      origin: 'https://app.example',
+      allowGuests: false,
+      announce: true
+    });
+    expect(announceStatus).toBe('sent');
+    expect(publishToGroupRelay).toHaveBeenCalledTimes(2);
+    const [relayArg, note] = publishToGroupRelay.mock.calls[1];
+    expect(relayArg).toBe(RELAY);
+    expect(note.kind).toBe(9);
+    expect(note.tags).toContainEqual(['h', 'g1']);
+    const d = event.tags.find((t) => t[0] === 'd')[1];
+    expect(note.tags).toContainEqual(['a', `31923:${ME}:${d}`, RELAY.url]);
+    // Readable everywhere: title, the time in the meeting's zone, and the address.
+    expect(note.content).toContain('Elternabend');
+    expect(note.content).toContain('10:00');
+    expect(note.content).toMatch(/\nnostr:naddr1[0-9a-z]+$/);
+    expect(eventStoreAdd).toHaveBeenCalledTimes(2);
+  });
+
+  it('posts no chat message unless asked', async () => {
+    const { announceStatus } = await scheduleGroupMeeting({
+      relayConn: RELAY,
+      formData: formIn(3),
+      groupMeeting: GROUP_MEETING,
+      user: USER,
+      origin: 'https://app.example',
+      allowGuests: false
+    });
+    expect(announceStatus).toBe('off');
+    expect(publishToGroupRelay).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the meeting when the announcement is refused', async () => {
+    publishToGroupRelay
+      .mockImplementationOnce(async (_r, template, user) => ({
+        ...template,
+        pubkey: user.pubkey,
+        id: 'meeting-id'
+      }))
+      .mockRejectedValueOnce(new Error('blocked'));
+    const { event, announceStatus } = await scheduleGroupMeeting({
+      relayConn: RELAY,
+      formData: formIn(3),
+      groupMeeting: GROUP_MEETING,
+      user: USER,
+      origin: 'https://app.example',
+      allowGuests: false,
+      announce: true
+    });
+    expect(event.id).toBe('meeting-id');
+    expect(announceStatus).toBe('failed');
   });
 
   it('keeps the meeting when minting the guest link fails', async () => {
@@ -286,6 +368,29 @@ describe('meetingInviteText', () => {
     expect(text).toContain('Arbeitszimmer');
     expect(text).toContain(GROUP_MEETING.channelUrl);
     expect(text).not.toContain('/call/');
+  });
+  const zoned = Date.UTC(2027, 0, 15, 14, 0) / 1000; // 09:00 New York
+  const base = { title: 'Elternabend', channelName: 'Arbeitszimmer', channelUrl: 'https://x/c' };
+  it('prints the invitation in the meeting zone', () => {
+    const text = meetingInviteText({ ...base, start: zoned, timeZone: 'America/New_York' });
+    expect(text).toContain('09:00');
+    expect(text).toContain(formatTimeZoneName(zoned, 'America/New_York'));
+  });
+  it('falls back to the viewer zone for an invalid zone', () => {
+    expect(meetingInviteText({ ...base, start: zoned, timeZone: 'Mars/Phobos' })).toBe(
+      meetingInviteText({ ...base, start: zoned })
+    );
+  });
+  it('sends the invitation DM in the meeting zone', async () => {
+    sendWrappedDm.mockClear();
+    await sendMeetingInvites({
+      ...base,
+      participants: [{ pubkey: OUTSIDER }],
+      self: ME,
+      start: zoned,
+      timeZone: 'America/New_York'
+    });
+    expect(sendWrappedDm.mock.calls[0][1]).toContain('09:00');
   });
   it('adds the guest link when given', () => {
     const text = meetingInviteText({
