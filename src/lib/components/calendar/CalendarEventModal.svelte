@@ -1142,6 +1142,7 @@
                 selected={zoneSelected}
                 multiple={false}
                 compact
+                plain
                 onchange={handleTimezoneChange}
               />
             </div>

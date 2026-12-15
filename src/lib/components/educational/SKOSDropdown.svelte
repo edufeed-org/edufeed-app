@@ -29,7 +29,7 @@
    * @property {string} label - The display label
    */
 
-  /** @type {{ vocabularyKey?: 'learningResourceType' | 'about' | 'intendedEndUserRole', concepts?: SKOSConcept[], isLoading?: boolean, error?: string | null, selected?: SelectedConcept[], multiple?: boolean, required?: boolean, label?: string, placeholder?: string, helpText?: string, disabled?: boolean, maxSelections?: number, compact?: boolean, onchange?: (selected: SelectedConcept[]) => void }} */
+  /** @type {{ vocabularyKey?: 'learningResourceType' | 'about' | 'intendedEndUserRole', concepts?: SKOSConcept[], isLoading?: boolean, error?: string | null, selected?: SelectedConcept[], multiple?: boolean, required?: boolean, label?: string, placeholder?: string, helpText?: string, disabled?: boolean, maxSelections?: number, compact?: boolean, plain?: boolean, onchange?: (selected: SelectedConcept[]) => void }} */
   let {
     vocabularyKey,
     concepts: propConcepts = undefined,
@@ -44,6 +44,8 @@
     disabled = false,
     maxSelections = 10,
     compact = false,
+    // Single choice shown as plain text like a native select: no chip, no remove button.
+    plain = false,
     onchange = () => {}
   } = $props();
 
@@ -371,6 +373,8 @@
         <span class="text-sm text-error">{error}</span>
       {:else if selected.length === 0}
         <span class="text-base-content/70">{placeholder || m.skos_dropdown_select()}</span>
+      {:else if plain}
+        <span class="truncate">{selected.map((item) => item.label).join(', ')}</span>
       {:else}
         <!-- Selected items as badges -->
         <div class="flex flex-wrap gap-1.5">

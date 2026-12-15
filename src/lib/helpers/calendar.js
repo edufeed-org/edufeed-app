@@ -445,7 +445,8 @@ export function timeZoneOptions(current, viewer = getCurrentTimezone()) {
   }
   // Only the two outside values need checking: the runtime's own list is valid.
   const own = [viewer, current].filter(isValidTimeZone);
-  return [...new Set([...own, ...known])];
+  // UTC is missing from the runtime's list, yet the zone people look for.
+  return [...new Set([...own, 'UTC', ...known])];
 }
 
 /**
@@ -465,7 +466,8 @@ export function timeZoneLabel(timeZone, date = new Date()) {
     .formatToParts(date)
     .find((part) => part.type === 'timeZoneName')?.value;
   const name = timeZone.replaceAll('_', ' ');
-  return offset ? `${name} (${offset})` : name;
+  // UTC's own offset reads "GMT": the name alone says it.
+  return offset && timeZone !== 'UTC' ? `${name} (${offset})` : name;
 }
 
 /**

@@ -183,6 +183,8 @@ describe('timeZoneOptions', () => {
     expect(list.slice(0, 2)).toEqual(['Europe/Berlin', 'America/New_York']);
     expect(new Set(list).size).toBe(list.length);
     expect(list).toContain('Asia/Tokyo');
+    // Not in the runtime's list, but the zone people look for first.
+    expect(list).toContain('UTC');
   });
   it('does not offer an invalid event zone', () => {
     const list = timeZoneOptions('Mars/Phobos', 'Europe/Berlin');
@@ -196,7 +198,8 @@ describe('timeZoneOptions', () => {
     try {
       expect(timeZoneOptions('America/New_York', 'Europe/Berlin')).toEqual([
         'Europe/Berlin',
-        'America/New_York'
+        'America/New_York',
+        'UTC'
       ]);
     } finally {
       spy.mockRestore();
@@ -211,6 +214,9 @@ describe('timeZoneLabel', () => {
     expect(winter).toContain('America/New York');
     expect(winter).toMatch(/GMT.5/);
     expect(summer).toMatch(/GMT.4/);
+  });
+  it('names UTC itself without repeating it as an offset', () => {
+    expect(timeZoneLabel('UTC')).toBe('UTC');
   });
 });
 

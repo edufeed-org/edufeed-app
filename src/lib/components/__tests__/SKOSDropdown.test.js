@@ -1220,6 +1220,21 @@ describe('SKOSDropdown', () => {
       expect(badge.textContent).toContain('Text');
     });
 
+    it('shows the selected item as plain text, without chip or remove button, when plain', async () => {
+      const { container } = render(SKOSDropdown, {
+        props: {
+          concepts: [{ id: 'a', labels: { de: 'Alpha', en: 'Alpha' } }],
+          selected: [{ id: 'a', label: 'Alpha' }],
+          multiple: false,
+          plain: true
+        }
+      });
+      const trigger = /** @type {HTMLElement} */ (container.querySelector('[role="combobox"]'));
+      expect(trigger.textContent).toContain('Alpha');
+      expect(container.querySelector('.badge-primary')).toBeNull();
+      expect(trigger.querySelector('[role="button"]')).toBeNull();
+    });
+
     it('shows selection count footer when items selected', async () => {
       const { container } = render(SKOSDropdown, {
         props: {

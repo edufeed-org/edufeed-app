@@ -630,7 +630,16 @@ describe('CalendarEventModal — group meeting mode', () => {
     const shown = zoneTrigger(r).textContent;
     expect(shown).toContain(zoneName(getCurrentTimezone()));
     // The label says the offset, so "Berlin" and "Kolkata" are not just names.
-    expect(shown).toMatch(/GMT|UTC/);
+    expect(shown).toMatch(/GMT/);
+    // Plain text like any select: no chip, no remove button.
+    expect(r.getByTestId('event-timezone').querySelector('.badge')).toBeNull();
+  });
+
+  it('finds UTC by name, alone', async () => {
+    const r = render(CalendarEventModal);
+    await tick();
+    await pickZone(r, 'utc', 'UTC');
+    expect(zoneTrigger(r).textContent.trim()).toBe('UTC');
   });
 
   it('schedules in the chosen time zone and prints the invitations in it', async () => {
