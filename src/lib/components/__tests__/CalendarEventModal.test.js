@@ -635,6 +635,26 @@ describe('CalendarEventModal — group meeting mode', () => {
     expect(r.getByTestId('event-timezone').querySelector('.badge')).toBeNull();
   });
 
+  it('announces the meeting in the channel by default', async () => {
+    const r = render(CalendarEventModal);
+    await tick();
+    await setInput(r.container, '#title', 'Elternabend');
+    expect(r.getByTestId('meeting-announce-toggle').checked).toBe(true);
+    await fireEvent.submit(r.container.querySelector('form:not(.modal-backdrop)'));
+    await settle();
+    expect(h.scheduleGroupMeeting.mock.calls[0][0].announce).toBe(true);
+  });
+
+  it('posts no announcement when the organiser switches it off', async () => {
+    const r = render(CalendarEventModal);
+    await tick();
+    await setInput(r.container, '#title', 'Still');
+    await fireEvent.click(r.getByTestId('meeting-announce-toggle'));
+    await fireEvent.submit(r.container.querySelector('form:not(.modal-backdrop)'));
+    await settle();
+    expect(h.scheduleGroupMeeting.mock.calls[0][0].announce).toBe(false);
+  });
+
   it('finds UTC by name, alone', async () => {
     const r = render(CalendarEventModal);
     await tick();

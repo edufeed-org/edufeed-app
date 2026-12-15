@@ -108,6 +108,9 @@
   let allowGuests = $state(false);
   // Open channels only: the meeting also gets a public calendar entry.
   let listPublicly = $state(false);
+  // New meetings also get a chat message naming them (other clients show
+  // only that in the channel); on unless the organiser switches it off.
+  let announceInChannel = $state(true);
 
   // Get calendar actions - updates when communityPubkey changes
   // Using $state + $effect instead of $derived because useCalendarActions
@@ -439,6 +442,7 @@
     selectedCommunityIds = [];
     allowGuests = false;
     listPublicly = false;
+    announceInChannel = true;
   }
 
   /**
@@ -491,6 +495,7 @@
     submitError = '';
     allowGuests = false;
     listPublicly = false;
+    announceInChannel = true;
   }
 
   /**
@@ -513,6 +518,7 @@
     submitError = '';
     allowGuests = false;
     listPublicly = false;
+    announceInChannel = true;
   }
 
   /**
@@ -784,7 +790,8 @@
         user,
         origin: window.location.origin,
         allowGuests: allowGuests && canGuests && guestLinksPossible,
-        listed: wantsPublicEntry
+        listed: wantsPublicEntry,
+        announce: announceInChannel
       });
     } catch (error) {
       console.error('Error scheduling meeting:', error);
@@ -1183,6 +1190,23 @@
             <p class="mb-4 text-xs text-base-content/60" data-testid="meeting-guests-need-calls">
               {m.meeting_modal_guests_calls_off()}
             </p>
+          {/if}
+          {#if !isGroupMeetingEdit}
+            <div class="mb-4">
+              <label class="flex cursor-pointer items-center gap-3">
+                <input
+                  type="checkbox"
+                  class="toggle toggle-primary toggle-sm"
+                  data-testid="meeting-announce-toggle"
+                  bind:checked={announceInChannel}
+                  disabled={isSubmitting}
+                />
+                <span class="text-sm font-medium text-base-content"
+                  >{m.meeting_modal_announce_label()}</span
+                >
+              </label>
+              <p class="mt-1 text-xs text-base-content/60">{m.meeting_modal_announce_help()}</p>
+            </div>
           {/if}
           {#if groupMeeting?.openChannel}
             <div class="mb-4">

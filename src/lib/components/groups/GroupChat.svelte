@@ -67,6 +67,7 @@
   import {
     MEETING_KIND,
     isMeetingForGroup,
+    withoutMeetingAnnouncements,
     meetingTimes,
     meetingTitle,
     meetingWithD
@@ -587,8 +588,9 @@
       )
     )
   );
+  // A meeting's chat announcement is hidden: its card stands for both.
   const displayed = $derived(
-    messages
+    withoutMeetingAnnouncements(messages)
       .filter(
         (event) =>
           event &&

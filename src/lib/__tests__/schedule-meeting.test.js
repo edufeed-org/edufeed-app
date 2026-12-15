@@ -178,6 +178,65 @@ describe('scheduleGroupMeeting', () => {
     expect(guestUrl).toBeNull();
   });
 
+  it('announces the meeting with a chat message naming it, when asked', async () => {
+    const { event, announceStatus } = await scheduleGroupMeeting({
+      relayConn: RELAY,
+      formData: formIn(3),
+      groupMeeting: GROUP_MEETING,
+      user: USER,
+      origin: 'https://app.example',
+      allowGuests: false,
+      announce: true
+    });
+    expect(announceStatus).toBe('sent');
+    expect(publishToGroupRelay).toHaveBeenCalledTimes(2);
+    const [relayArg, note] = publishToGroupRelay.mock.calls[1];
+    expect(relayArg).toBe(RELAY);
+    expect(note.kind).toBe(9);
+    expect(note.tags).toContainEqual(['h', 'g1']);
+    const d = event.tags.find((t) => t[0] === 'd')[1];
+    expect(note.tags).toContainEqual(['a', `31923:${ME}:${d}`, RELAY.url]);
+    // Readable everywhere: title, the time in the meeting's zone, and the address.
+    expect(note.content).toContain('Elternabend');
+    expect(note.content).toContain('10:00');
+    expect(note.content).toMatch(/\nnostr:naddr1[0-9a-z]+$/);
+    expect(eventStoreAdd).toHaveBeenCalledTimes(2);
+  });
+
+  it('posts no chat message unless asked', async () => {
+    const { announceStatus } = await scheduleGroupMeeting({
+      relayConn: RELAY,
+      formData: formIn(3),
+      groupMeeting: GROUP_MEETING,
+      user: USER,
+      origin: 'https://app.example',
+      allowGuests: false
+    });
+    expect(announceStatus).toBe('off');
+    expect(publishToGroupRelay).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the meeting when the announcement is refused', async () => {
+    publishToGroupRelay
+      .mockImplementationOnce(async (_r, template, user) => ({
+        ...template,
+        pubkey: user.pubkey,
+        id: 'meeting-id'
+      }))
+      .mockRejectedValueOnce(new Error('blocked'));
+    const { event, announceStatus } = await scheduleGroupMeeting({
+      relayConn: RELAY,
+      formData: formIn(3),
+      groupMeeting: GROUP_MEETING,
+      user: USER,
+      origin: 'https://app.example',
+      allowGuests: false,
+      announce: true
+    });
+    expect(event.id).toBe('meeting-id');
+    expect(announceStatus).toBe('failed');
+  });
+
   it('keeps the meeting when minting the guest link fails', async () => {
     createMeetingLink.mockRejectedValueOnce(new Error('nip44-unsupported'));
     const { event, guestStatus, guestUrl } = await scheduleGroupMeeting({

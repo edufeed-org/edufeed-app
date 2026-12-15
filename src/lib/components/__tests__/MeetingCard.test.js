@@ -537,6 +537,21 @@ describe('MeetingCard', () => {
         MY_SK
       );
       h.deleteMeeting.mockImplementation(async () => deletion);
+      // The chat message announcing the meeting is handed along for deletion.
+      const d = event.tags.find((t) => t[0] === 'd')[1];
+      const note = finalizeEvent(
+        {
+          kind: 9,
+          created_at: Math.floor(Date.now() / 1000),
+          content: 'Neuer Termin',
+          tags: [
+            ['h', 'g1'],
+            ['a', `31923:${event.pubkey}:${d}`, RELAY]
+          ]
+        },
+        MY_SK
+      );
+      eventStore.add(note);
       render(MeetingCard, { props: { event, pointer: POINTER, user: me, isAdmin: true } });
       await fireEvent.click(screen.getByTestId('meeting-card-delete'));
       expect(h.deleteMeeting).not.toHaveBeenCalled();
@@ -546,7 +561,8 @@ describe('MeetingCard', () => {
         relayConn: { url: RELAY },
         event,
         user: me,
-        asAdmin: true
+        asAdmin: true,
+        announcements: [expect.objectContaining({ id: note.id })]
       });
       await waitFor(() => expect(eventStore.getEvent(event.id)).toBeFalsy());
       expect(h.showToast).toHaveBeenCalledWith(m.meeting_card_deleted(), 'success');

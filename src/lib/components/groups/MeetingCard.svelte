@@ -287,7 +287,9 @@
         relayConn: pool.relay(pointer.relay),
         event,
         user,
-        asAdmin: isAdmin
+        asAdmin: isAdmin,
+        // Its chat announcement goes with it (schedule-meeting.js).
+        announcements: eventStore.getByFilters({ kinds: [9], '#a': [coordinate] })
       });
       // Kind 5 (author): the store's delete handling drops the meeting from
       // every TimelineModel. Kind 9005 (moderator): GroupChat's deletions
