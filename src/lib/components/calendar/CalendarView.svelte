@@ -88,7 +88,12 @@
     rawCalendar = null,
     authorPubkey = '',
     communityMode = false,
-    communityProfile = null
+    communityProfile = null,
+    // A list the caller read itself (a NIP-29 host's calendar, with
+    // `communityMode` and no pubkey): shown as given, nothing is loaded and
+    // nothing enters the store. `title` replaces the community heading.
+    events: givenEvents = null,
+    title = ''
   } = $props();
 
   // Use reactive getter for active user to ensure proper reactivity on login/logout
@@ -472,6 +477,12 @@
     return displayName ? `${displayName} Calendar` : 'Community Calendar';
   });
 
+  $effect(() => {
+    if (!givenEvents) return;
+    allCalendarEvents = givenEvents;
+    loading = false;
+  });
+
   /**
    * Load calendar events using direct loader/model pattern
    */
@@ -480,6 +491,7 @@
     // by reactive $effects that respond to viewMode, currentDate, and filter changes.
     // Do not interfere with effect-owned subscriptions here.
     if (globalMode || authorPubkey) return;
+    if (givenEvents) return;
 
     // Clean up existing subscriptions (for community/calendar modes)
     loaderSubscription?.unsubscribe();
@@ -919,7 +931,7 @@
         <CalendarDropdown currentCalendar={calendar} />
       {:else}
         <h2 class="text-lg font-semibold text-base-content">
-          {m.calendar_view_community_calendar()}
+          {title || m.calendar_view_community_calendar()}
         </h2>
         {#if communityPubkey}
           <AddToCalendarButton

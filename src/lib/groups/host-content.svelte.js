@@ -1,6 +1,6 @@
 // Relay reads for a host's content sections — see host-content.js for why
 // these bypass the EventStore.
-import { lastValueFrom, map, scan, throttleTime, toArray } from 'rxjs';
+import { defaultIfEmpty, lastValueFrom, map, scan, throttleTime, toArray } from 'rxjs';
 import { timedPool } from '$lib/loaders/base.js';
 import { eventStore } from '$lib/stores/nostr-infrastructure.svelte.js';
 import {
@@ -42,9 +42,19 @@ export function hostSection$(relay, section) {
   return timedPool([relay], [{ kinds: [...kinds], limit }]).pipe(
     scan((all, event) => [...all, event], /** @type {any[]} */ ([])),
     throttleTime(200, undefined, { leading: true, trailing: true }),
-    map((all) => prepareHostEvents(all, section, verify))
+    map((all) => prepareHostEvents(all, section, verify)),
+    // a relay with nothing must still answer, or the list waits forever
+    defaultIfEmpty(/** @type {any[]} */ ([]))
   );
 }
+
+// CommunityContentView reads its items through `eventStore.model(model, key)`.
+// These take the relay as the key and ignore the store, so the forum and
+// article views of a community can show a host's list unchanged.
+/** @param {string} relay */
+export const hostThreadsModel = (relay) => () => hostSection$(relay, 'threads');
+/** @param {string} relay */
+export const hostArticlesModel = (relay) => () => hostSection$(relay, 'articles');
 
 /** @type {Map<string, Promise<import('./host-content.js').HostSection[]>>} */
 // eslint-disable-next-line svelte/prefer-svelte-reactivity -- a request memo, never read reactively
