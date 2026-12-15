@@ -12,6 +12,7 @@
   import {
     validateEventForm,
     getCurrentTimezone,
+    timeZoneOptions,
     wallClockToTimestamp,
     zonedWallClock
   } from '../../helpers/calendar.js';
@@ -171,6 +172,15 @@
   // the last time the end moved. Typing "16:00" binds 01:00 and 16:00 on the
   // way; measuring from such a passing value would blow the duration up.
   let durationFromTime = '';
+
+  // The zone select: the viewer's zone, the event's, then all others.
+  let timeZones = $derived(timeZoneOptions(formData.startTimezone));
+
+  /** One zone for start and end. @param {string} zone */
+  function setTimezone(zone) {
+    formData.startTimezone = zone;
+    formData.endTimezone = zone;
+  }
 
   /** @param {string} value */
   function setStartTime(value) {
@@ -1070,6 +1080,27 @@
             </div>
           {/if}
         </div>
+
+        {#if formData.eventType === 'time'}
+          <!-- The zone the times above are meant in (NIP-52 start_tzid /
+               end_tzid): one zone for both. -->
+          <div class="mb-4">
+            <label for="eventTimezone" class="mb-1 block text-sm font-medium text-base-content"
+              >{m.event_modal_timezone_label()}</label
+            >
+            <select
+              id="eventTimezone"
+              class="select-bordered select w-full"
+              data-testid="event-timezone"
+              value={formData.startTimezone}
+              onchange={(e) => setTimezone(e.currentTarget.value)}
+            >
+              {#each timeZones as zone (zone)}
+                <option value={zone}>{zone}</option>
+              {/each}
+            </select>
+          </div>
+        {/if}
 
         {#if isGroupMeeting}
           <!-- Guest link (the meeting's location is always the channel) —

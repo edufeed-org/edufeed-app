@@ -548,6 +548,7 @@
   "event_modal_start_time_label": "Startzeit",
   "event_modal_end_date_label": "Enddatum",
   "event_modal_end_time_label": "Endzeit",
+  "event_modal_timezone_label": "Zeitzone",
   "event_modal_location_label": "Ort",
   "event_modal_location_placeholder": "Ort eingeben (z.B. Berlin, Deutschland)",
   "event_modal_image_label": "Veranstaltungsbild-URL",

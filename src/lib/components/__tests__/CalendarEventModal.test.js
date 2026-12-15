@@ -207,6 +207,15 @@ describe('CalendarEventModal — normal calendar event (regression)', () => {
     h.modalStore.modalProps = { communityPubkey: 'comm', mode: 'create' };
   });
 
+  it('offers no time zone for an all-day event, one once the event has a time', async () => {
+    const r = render(CalendarEventModal);
+    await tick();
+    expect(r.queryByTestId('event-timezone')).toBeNull();
+    await fireEvent.click(r.getByText(m.event_modal_type_timed()));
+    await tick();
+    expect(r.getByTestId('event-timezone').value).toBe(getCurrentTimezone());
+  });
+
   it('shows the type selector, location and the usual title', () => {
     const r = render(CalendarEventModal);
     expect(r.getByText(m.event_modal_title_create())).toBeTruthy();
@@ -568,6 +577,27 @@ describe('CalendarEventModal — educational attributes (#13, #8)', () => {
 describe('CalendarEventModal — group meeting mode', () => {
   beforeEach(() => {
     h.modalStore.modalProps = { mode: 'create', groupMeeting: GROUP_MEETING };
+  });
+
+  it("offers a time zone, the organiser's own by default", async () => {
+    const r = render(CalendarEventModal);
+    await tick();
+    expect(r.getByTestId('event-timezone').value).toBe(getCurrentTimezone());
+  });
+
+  it('schedules in the chosen time zone and prints the invitations in it', async () => {
+    const r = render(CalendarEventModal);
+    await tick();
+    await setInput(r.container, '#title', 'Elternabend');
+    const select = r.getByTestId('event-timezone');
+    select.value = 'America/New_York';
+    await fireEvent.change(select);
+    await fireEvent.submit(r.container.querySelector('form:not(.modal-backdrop)'));
+    await settle();
+    const { formData } = h.scheduleGroupMeeting.mock.calls[0][0];
+    expect(formData.startTimezone).toBe('America/New_York');
+    expect(formData.endTimezone).toBe('America/New_York');
+    expect(h.sendMeetingInvites.mock.calls[0][0].timeZone).toBe('America/New_York');
   });
 
   it('titles the dialog with the channel, hides type/location, labels participants "Einladen"', () => {

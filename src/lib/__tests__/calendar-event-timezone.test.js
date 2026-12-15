@@ -20,7 +20,9 @@ const {
   formatCalendarDate,
   convertFormDataToEvent,
   zonedWallClock,
-  getCurrentTimezone
+  getCurrentTimezone,
+  timeZoneOptions,
+  wallClockToTimestamp
 } = await import('$lib/helpers/calendar.js');
 const { getCalendarEventMetadata } = await import('$lib/helpers/eventUtils.js');
 
@@ -172,4 +174,35 @@ describe('convertFormDataToEvent — a picked zone on an unchanged instant', () 
     expect(event.startTimezone).toBeUndefined();
     expect(event.endTimezone).toBeUndefined();
   });
+});
+
+describe('timeZoneOptions', () => {
+  it('puts the viewer zone first, then the event zone', () => {
+    const list = timeZoneOptions('America/New_York', 'Europe/Berlin');
+    expect(list.slice(0, 2)).toEqual(['Europe/Berlin', 'America/New_York']);
+    expect(new Set(list).size).toBe(list.length);
+    expect(list).toContain('Asia/Tokyo');
+  });
+  it('does not offer an invalid event zone', () => {
+    const list = timeZoneOptions('Mars/Phobos', 'Europe/Berlin');
+    expect(list[0]).toBe('Europe/Berlin');
+    expect(list).not.toContain('Mars/Phobos');
+  });
+  it('still offers viewer and event zone without Intl.supportedValuesOf', () => {
+    const spy = vi.spyOn(Intl, 'supportedValuesOf').mockImplementation(() => {
+      throw new TypeError('unsupported');
+    });
+    try {
+      expect(timeZoneOptions('America/New_York', 'Europe/Berlin')).toEqual([
+        'Europe/Berlin',
+        'America/New_York'
+      ]);
+    } finally {
+      spy.mockRestore();
+    }
+  });
+});
+
+it('gives a finite timestamp for a wall-clock time skipped by daylight saving', () => {
+  expect(Number.isFinite(wallClockToTimestamp('2027-03-28', '02:30', 'Europe/Berlin'))).toBe(true);
 });

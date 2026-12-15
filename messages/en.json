@@ -617,6 +617,7 @@
   "event_modal_start_time_label": "Start Time",
   "event_modal_end_date_label": "End Date",
   "event_modal_end_time_label": "End Time",
+  "event_modal_timezone_label": "Time zone",
   "event_modal_location_label": "Location",
   "event_modal_location_placeholder": "Enter location (e.g., Berlin, Germany)",
   "event_modal_image_label": "Event Image URL",

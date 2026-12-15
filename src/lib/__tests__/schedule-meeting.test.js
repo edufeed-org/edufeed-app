@@ -35,6 +35,7 @@ vi.mock('$lib/stores/nostr-infrastructure.svelte', () => ({
 const { scheduleGroupMeeting, sendMeetingInvites, meetingInviteText } = await import(
   '$lib/groups/schedule-meeting.js'
 );
+const { wallClockToTimestamp } = await import('$lib/helpers/calendar.js');
 const { formatTimeOfDay, formatTimestamp, formatTimeZoneName } = await import(
   '$lib/helpers/dates.js'
 );
@@ -110,6 +111,28 @@ describe('scheduleGroupMeeting', () => {
     expect(eventStoreAdd).toHaveBeenCalledWith(event);
     expect(createMeetingLink).not.toHaveBeenCalled();
     expect(guestStatus).toBe('off');
+  });
+
+  it("reads the form's wall-clock time in the chosen zone and tags it", async () => {
+    const form = {
+      ...formIn(3),
+      startTimezone: 'America/New_York',
+      endTimezone: 'America/New_York'
+    };
+    await scheduleGroupMeeting({
+      relayConn: RELAY,
+      formData: form,
+      groupMeeting: GROUP_MEETING,
+      user: USER,
+      origin: 'https://app.example',
+      allowGuests: false
+    });
+    const tags = publishToGroupRelay.mock.calls[0][1].tags;
+    expect(tags).toContainEqual(['start_tzid', 'America/New_York']);
+    expect(tags).toContainEqual(['end_tzid', 'America/New_York']);
+    expect(tags.find((t) => t[0] === 'start')[1]).toBe(
+      String(wallClockToTimestamp(form.startDate, '10:00', 'America/New_York'))
+    );
   });
 
   it('mints a guest link tied to the meeting coordinate when guests are allowed', async () => {

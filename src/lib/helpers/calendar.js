@@ -427,6 +427,26 @@ export function isValidTimeZone(timeZone) {
 const pad2 = (/** @type {number} */ n) => String(n).padStart(2, '0');
 
 /**
+ * The zones a time-zone select offers: the viewer's first, then the event's
+ * (when valid and another one), then every zone the runtime knows. A runtime
+ * without `Intl.supportedValuesOf` (Safari < 15.4) still offers the first two.
+ *
+ * @param {string | null} [current] - the event's zone (untrusted tag value)
+ * @param {string} [viewer]
+ * @returns {string[]}
+ */
+export function timeZoneOptions(current, viewer = getCurrentTimezone()) {
+  /** @type {string[]} */
+  let known = [];
+  try {
+    known = Intl.supportedValuesOf('timeZone');
+  } catch {
+    // no list: the two zones below are all we can name
+  }
+  return [...new Set([viewer, current, ...known])].filter(isValidTimeZone);
+}
+
+/**
  * Wall-clock fields of an instant in `timeZone` (a valid zone), as the ms of
  * the same fields read as UTC — the difference to `ms` is the zone offset.
  * @param {number} ms
