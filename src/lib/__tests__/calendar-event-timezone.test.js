@@ -15,7 +15,13 @@ vi.mock('$lib/stores/config.svelte.js', () => ({
   runtimeConfig: { calendar: { timeFormat: '24h', weekStartDay: 1 } }
 }));
 
-const { formatZonedDateTime, formatCalendarDate } = await import('$lib/helpers/calendar.js');
+const {
+  formatZonedDateTime,
+  formatCalendarDate,
+  convertFormDataToEvent,
+  zonedWallClock,
+  getCurrentTimezone
+} = await import('$lib/helpers/calendar.js');
 const { getCalendarEventMetadata } = await import('$lib/helpers/eventUtils.js');
 
 // 2026-05-04 14:00 UTC = 10:00 in New York (EDT) = 16:00 in Berlin (CEST)
@@ -105,5 +111,65 @@ describe('getCalendarEventMetadata — end_tzid', () => {
   it('has no end zone without either tag', () => {
     const ev = getCalendarEventMetadata(base([]));
     expect(ev.endTimezone).toBeFalsy();
+  });
+});
+
+describe('convertFormDataToEvent — a picked zone on an unchanged instant', () => {
+  const START = Date.UTC(2026, 4, 4, 14, 0) / 1000;
+  const END = START + 3600;
+  /** @param {string[][]} zoneTags */
+  const original = (zoneTags) => ({
+    kind: 31923,
+    tags: [['d', 'x'], ['title', 'T'], ['start', String(START)], ['end', String(END)], ...zoneTags]
+  });
+  /** The form as the modal opens it in `zone`, then with `picked` chosen. */
+  const form = (zone, picked) => {
+    const s = zonedWallClock(START, zone);
+    const e = zonedWallClock(END, zone);
+    return {
+      title: 'T',
+      eventType: 'time',
+      isAllDay: false,
+      startDate: s.date,
+      startTime: s.time,
+      endDate: e.date,
+      endTime: e.time,
+      startTimezone: picked,
+      endTimezone: picked
+    };
+  };
+
+  it('adopts a changed zone even when the instant is the same', () => {
+    const event = convertFormDataToEvent(
+      form('Europe/Berlin', 'Europe/Paris'),
+      '',
+      original([
+        ['start_tzid', 'Europe/Berlin'],
+        ['end_tzid', 'Europe/Berlin']
+      ])
+    );
+    expect(event.start).toBe(START);
+    expect(event.end).toBe(END);
+    expect(event.startTimezone).toBe('Europe/Paris');
+    expect(event.endTimezone).toBe('Europe/Paris');
+  });
+
+  it('keeps the stored zones when the zone was not touched', () => {
+    const event = convertFormDataToEvent(
+      form('Europe/Berlin', 'Europe/Berlin'),
+      '',
+      original([['start_tzid', 'Europe/Berlin']])
+    );
+    expect(event.startTimezone).toBe('Europe/Berlin');
+    // No end_tzid stored, none written: NIP-52 reads it as start_tzid's zone.
+    expect(event.endTimezone).toBeUndefined();
+  });
+
+  it('leaves a zone-less event zone-less when nothing was touched', () => {
+    const own = getCurrentTimezone();
+    const event = convertFormDataToEvent(form(own, own), '', original([]));
+    expect(event.start).toBe(START);
+    expect(event.startTimezone).toBeUndefined();
+    expect(event.endTimezone).toBeUndefined();
   });
 });

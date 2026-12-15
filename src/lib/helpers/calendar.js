@@ -768,14 +768,22 @@ export function convertFormDataToEvent(formData, communityPubkey, originalEvent)
     // Timezone tags: a no-op field keeps the original's zone presence
     // exactly (including staying zone-less) — only a field the user actually
     // changed adopts the shown zone.
-    if (startUnchanged) {
+    // A zone other than the one the form opens with (the stored zone, else
+    // the editor's own — CalendarEventModal) was picked by the user: it wins
+    // even when the instant stays the same (Berlin → Paris).
+    const own = getCurrentTimezone();
+    const startZonePicked = formData.startTimezone !== (stored?.startTimezone || own);
+    const endZonePicked =
+      formData.endTimezone !== (stored?.endTimezone || stored?.startTimezone || own);
+
+    if (startUnchanged && !startZonePicked) {
       if (stored?.startTimezone) event.startTimezone = stored.startTimezone;
     } else if (formData.startTimezone) {
       event.startTimezone = formData.startTimezone;
     }
 
     if (hasEnd) {
-      if (endUnchanged) {
+      if (endUnchanged && !endZonePicked) {
         if (stored?.endTimezone) event.endTimezone = stored.endTimezone;
       } else if (formData.endTimezone) {
         event.endTimezone = formData.endTimezone;
