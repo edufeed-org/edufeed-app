@@ -22,6 +22,7 @@ import {
 import { sendWrappedDm } from '$lib/services/wrapped-dm.js';
 import { eventStore } from '$lib/stores/nostr-infrastructure.svelte';
 import { formatTimestamp, formatTimeOfDay, formatTimeZoneName } from '$lib/helpers/dates.js';
+import { isValidTimeZone } from '$lib/helpers/calendar.js';
 import * as m from '$lib/paraglide/messages';
 
 const HEX_PUBKEY_RE = /^[0-9a-f]{64}$/;
@@ -119,15 +120,24 @@ export async function scheduleGroupMeeting({
 /**
  * The invitation DM: title, DD.MM.YYYY, HH:MM with the time-zone name, the channel and its link —
  * plus the guest link when one is given (only for invitees off the roster).
+ * Printed in `timeZone` (the meeting's start_tzid) — the text is static, so
+ * the sender's own zone would mean nothing to the reader; an invalid or
+ * missing zone falls back to the sender's.
  * @param {{title: string, start: number, channelName: string, channelUrl: string,
- *   guestUrl?: string | null}} p
+ *   guestUrl?: string | null, timeZone?: string}} p
  */
-export function meetingInviteText({ title, start, channelName, channelUrl, guestUrl }) {
+export function meetingInviteText({ title, start, channelName, channelUrl, guestUrl, timeZone }) {
+  const zone = isValidTimeZone(timeZone) ? timeZone : undefined;
   const text = m.meeting_invite_dm({
     title,
-    date: formatTimestamp(start, { day: '2-digit', month: '2-digit', year: 'numeric' }),
-    time: formatTimeOfDay(start),
-    zone: formatTimeZoneName(start),
+    date: formatTimestamp(start, {
+      day: '2-digit',
+      month: '2-digit',
+      year: 'numeric',
+      timeZone: zone
+    }),
+    time: formatTimeOfDay(start, zone),
+    zone: formatTimeZoneName(start, zone),
     channel: channelName,
     channelUrl
   });
@@ -142,7 +152,7 @@ export function meetingInviteText({ title, start, channelName, channelUrl, guest
  *
  * @param {{participants?: Array<{pubkey?: string, name?: string}>, self: string,
  *   memberPubkeys?: string[] | null, guestUrl?: string | null, title: string,
- *   start: number, channelName: string, channelUrl: string}} p
+ *   start: number, channelName: string, channelUrl: string, timeZone?: string}} p
  * @returns {Promise<{sent: number, failed: string[]}>}
  */
 export async function sendMeetingInvites({
@@ -153,7 +163,8 @@ export async function sendMeetingInvites({
   title,
   start,
   channelName,
-  channelUrl
+  channelUrl,
+  timeZone
 }) {
   const roster = Array.isArray(memberPubkeys) ? new Set(memberPubkeys) : null;
   /** @type {string[]} */
@@ -172,6 +183,7 @@ export async function sendMeetingInvites({
           start,
           channelName,
           channelUrl,
+          timeZone,
           guestUrl: roster && roster.has(pubkey) ? null : guestUrl
         })
       )

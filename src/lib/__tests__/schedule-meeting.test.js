@@ -287,6 +287,29 @@ describe('meetingInviteText', () => {
     expect(text).toContain(GROUP_MEETING.channelUrl);
     expect(text).not.toContain('/call/');
   });
+  const zoned = Date.UTC(2027, 0, 15, 14, 0) / 1000; // 09:00 New York
+  const base = { title: 'Elternabend', channelName: 'Arbeitszimmer', channelUrl: 'https://x/c' };
+  it('prints the invitation in the meeting zone', () => {
+    const text = meetingInviteText({ ...base, start: zoned, timeZone: 'America/New_York' });
+    expect(text).toContain('09:00');
+    expect(text).toContain(formatTimeZoneName(zoned, 'America/New_York'));
+  });
+  it('falls back to the viewer zone for an invalid zone', () => {
+    expect(meetingInviteText({ ...base, start: zoned, timeZone: 'Mars/Phobos' })).toBe(
+      meetingInviteText({ ...base, start: zoned })
+    );
+  });
+  it('sends the invitation DM in the meeting zone', async () => {
+    sendWrappedDm.mockClear();
+    await sendMeetingInvites({
+      ...base,
+      participants: [{ pubkey: OUTSIDER }],
+      self: ME,
+      start: zoned,
+      timeZone: 'America/New_York'
+    });
+    expect(sendWrappedDm.mock.calls[0][1]).toContain('09:00');
+  });
   it('adds the guest link when given', () => {
     const text = meetingInviteText({
       title: 'Elternabend',

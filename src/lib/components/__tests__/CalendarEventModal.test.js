@@ -143,7 +143,7 @@ vi.mock('$lib/helpers/educational/vocabResolver.js', () => ({
 }));
 
 import CalendarEventModal from '../calendar/CalendarEventModal.svelte';
-import { convertFormDataToEvent } from '$lib/helpers/calendar.js';
+import { convertFormDataToEvent, getCurrentTimezone } from '$lib/helpers/calendar.js';
 
 const GROUP_MEETING = {
   pointer: { id: 'g1', relay: 'wss://groups.example/' },
@@ -830,7 +830,9 @@ describe('CalendarEventModal — group meeting mode', () => {
       title: 'Elternabend',
       start: 1_800_000_000,
       channelName: 'Arbeitszimmer',
-      channelUrl: GROUP_MEETING.channelUrl
+      channelUrl: GROUP_MEETING.channelUrl,
+      // Texts are printed in the meeting's zone: the organiser's by default.
+      timeZone: getCurrentTimezone()
     });
   });
 
@@ -1079,7 +1081,9 @@ describe('CalendarEventModal — group meeting EDIT mode', () => {
       previousStart: START,
       rescheduled: true,
       channelName: 'Arbeitszimmer',
-      channelUrl: GROUP_MEETING.channelUrl
+      channelUrl: GROUP_MEETING.channelUrl,
+      // Texts are printed in the meeting's zone.
+      timeZone: expect.any(String)
     });
   });
 

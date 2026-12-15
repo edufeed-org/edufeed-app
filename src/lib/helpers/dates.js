@@ -56,13 +56,15 @@ export function formatTimestamp(seconds, options) {
  * active European locale — never the runtime's 12-hour "09:14 AM".
  *
  * @param {number} seconds
+ * @param {string} [timeZone] - a VALID IANA zone; the viewer's when omitted
  * @returns {string}
  */
-export function formatTimeOfDay(seconds) {
+export function formatTimeOfDay(seconds, timeZone) {
   return new Date(seconds * 1000).toLocaleTimeString(activeDateLocale(), {
     hour: '2-digit',
     minute: '2-digit',
-    hourCycle: 'h23'
+    hourCycle: 'h23',
+    timeZone
   });
 }
 
@@ -73,11 +75,13 @@ export function formatTimeOfDay(seconds) {
  * Daylight saving is resolved for that moment, not for now.
  *
  * @param {number} seconds
+ * @param {string} [timeZone] - a VALID IANA zone; the viewer's when omitted
  * @returns {string} '' when the runtime cannot name the zone
  */
-export function formatTimeZoneName(seconds) {
+export function formatTimeZoneName(seconds, timeZone) {
   const parts = new Intl.DateTimeFormat(activeDateLocale(), {
-    timeZoneName: 'short'
+    timeZoneName: 'short',
+    timeZone
   }).formatToParts(new Date(seconds * 1000));
   return parts.find((part) => part.type === 'timeZoneName')?.value ?? '';
 }

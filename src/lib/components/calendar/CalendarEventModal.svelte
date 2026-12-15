@@ -777,7 +777,8 @@
         title: form.title.trim(),
         start: result.start,
         channelName: meeting.channelName,
-        channelUrl: meeting.channelUrl
+        channelUrl: meeting.channelUrl,
+        timeZone: form.startTimezone
       });
       if (failed.length > 0) {
         showToast(m.meeting_invites_failed_toast({ count: failed.length }), 'warning');
@@ -893,7 +894,8 @@
         previousStart: result.previous.start,
         rescheduled: result.rescheduled,
         channelName: meeting.channelName,
-        channelUrl: meeting.channelUrl
+        channelUrl: meeting.channelUrl,
+        timeZone: form.startTimezone
       });
       if (failed.length > 0) {
         showToast(m.meeting_invites_failed_toast({ count: failed.length }), 'warning');
