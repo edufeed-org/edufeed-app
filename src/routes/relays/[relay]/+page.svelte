@@ -14,6 +14,7 @@
   changes the pane and leaves the navigation where it was.
 -->
 <script>
+  import { ForumIcon, ScrollTextIcon, CalendarIcon } from '$lib/components/icons';
   import { isValidRelayUrl } from '$lib/groups/groups.js';
   import { relayLabel, relayDisplayName, relayIconUrl } from '$lib/groups/relay-directory.js';
   import { useHostChannels } from '$lib/groups/host-channels.svelte.js';
@@ -59,6 +60,8 @@
     articles: m.host_content_articles,
     calendar: m.host_content_calendar
   };
+  // Same icons as a community's forum, articles and calendar sections.
+  const contentIcons = { threads: ForumIcon, articles: ScrollTextIcon, calendar: CalendarIcon };
 
   // The three sources, the NIP-42 handling and the merge into rows all live in
   // useHostChannels — shared with the sidebar, so the page and the column
@@ -99,11 +102,14 @@
             >{m.host_content_channels()}</a
           >
           {#each getContentSections() as id (id)}
+            {@const Icon = contentIcons[id]}
             <a
               href={hostSectionHref(relay, id)}
               class="btn btn-sm {section === id ? 'btn-primary' : 'btn-ghost'}"
-              >{contentLabels[id]()}</a
             >
+              <Icon class_="h-4 w-4" />
+              {contentLabels[id]()}
+            </a>
           {/each}
         </div>
       {/if}
