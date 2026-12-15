@@ -2149,15 +2149,16 @@ describe('GroupChat', () => {
     /** Timeline order is oldest first: [0] is `otherRoot`, [1] is `chatEvent`. */
     const openLinks = () => screen.getAllByTestId('thread-open');
 
-    it('keeps replies out of the timeline and offers the thread instead', async () => {
+    // Flotilla-style (laoc, 2026-12-15): a reply reads inline in the
+    // timeline; the root still counts its replies and opens the thread.
+    it('shows replies inline in the timeline and offers the thread on the root', async () => {
       const { container } = render(GroupChat, { props: { pointer } });
       await waitFor(() => expect(bodies(container)).toContain('hello from armada'));
 
-      // Both replies hang off `chatEvent`, so neither belongs in the timeline.
-      expect(bodies(container)).not.toContain('first reply');
-      expect(bodies(container)).not.toContain('reply to the reply');
+      expect(bodies(container)).toContain('first reply');
+      expect(bodies(container)).toContain('reply to the reply');
       expect(bodies(container)).toContain('an unrelated message');
-      expect(bodies(container)).not.toContain('a reply over there');
+      expect(bodies(container)).toContain('a reply over there');
       // The count is per-message, not per-timeline, and the older root's
       // single reply exercises the singular label.
       const links = screen.getAllByTestId('thread-open').map((el) => el.textContent);
@@ -2195,7 +2196,7 @@ describe('GroupChat', () => {
       const { container } = render(GroupChat, { props: { pointer } });
       await waitFor(() => expect(screen.getAllByTestId('thread-open')).toHaveLength(2));
 
-      expect(bodies(container)).not.toContain('legacy nested reply');
+      expect(bodies(container)).toContain('legacy nested reply');
       await fireEvent.click(openLinks()[1]);
       const panel = /** @type {HTMLElement} */ (await screen.findByTestId('thread-panel'));
       expect(bodies(panel)).toEqual([

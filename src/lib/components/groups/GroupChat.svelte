@@ -674,9 +674,8 @@
       ? meetingTitle(message) || m.meeting_card_label()
       : (message?.content ?? '');
   }
-  // Replies live in their thread, not in the timeline. An orphan — a reply
-  // whose root fell outside the 100-event window — stays in the timeline
-  // rather than disappearing.
+  // Replies read inline in the timeline with a quote of their parent
+  // (Flotilla-style); the index adds the reply count and the thread panel.
   const threads = $derived(buildThreadIndex(displayed));
   const grouped = $derived(groupMessagesByDate(threads.timeline));
   // The "new messages" line stays where the read marker stood when this
@@ -1537,9 +1536,7 @@
   }
 
   // ?message= deep link: once the anchored message is in the loaded window,
-  // scroll to it and flash it (message-anchor.js). A folded thread reply
-  // never renders in the main timeline — its thread panel is opened and the
-  // anchor lands there instead. The scroll itself is DEBOUNCED until the
+  // scroll to it and flash it (message-anchor.js). The scroll itself is DEBOUNCED until the
   // relay replay burst settles: the timeline rebuilds non-monotonically
   // while streaming (see the pin-to-bottom comment above), so a scroll fired
   // the moment the target appears gets displaced by later-arriving rows
@@ -1557,19 +1554,11 @@
   const linkedMeeting = $derived(meetingWithD(displayed, anchorMeeting));
   $effect(() => {
     const target = anchorMessageId ?? linkedMeeting?.id ?? null;
-    const index = threads; // dep — retry/re-settle as the timeline streams in
+    void threads; // dep — retry/re-settle as the timeline streams in
     if (!target || target === appliedAnchor) return;
     if (!displayed.some((event) => event.id === target)) return;
-    if (index.timeline.some((event) => event.id === target)) {
-      // The pin-to-bottom effect must not yank the view off the anchor.
-      pinnedToBottom = false;
-    } else {
-      const root = index.timeline.find((event) =>
-        index.repliesFor(event.id).some((reply) => reply.id === target)
-      );
-      if (!root) return; // orphan mid-resolution — retry on the next rebuild
-      if (openThreadId !== root.id) openThread(root);
-    }
+    // The pin-to-bottom effect must not yank the view off the anchor.
+    pinnedToBottom = false;
     clearTimeout(anchorTimer);
     anchorTimer = setTimeout(() => {
       appliedAnchor = target;

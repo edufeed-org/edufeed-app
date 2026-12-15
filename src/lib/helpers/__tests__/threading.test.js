@@ -141,12 +141,13 @@ describe('buildThreadIndex', () => {
     expect(index.repliesFor('a')).toEqual([]);
   });
 
-  it('lifts replies out of the timeline and files them under their root', () => {
+  // Flotilla-style: a reply reads inline in the timeline AND counts on its root.
+  it('keeps replies in the timeline and files them under their root', () => {
     const root = msg({ id: ROOT, created_at: 1 });
     const r1 = lonelyReply(ROOT, { id: 'r1', created_at: 2 });
     const r2 = lonelyReply(ROOT, { id: 'r2', created_at: 3 });
     const index = buildThreadIndex([root, r1, r2]);
-    expect(index.timeline.map((e) => e.id)).toEqual([ROOT]);
+    expect(index.timeline.map((e) => e.id)).toEqual([ROOT, 'r1', 'r2']);
     expect(index.repliesFor(ROOT).map((e) => e.id)).toEqual(['r1', 'r2']);
     expect(index.replyCount(ROOT)).toBe(2);
   });
@@ -156,7 +157,6 @@ describe('buildThreadIndex', () => {
     const r1 = lonelyReply(ROOT, { id: PARENT, created_at: 2 });
     const r2 = nestedReply(ROOT, PARENT, { id: 'deep', created_at: 3 });
     const index = buildThreadIndex([root, r1, r2]);
-    expect(index.timeline.map((e) => e.id)).toEqual([ROOT]);
     expect(index.repliesFor(ROOT).map((e) => e.id)).toEqual([PARENT, 'deep']);
     expect(index.repliesFor(PARENT)).toEqual([]);
   });
@@ -190,11 +190,9 @@ describe('buildThreadIndex', () => {
     const first = lonelyReply(ROOT, { id: PARENT, created_at: 2 });
     const legacy = lonelyReply(PARENT, { id: 'legacy', created_at: 3 });
     const index = buildThreadIndex([root, first, legacy]);
-    expect(index.timeline.map((e) => e.id)).toEqual([ROOT]);
     expect(index.repliesFor(ROOT).map((e) => e.id)).toEqual([PARENT, 'legacy']);
-    // Nothing may hang off a message that is not in the timeline: only
-    // timeline rows can open a panel, so such a thread is unreachable — and
-    // the "N replies" link that advertises it is a trap.
+    // One thread per chain: a mid-thread message never grows a second thread
+    // of its own beside the root's.
     expect(index.replyCount(PARENT)).toBe(0);
   });
 
@@ -204,12 +202,11 @@ describe('buildThreadIndex', () => {
     const b = lonelyReply('a', { id: 'b', created_at: 3 });
     const c = lonelyReply('b', { id: 'c', created_at: 4 });
     const index = buildThreadIndex([root, a, b, c]);
-    expect(index.timeline.map((e) => e.id)).toEqual([ROOT]);
     expect(index.repliesFor(ROOT).map((e) => e.id)).toEqual(['a', 'b', 'c']);
   });
 
   // The invariant the whole trap reduces to, asserted over a mixed window.
-  it('never files a message under something outside the timeline', () => {
+  it('files replies only under a message that starts a thread', () => {
     const root = msg({ id: ROOT, created_at: 1 });
     const first = lonelyReply(ROOT, { id: PARENT, created_at: 2 });
     const index = buildThreadIndex([
@@ -219,9 +216,8 @@ describe('buildThreadIndex', () => {
       nestedReply(ROOT, PARENT, { id: 'modern', created_at: 4 }),
       lonelyReply('missing', { id: 'orphan', created_at: 5 })
     ]);
-    const inTimeline = new Set(index.timeline.map((e) => e.id));
-    for (const event of [root, first, { id: 'legacy' }, { id: 'modern' }, { id: 'orphan' }]) {
-      if (index.replyCount(event.id) > 0) expect(inTimeline.has(event.id)).toBe(true);
+    for (const id of [PARENT, 'legacy', 'modern', 'orphan', 'missing']) {
+      expect(index.replyCount(id)).toBe(0);
     }
     expect(index.replyCount(ROOT)).toBe(3);
   });
@@ -235,7 +231,6 @@ describe('buildThreadIndex', () => {
     const selfRef = msg({ id: PARENT, tags: [['e', PARENT, '', 'reply']], created_at: 1 });
     const answer = lonelyReply(PARENT, { id: 'answer', created_at: 2 });
     const index = buildThreadIndex([selfRef, answer]);
-    expect(index.timeline.map((e) => e.id)).toEqual([PARENT]);
     expect(index.repliesFor(PARENT).map((e) => e.id)).toEqual(['answer']);
   });
 
@@ -280,11 +275,11 @@ describe('buildThreadIndex', () => {
     expect(index.replyCount('self')).toBe(0);
   });
 
-  it('preserves timeline order of the roots it keeps', () => {
+  it('preserves the order of the messages it was given', () => {
     const a = msg({ id: 'a', created_at: 1 });
     const b = msg({ id: 'b', created_at: 2 });
     const index = buildThreadIndex([a, b, lonelyReply('a', { id: 'ra', created_at: 3 })]);
-    expect(index.timeline.map((e) => e.id)).toEqual(['a', 'b']);
+    expect(index.timeline.map((e) => e.id)).toEqual(['a', 'b', 'ra']);
   });
 
   it('handles an empty message list', () => {
