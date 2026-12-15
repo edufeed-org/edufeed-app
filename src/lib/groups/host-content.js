@@ -2,14 +2,17 @@
 // calendar events that sit on the relay as a whole (Flotilla's "space"
 // sections), most of them without any group tag.
 //
-// These are read straight from the relay and never enter the shared
-// EventStore: the store feeds /calendar, /discover and the IDB cache, and a
-// foreign relay's calendar would show up on all of them. So everything the
-// store normally does for us (kind check, signature + blocked-author gate,
-// dedupe, newest version of an address) happens here.
+// They go through the shared EventStore like all other content (laoc,
+// 2026-12-15: a host you visited may show on your own calendar). A section's
+// list is what the store holds of its kinds that was SEEN ON this relay.
+import { getSeenRelays } from 'applesauce-core/helpers';
 import { isChannelMeeting } from '$lib/helpers/calendar-timing.js';
 
-/** Display order. `limit` is what one section view asks the relay for. */
+/**
+ * Display order. `limit` is what one section view asks the relay for.
+ * shortcut: no paging, a host with more than `limit` items shows its newest
+ * ones only; add a timeline feed when a host's older content is asked for.
+ */
 export const HOST_SECTIONS = /** @type {const} */ ({
   threads: { kinds: [11], limit: 50 },
   articles: { kinds: [30023], limit: 50 },
@@ -29,45 +32,32 @@ export function hostSectionOf(value) {
     : null;
 }
 
-/** @param {any} event */
-const addressOf = (event) =>
-  event.kind >= 30000 && event.kind < 40000
-    ? `${event.kind}:${event.pubkey}:${event.tags?.find((/** @type {string[]} */ t) => t[0] === 'd')?.[1] ?? ''}`
-    : event.id;
-
 /**
- * The events of one section as the relay sent them, made safe to list.
- * Channel meetings stay with their channel (its MeetingCard).
+ * The events of one section that this host sent. Channel meetings stay with
+ * their channel (its MeetingCard).
  *
  * @param {any[]} events
  * @param {HostSection} section
- * @param {(event: any) => boolean} verify signature + blocked-author gate
- * @returns {any[]} newest first
+ * @param {string} host the relay, as `normalizeURL` writes it
+ * @returns {any[]}
  */
-export function prepareHostEvents(events, section, verify) {
+export function hostEvents(events, section, host) {
   const kinds = /** @type {readonly number[]} */ (HOST_SECTIONS[section].kinds);
-  /** @type {Map<string, any>} */
-  const newest = new Map();
-  for (const event of events) {
-    if (!event || !kinds.includes(event.kind) || isChannelMeeting(event)) continue;
-    const key = addressOf(event);
-    const held = newest.get(key);
-    if (held && held.created_at >= event.created_at) continue;
-    if (!verify(event)) continue;
-    newest.set(key, event);
-  }
-  return [...newest.values()].sort((a, b) => b.created_at - a.created_at);
+  return events.filter(
+    (event) =>
+      kinds.includes(event.kind) && !isChannelMeeting(event) && getSeenRelays(event)?.has(host)
+  );
 }
 
 /**
  * Which sections a probe answer has anything for.
  * @param {any[]} events
- * @param {(event: any) => boolean} verify
+ * @param {string} host
  * @returns {HostSection[]}
  */
-export function sectionsWithContent(events, verify) {
+export function sectionsWithContent(events, host) {
   return /** @type {HostSection[]} */ (Object.keys(HOST_SECTIONS)).filter(
-    (section) => prepareHostEvents(events, section, verify).length > 0
+    (section) => hostEvents(events, section, host).length > 0
   );
 }
 

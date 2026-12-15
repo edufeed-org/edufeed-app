@@ -2,10 +2,9 @@
   One content section of a NIP-29 host: the threads, articles or calendar
   events the relay stores beside its channels. Read-only.
 
-  The list comes straight from the relay and never enters the shared store —
-  see host-content.js. It is shown by the views a community uses for the same
-  content (CommunityContentView, CalendarView), fed from the relay instead of
-  the store; opening a row loads that single event through its detail page.
+  Shown by the views a community uses for the same content
+  (CommunityContentView, CalendarView), fed with what the store holds from
+  this relay — see host-content.js.
 -->
 <script>
   import { goto } from '$app/navigation';
@@ -26,13 +25,14 @@
   /** @type {{relay: string, section: import('$lib/groups/host-content.js').HostSection}} */
   let { relay, section } = $props();
 
-  // The relay request is the model's own; there is nothing to load beside it.
+  // The model starts the relay request itself; there is nothing to load beside it.
   const noLoader = () => ({ subscriptions: new Map(), cleanup: () => {} });
 
-  let calendarEvents = $state.raw(/** @type {any[]} */ ([]));
+  // null until the relay answered or the store had something to show
+  let calendarEvents = $state.raw(/** @type {any[] | null} */ (null));
   $effect(() => {
     if (section !== 'calendar') return;
-    calendarEvents = [];
+    calendarEvents = null;
     const sub = hostSection$(relay, 'calendar').subscribe(
       (loaded) => (calendarEvents = validateAndTransformCalendarEvents(loaded))
     );
@@ -42,7 +42,13 @@
 
 <div class="min-h-0 flex-1 overflow-y-auto" data-testid="host-content-{section}">
   {#if section === 'calendar'}
-    <CalendarView communityMode events={calendarEvents} title={m.host_content_calendar()} />
+    {#if calendarEvents}
+      <CalendarView communityMode events={calendarEvents} title={m.host_content_calendar()} />
+    {:else}
+      <div class="flex justify-center py-16">
+        <span class="loading loading-lg loading-spinner text-primary"></span>
+      </div>
+    {/if}
   {:else if section === 'articles'}
     <CommunityContentView
       communityPubkey={relay}

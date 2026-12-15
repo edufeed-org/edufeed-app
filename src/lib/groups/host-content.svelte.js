@@ -1,21 +1,19 @@
-// Relay reads for a host's content sections — see host-content.js for why
-// these bypass the EventStore.
-import { defaultIfEmpty, lastValueFrom, map, scan, throttleTime, toArray } from 'rxjs';
-import { timedPool } from '$lib/loaders/base.js';
-import { eventStore } from '$lib/stores/nostr-infrastructure.svelte.js';
+// Loading a host's content sections into the store and reading them back.
 import {
-  HOST_SECTIONS,
-  hostSectionOf,
-  prepareHostEvents,
-  sectionsWithContent
-} from './host-content.js';
-
-/** The store's gate (signature + operator block list), without storing. */
-const verified = new WeakSet();
-const verify = (/** @type {any} */ event) => {
-  if (!verified.has(event) && eventStore.verifyEvent?.(event) === true) verified.add(event);
-  return verified.has(event);
-};
+  combineLatest,
+  endWith,
+  filter,
+  ignoreElements,
+  lastValueFrom,
+  map,
+  startWith,
+  toArray
+} from 'rxjs';
+import { normalizeURL } from 'applesauce-core/helpers';
+import { TimelineModel } from 'applesauce-core/models';
+import { fetchEvents } from '$lib/loaders/base.js';
+import { eventStore } from '$lib/stores/nostr-infrastructure.svelte.js';
+import { HOST_SECTIONS, hostEvents, hostSectionOf, sectionsWithContent } from './host-content.js';
 
 // Last known answer per relay, so the rail does not grow rows seconds after
 // it was drawn (the probe ends with the relay request, not with its events).
@@ -31,26 +29,33 @@ function remembered(relay) {
 }
 
 /**
- * The section's list, re-emitted as the relay sends events (never held back
- * until the request ends); completes with the request.
+ * The section's list: asks the relay once and follows the store. Says nothing
+ * while the list is empty and the relay has not answered, so a view can tell
+ * "loading" from "nothing here".
  * @param {string} relay
  * @param {import('./host-content.js').HostSection} section
  * @returns {import('rxjs').Observable<any[]>}
  */
 export function hostSection$(relay, section) {
   const { kinds, limit } = HOST_SECTIONS[section];
-  return timedPool([relay], [{ kinds: [...kinds], limit }]).pipe(
-    scan((all, event) => [...all, event], /** @type {any[]} */ ([])),
-    throttleTime(200, undefined, { leading: true, trailing: true }),
-    map((all) => prepareHostEvents(all, section, verify)),
-    // a relay with nothing must still answer, or the list waits forever
-    defaultIfEmpty(/** @type {any[]} */ ([]))
+  const host = normalizeURL(relay);
+  const done$ = fetchEvents([relay], { kinds: [...kinds], limit }).pipe(
+    ignoreElements(),
+    endWith(true),
+    startWith(false)
+  );
+  // `done` also re-reads the list: an event the store already had gains this
+  // relay as a source without the timeline saying so.
+  return combineLatest([eventStore.model(TimelineModel, { kinds: [...kinds] }), done$]).pipe(
+    map(([events, done]) => ({ list: hostEvents(events, section, host), done })),
+    filter(({ list, done }) => list.length > 0 || done),
+    map(({ list }) => list)
   );
 }
 
 // CommunityContentView reads its items through `eventStore.model(model, key)`.
-// These take the relay as the key and ignore the store, so the forum and
-// article views of a community can show a host's list unchanged.
+// These take the relay as the key, so the forum and article views of a
+// community can show a host's list unchanged.
 /** @param {string} relay */
 export const hostThreadsModel = (relay) => () => hostSection$(relay, 'threads');
 /** @param {string} relay */
@@ -71,7 +76,7 @@ function probeHostSections(relay) {
   let probe = probes.get(relay);
   if (!probe) {
     probe = lastValueFrom(
-      timedPool(
+      fetchEvents(
         [relay],
         [
           { kinds: [...HOST_SECTIONS.threads.kinds], limit: 1 },
@@ -80,7 +85,7 @@ function probeHostSections(relay) {
         ]
       ).pipe(toArray())
     ).then((events) => {
-      const found = sectionsWithContent(events, verify);
+      const found = sectionsWithContent(events, normalizeURL(relay));
       // "Nothing" may be a relay that did not answer: ask again next time.
       if (found.length === 0) probes.delete(relay);
       else {

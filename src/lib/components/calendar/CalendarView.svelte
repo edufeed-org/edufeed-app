@@ -89,9 +89,9 @@
     authorPubkey = '',
     communityMode = false,
     communityProfile = null,
-    // A list the caller read itself (a NIP-29 host's calendar, with
-    // `communityMode` and no pubkey): shown as given, nothing is loaded and
-    // nothing enters the store. `title` replaces the community heading.
+    // A list the caller loads itself (a NIP-29 host's calendar, with
+    // `communityMode` and no pubkey): shown as given, nothing is loaded here.
+    // `title` replaces the community heading.
     events: givenEvents = null,
     title = ''
   } = $props();
