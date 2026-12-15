@@ -22,6 +22,7 @@ const {
   zonedWallClock,
   getCurrentTimezone,
   timeZoneOptions,
+  timeZoneLabel,
   wallClockToTimestamp
 } = await import('$lib/helpers/calendar.js');
 const { getCalendarEventMetadata } = await import('$lib/helpers/eventUtils.js');
@@ -200,6 +201,16 @@ describe('timeZoneOptions', () => {
     } finally {
       spy.mockRestore();
     }
+  });
+});
+
+describe('timeZoneLabel', () => {
+  it('names the zone readably with its offset on that day', () => {
+    const winter = timeZoneLabel('America/New_York', new Date(Date.UTC(2027, 0, 15, 12)));
+    const summer = timeZoneLabel('America/New_York', new Date(Date.UTC(2027, 6, 15, 12)));
+    expect(winter).toContain('America/New York');
+    expect(winter).toMatch(/GMT.5/);
+    expect(summer).toMatch(/GMT.4/);
   });
 });
 

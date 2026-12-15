@@ -13,6 +13,8 @@
     validateEventForm,
     getCurrentTimezone,
     timeZoneOptions,
+    timeZoneLabel,
+    isValidTimeZone,
     wallClockToTimestamp,
     zonedWallClock
   } from '../../helpers/calendar.js';
@@ -44,6 +46,7 @@
   import { CloseIcon } from '../icons';
   import { pool } from '$lib/stores/nostr-infrastructure.svelte';
   import { canHaveGuestLink, defaultMeetingSlot } from '$lib/groups/meetings.js';
+  import SKOSDropdown from '$lib/components/educational/SKOSDropdown.svelte';
   import { scheduleGroupMeeting, sendMeetingInvites } from '$lib/groups/schedule-meeting.js';
   import { updateGroupMeeting, notifyMeetingChange } from '$lib/groups/edit-meeting.js';
   import { isPubliclyListed, syncPublicCopy } from '$lib/groups/public-meeting.js';
@@ -173,13 +176,58 @@
   // way; measuring from such a passing value would blow the duration up.
   let durationFromTime = '';
 
-  // The zone select: the viewer's zone, the event's, then all others.
-  let timeZones = $derived(timeZoneOptions(formData.startTimezone));
+  // ── Zone picker ────────────────────────────────────────────────────────
+  // The zone the times are shown in: a stored zone Intl does not know falls
+  // back to the editor's own (as zonedWallClock does), never to "nothing".
+  let shownTimezone = $derived(
+    isValidTimeZone(formData.startTimezone) ? formData.startTimezone : getCurrentTimezone()
+  );
+  // Offsets are those of the event's day (daylight saving), noon UTC.
+  let zoneLabelDay = $derived.by(() => {
+    const day = new Date(`${formData.startDate}T12:00:00Z`);
+    return Number.isNaN(day.getTime()) ? new Date() : day;
+  });
+  // One Intl formatter per zone (~400): built per day, not per pick.
+  let zoneLabels = $derived(
+    new Map(timeZoneOptions(null).map((zone) => [zone, timeZoneLabel(zone, zoneLabelDay)]))
+  );
+  /** @param {string} zone */
+  const zoneLabel = (zone) => zoneLabels.get(zone) ?? timeZoneLabel(zone, zoneLabelDay);
+  // Shaped for SKOSDropdown, the app's searchable select.
+  let zoneConcepts = $derived(
+    timeZoneOptions(shownTimezone).map((zone) => {
+      const label = zoneLabel(zone);
+      return { id: zone, labels: { de: label, en: label } };
+    })
+  );
+  // Bumped when the picker is cleared, so the dropdown gets its value back.
+  let zoneResets = $state(0);
+  let zoneSelected = $derived.by(() => {
+    void zoneResets;
+    return [{ id: shownTimezone, label: zoneLabel(shownTimezone) }];
+  });
 
   /** One zone for start and end. @param {string} zone */
   function setTimezone(zone) {
+    // An end stored in another zone than the start: show it in the new zone
+    // first (same instant), so it does not move without the user seeing it.
+    const endZone = formData.endTimezone || formData.startTimezone;
+    if (endZone !== formData.startTimezone && formData.endDate && formData.endTime) {
+      const end = zonedWallClock(
+        wallClockToTimestamp(formData.endDate, formData.endTime, endZone),
+        zone
+      );
+      formData.endDate = end.date;
+      formData.endTime = end.time;
+    }
     formData.startTimezone = zone;
     formData.endTimezone = zone;
+  }
+
+  /** Clearing the picker means "my own zone". @param {{id: string}[]} picked */
+  function handleTimezoneChange(picked) {
+    setTimezone(picked[0]?.id ?? getCurrentTimezone());
+    zoneResets += 1;
   }
 
   /** @param {string} value */
@@ -1085,20 +1133,18 @@
           <!-- The zone the times above are meant in (NIP-52 start_tzid /
                end_tzid): one zone for both. -->
           <div class="mb-4">
-            <label for="eventTimezone" class="mb-1 block text-sm font-medium text-base-content"
-              >{m.event_modal_timezone_label()}</label
+            <span class="mb-1 block text-sm font-medium text-base-content"
+              >{m.event_modal_timezone_label()}</span
             >
-            <select
-              id="eventTimezone"
-              class="select-bordered select w-full"
-              data-testid="event-timezone"
-              value={formData.startTimezone}
-              onchange={(e) => setTimezone(e.currentTarget.value)}
-            >
-              {#each timeZones as zone (zone)}
-                <option value={zone}>{zone}</option>
-              {/each}
-            </select>
+            <div data-testid="event-timezone">
+              <SKOSDropdown
+                concepts={zoneConcepts}
+                selected={zoneSelected}
+                multiple={false}
+                compact
+                onchange={handleTimezoneChange}
+              />
+            </div>
           </div>
         {/if}
 

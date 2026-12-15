@@ -443,7 +443,29 @@ export function timeZoneOptions(current, viewer = getCurrentTimezone()) {
   } catch {
     // no list: the two zones below are all we can name
   }
-  return [...new Set([viewer, current, ...known])].filter(isValidTimeZone);
+  // Only the two outside values need checking: the runtime's own list is valid.
+  const own = [viewer, current].filter(isValidTimeZone);
+  return [...new Set([...own, ...known])];
+}
+
+/**
+ * How a zone select names a zone: the id without underscores plus its UTC
+ * offset on `date` ("America/New York (GMT-5)"), so a search finds it by
+ * city, region or offset. The offset depends on the day (daylight saving).
+ *
+ * @param {string} timeZone - a VALID IANA zone
+ * @param {Date} [date]
+ * @returns {string}
+ */
+export function timeZoneLabel(timeZone, date = new Date()) {
+  const offset = new Intl.DateTimeFormat(activeDateLocale(), {
+    timeZone,
+    timeZoneName: 'shortOffset'
+  })
+    .formatToParts(date)
+    .find((part) => part.type === 'timeZoneName')?.value;
+  const name = timeZone.replaceAll('_', ' ');
+  return offset ? `${name} (${offset})` : name;
 }
 
 /**

@@ -169,6 +169,32 @@ function localIso(d) {
   ).padStart(2, '0')}`;
 }
 
+/** The zone picker's trigger (searchable dropdown). @param {ReturnType<typeof render>} r */
+const zoneTrigger = (r) => r.getByTestId('event-timezone').querySelector('[role="combobox"]');
+
+/**
+ * Open the zone picker, type `search`, pick the option naming `zone`.
+ * @param {ReturnType<typeof render>} r @param {string} search @param {string} zone
+ */
+async function pickZone(r, search, zone) {
+  const box = r.getByTestId('event-timezone');
+  await fireEvent.click(zoneTrigger(r));
+  await tick();
+  const input = box.querySelector(`input[aria-label="${m.skos_dropdown_search()}"]`);
+  input.value = search;
+  await fireEvent.input(input);
+  await tick();
+  const options = [...box.querySelectorAll('[role="option"]')];
+  // Search narrows the list: far fewer rows than the ~400 zones.
+  expect(options.length).toBeLessThan(20);
+  const option = options.find((o) => o.textContent.includes(zone.replaceAll('_', ' ')));
+  await fireEvent.click(option.querySelector('button'));
+  await tick();
+}
+
+/** How the picker names a zone. @param {string} zone */
+const zoneName = (zone) => zone.replaceAll('_', ' ');
+
 function isoDaysFromNow(days) {
   return localIso(new Date(Date.now() + days * 86400_000));
 }
@@ -213,7 +239,7 @@ describe('CalendarEventModal — normal calendar event (regression)', () => {
     expect(r.queryByTestId('event-timezone')).toBeNull();
     await fireEvent.click(r.getByText(m.event_modal_type_timed()));
     await tick();
-    expect(r.getByTestId('event-timezone').value).toBe(getCurrentTimezone());
+    expect(zoneTrigger(r).textContent).toContain(zoneName(getCurrentTimezone()));
   });
 
   it('shows the type selector, location and the usual title', () => {
@@ -420,10 +446,29 @@ describe('CalendarEventModal — normal calendar event (regression)', () => {
       expect(saved.start).toBe(Date.parse('2026-11-10T17:00:00Z') / 1000);
     });
 
+    it('shows an end in another zone in the picked zone instead of moving it unseen', async () => {
+      // 10:00 New York → 18:00 Berlin (CET): start and end in different zones.
+      const start = Date.parse('2026-11-10T15:00:00Z') / 1000;
+      const end = Date.parse('2026-11-10T17:00:00Z') / 1000;
+      const r = await openEdit(start, end, 'America/New_York');
+      h.modalStore.modalProps.existingEvent.endTimezone = 'Europe/Berlin';
+      r.unmount();
+      const r2 = render(CalendarEventModal);
+      await tick();
+      expect(r2.container.querySelector('#endTime').value).toBe('18:00');
+      await pickZone(r2, 'tokyo', 'Asia/Tokyo');
+      // The end keeps its instant: 17:00 UTC is 02:00 in Tokyo, and says so.
+      expect(r2.container.querySelector('#endTime').value).toBe('02:00');
+      // The start keeps its wall-clock time, as for any zone change.
+      expect(r2.container.querySelector('#startTime').value).toBe('10:00');
+    });
+
     it("falls back to the editor's zone for an invalid start_tzid", async () => {
       const start = Date.parse('2026-11-10T15:00:00Z') / 1000;
       const r = await openEdit(start, start + 3600, 'Mars/Olympus');
       expect(r.container.querySelector('#startTime').value).toBe('16:00');
+      // The picker names the zone the times are shown in, not nothing.
+      expect(zoneTrigger(r).textContent).toContain('Europe/Berlin');
       const saved = await save(r);
       expect(saved.start).toBe(start);
       expect(saved.end).toBe(start + 3600);
@@ -582,16 +627,18 @@ describe('CalendarEventModal — group meeting mode', () => {
   it("offers a time zone, the organiser's own by default", async () => {
     const r = render(CalendarEventModal);
     await tick();
-    expect(r.getByTestId('event-timezone').value).toBe(getCurrentTimezone());
+    const shown = zoneTrigger(r).textContent;
+    expect(shown).toContain(zoneName(getCurrentTimezone()));
+    // The label says the offset, so "Berlin" and "Kolkata" are not just names.
+    expect(shown).toMatch(/GMT|UTC/);
   });
 
   it('schedules in the chosen time zone and prints the invitations in it', async () => {
     const r = render(CalendarEventModal);
     await tick();
     await setInput(r.container, '#title', 'Elternabend');
-    const select = r.getByTestId('event-timezone');
-    select.value = 'America/New_York';
-    await fireEvent.change(select);
+    await pickZone(r, 'new york', 'America/New_York');
+    expect(zoneTrigger(r).textContent).toContain('America/New York');
     await fireEvent.submit(r.container.querySelector('form:not(.modal-backdrop)'));
     await settle();
     const { formData } = h.scheduleGroupMeeting.mock.calls[0][0];
@@ -1112,8 +1159,8 @@ describe('CalendarEventModal — group meeting EDIT mode', () => {
       rescheduled: true,
       channelName: 'Arbeitszimmer',
       channelUrl: GROUP_MEETING.channelUrl,
-      // Texts are printed in the meeting's zone.
-      timeZone: expect.any(String)
+      // Texts are printed in the meeting's zone (the fixture's start_tzid).
+      timeZone: 'Europe/Berlin'
     });
   });
 
