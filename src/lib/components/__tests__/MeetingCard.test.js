@@ -11,7 +11,7 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/svelte';
 import { tick } from 'svelte';
 import { finalizeEvent, generateSecretKey, getPublicKey } from 'nostr-tools';
 import * as m from '$lib/paraglide/messages';
-import { formatTimestamp, formatTimeOfDay } from '$lib/helpers/dates.js';
+import { formatTimestamp, formatTimeOfDay, formatTimeZoneName } from '$lib/helpers/dates.js';
 
 const MY_SK = generateSecretKey();
 const OTHER_SK = generateSecretKey();
@@ -143,7 +143,7 @@ describe('MeetingCard', () => {
     const dateOf = (ts) =>
       formatTimestamp(ts, { day: '2-digit', month: '2-digit', year: 'numeric' });
     expect(screen.getByTestId('meeting-card-time').textContent.trim()).toBe(
-      `${dateOf(start)} ${formatTimeOfDay(start)} – ${dateOf(end)} ${formatTimeOfDay(end)}`
+      `${dateOf(start)} ${formatTimeOfDay(start)} – ${dateOf(end)} ${formatTimeOfDay(end)} ${formatTimeZoneName(start)}`
     );
   });
 
@@ -163,7 +163,7 @@ describe('MeetingCard', () => {
     expect(screen.getByTestId('meeting-card-title').classList.contains('select-none')).toBe(false);
     const date = formatTimestamp(start, { day: '2-digit', month: '2-digit', year: 'numeric' });
     expect(screen.getByTestId('meeting-card-time').textContent.trim()).toBe(
-      `${date} ${formatTimeOfDay(start)}–${formatTimeOfDay(start + 3600)}`
+      `${date} ${formatTimeOfDay(start)}–${formatTimeOfDay(start + 3600)} ${formatTimeZoneName(start)}`
     );
     expect(screen.getByText('Bitte pünktlich')).toBeTruthy();
     // The duplicated p tag must not crash the keyed list, and shows once.

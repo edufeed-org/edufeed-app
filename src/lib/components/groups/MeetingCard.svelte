@@ -25,7 +25,7 @@
   import ProfileAvatar from '$lib/components/shared/ProfileAvatar.svelte';
   import { CalendarIcon } from '$lib/components/icons';
   import { showToast } from '$lib/helpers/toast';
-  import { formatTimestamp, formatTimeOfDay } from '$lib/helpers/dates.js';
+  import { formatTimestamp, formatTimeOfDay, formatTimeZoneName } from '$lib/helpers/dates.js';
   import { hasNip44 } from '$lib/helpers/nip44.js';
   import { unique } from '$lib/helpers/unique.js';
   import { getUserDisplayName } from '$lib/helpers/message-utils.js';
@@ -110,9 +110,12 @@
   const timeLabel = $derived.by(() => {
     if (!times) return '';
     const { start, end } = times;
-    return dateOf(start) === dateOf(end)
-      ? `${dateOf(start)} ${formatTimeOfDay(start)}–${formatTimeOfDay(end)}`
-      : `${dateOf(start)} ${formatTimeOfDay(start)} – ${dateOf(end)} ${formatTimeOfDay(end)}`;
+    const when =
+      dateOf(start) === dateOf(end)
+        ? `${dateOf(start)} ${formatTimeOfDay(start)}–${formatTimeOfDay(end)}`
+        : `${dateOf(start)} ${formatTimeOfDay(start)} – ${dateOf(end)} ${formatTimeOfDay(end)}`;
+    // The viewer's zone, as on the call landing page: the time is theirs.
+    return `${when} ${formatTimeZoneName(start)}`.trim();
   });
 
   const statusLabel = $derived(
