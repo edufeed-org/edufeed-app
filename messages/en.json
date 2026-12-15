@@ -4140,7 +4140,6 @@
   "host_content_calendar": "Calendar",
   "host_content_lead": "What this relay stores beside its channels. Read-only.",
   "host_content_empty": "This relay has nothing for you here.",
-  "host_content_untitled": "Untitled",
   "groups_create_here_button": "New channel",
   "groups_create_here_title": "Create a channel on this relay",
   "groups_create_here_action": "Create",
