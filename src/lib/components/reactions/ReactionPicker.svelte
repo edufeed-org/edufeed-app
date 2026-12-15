@@ -22,6 +22,29 @@
   let customEmojiSets = $derived(getUserEmojiSets());
 
   /**
+   * Mount the overlay at the app root (inside an open <dialog>: at that
+   * dialog, the top layer). Where it is opened, an ancestor with opacity or a
+   * transform — a chat row's `opacity-70` header — becomes its stacking
+   * context: the overlay turns see-through and later rows paint over it.
+   * Not document.body: outside Svelte's event-delegation root clicks die
+   * (see HoverCard).
+   *
+   * @param {HTMLElement} node
+   */
+  function portal(node) {
+    /** @type {HTMLElement | null} */
+    let target = node.closest('dialog');
+    if (!target) {
+      target = node.parentElement;
+      while (target?.parentElement && target.parentElement !== document.body) {
+        target = target.parentElement;
+      }
+    }
+    (target ?? document.body).appendChild(node);
+    return { destroy: () => node.remove() };
+  }
+
+  /**
    * @param {string} emoji
    */
   function selectEmoji(emoji) {
@@ -61,6 +84,7 @@
   onclick={handleBackdropClick}
   role="presentation"
   data-testid="reaction-picker"
+  use:portal
 >
   <!-- Modal content -->
   <div class="flex max-h-[80vh] w-full max-w-lg flex-col rounded-lg bg-base-100 shadow-xl">
