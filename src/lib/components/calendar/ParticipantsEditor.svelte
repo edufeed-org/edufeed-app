@@ -181,7 +181,7 @@
       />
     </div>
     <select
-      class="select-bordered select select-sm"
+      class="select-bordered select"
       data-testid="participant-role-select"
       bind:value={selectedRole}
       {disabled}
