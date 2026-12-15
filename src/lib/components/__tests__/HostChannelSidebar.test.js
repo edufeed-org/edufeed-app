@@ -25,7 +25,8 @@ const holders = vi.hoisted(() => ({
   },
   /** @type {any} */ relayInfo: { name: 'Beispiel-Relay', supported_nips: [29] },
   /** @type {any[]} */ myGroups: [],
-  /** @type {any[]} */ askedRelays: []
+  /** @type {any[]} */ askedRelays: [],
+  /** @type {any[]} */ contentSections: []
 }));
 
 vi.mock('$lib/groups/relay-directory.svelte.js', () => ({
@@ -39,6 +40,9 @@ vi.mock('$lib/groups/relay-information.svelte.js', () => ({
 }));
 vi.mock('$lib/groups/unlinked-groups.svelte.js', () => ({
   useMyGroups: () => () => holders.myGroups
+}));
+vi.mock('$lib/groups/host-content.svelte.js', () => ({
+  useHostSections: () => () => holders.contentSections
 }));
 
 import HostChannelSidebar from '$lib/components/groups/HostChannelSidebar.svelte';
@@ -66,9 +70,26 @@ beforeEach(() => {
   holders.relayInfo = { name: 'Beispiel-Relay', supported_nips: [29] };
   holders.myGroups = [];
   holders.askedRelays = [];
+  holders.contentSections = [];
 });
 
 describe('HostChannelSidebar', () => {
+  it('links the content sections the relay has, and marks the open one', () => {
+    holders.contentSections = ['threads', 'calendar'];
+    render(HostChannelSidebar, { props: { relay: RELAY, activeSection: 'calendar' } });
+    const links = screen.getAllByTestId('host-content-link');
+    expect(links.map((el) => el.getAttribute('href'))).toEqual([
+      `/relays/${encodeURIComponent(RELAY)}?section=threads`,
+      `/relays/${encodeURIComponent(RELAY)}?section=calendar`
+    ]);
+    expect(links.map((el) => el.className.includes('text-primary'))).toEqual([false, true]);
+  });
+
+  it('has no content section on a host that stores none', () => {
+    render(HostChannelSidebar, { props: { relay: RELAY } });
+    expect(screen.queryByTestId('host-sidebar-section-content')).toBeNull();
+  });
+
   it('lists every channel the host has, not just the one you opened', () => {
     holders.directory.metadata = [
       meta('allgemein', [

@@ -30,6 +30,8 @@
   import { splitChannelSections } from '$lib/groups/channel-sections.js';
   import { useHostChannels } from '$lib/groups/host-channels.svelte.js';
   import { useHostUnread } from '$lib/groups/host-unread.svelte.js';
+  import { useHostSections } from '$lib/groups/host-content.svelte.js';
+  import { hostSectionHref } from '$lib/groups/host-content.js';
   import ChannelRailRow from '$lib/components/community/channels/ChannelRailRow.svelte';
   import ChannelCallRoster from '$lib/components/groups/call/ChannelCallRoster.svelte';
   import ChannelCallStart from '$lib/components/groups/call/ChannelCallStart.svelte';
@@ -49,9 +51,18 @@
    * directory page does, for its card grid. Passing it keeps the route to ONE
    * relay subscription instead of two identical ones, which on a gated relay
    * would also mean two NIP-42 handshakes for one page.
-   * @type {{relay: string | null, activeChannelId?: string | null, host?: any}}
+   * @type {{relay: string | null, activeChannelId?: string | null, host?: any, activeSection?: string | null}}
    */
-  let { relay, activeChannelId = null, host: given = null } = $props();
+  let { relay, activeChannelId = null, host: given = null, activeSection = null } = $props();
+
+  // Threads, articles and calendar events the relay stores beside its
+  // channels; a section the relay has nothing for is not listed.
+  const getContentSections = useHostSections(() => relay);
+  const contentLabels = {
+    threads: m.host_content_threads,
+    articles: m.host_content_articles,
+    calendar: m.host_content_calendar
+  };
 
   // The hook is always called (a hook cannot be called conditionally) but idles
   // on a null relay, so a caller that supplies `host` opens nothing.
@@ -133,6 +144,22 @@
   {/if}
 
   <nav class="flex flex-col gap-1 px-3 pb-4">
+    {#if relay && getContentSections().length > 0}
+      <div class="px-2 pt-3 pb-1" data-testid="host-sidebar-section-content">
+        <span class="text-xs font-bold tracking-wider text-base-content/60 uppercase"
+          >{m.host_content_heading()}</span
+        >
+      </div>
+      {#each getContentSections() as id (id)}
+        <ChannelRailRow
+          href={hostSectionHref(relay, id)}
+          testid="host-content-link"
+          symbol="›"
+          name={contentLabels[id]()}
+          active={id === activeSection}
+        />
+      {/each}
+    {/if}
     {#if host.authRefused && host.rows.length === 0}
       <p class="px-2 py-4 text-xs text-base-content/60" data-testid="host-sidebar-auth-refused">
         {m.relay_directory_auth_refused({ reason: host.authRefused })}

@@ -66,6 +66,9 @@ vi.mock('$lib/groups/relay-information.svelte.js', () => ({
 vi.mock('$lib/groups/unlinked-groups.svelte.js', () => ({
   useMyGroups: () => () => holders.myGroups
 }));
+vi.mock('$lib/groups/host-content.svelte.js', () => ({
+  useHostSections: () => () => []
+}));
 vi.mock('$lib/stores/accounts.svelte', () => ({
   useActiveUser: () => () => ({ pubkey: ME })
 }));
