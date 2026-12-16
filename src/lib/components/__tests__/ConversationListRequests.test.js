@@ -22,6 +22,9 @@ vi.mock('$lib/paraglide/messages', () =>
       'dm_legacy_insecure_banner',
       'dm_requests_title',
       'dm_requests_hint',
+      'dm_requests_folded',
+      'inbox_stranger_notifications_show',
+      'inbox_stranger_notifications_hide',
       'dm_block_sender',
       'dm_block_failed',
       'dm_preview_image',
@@ -38,6 +41,7 @@ vi.mock('$lib/paraglide/messages', () =>
 const SELF = 'a'.repeat(64);
 const FRIEND = 'b'.repeat(64);
 const STRANGER = 'c'.repeat(64);
+const SPAMMER = 'd'.repeat(64);
 
 vi.mock('$lib/stores/accounts.svelte', () => ({
   useActiveUser: () => () => ({ pubkey: SELF })
@@ -64,7 +68,7 @@ const mockDmService = vi.hoisted(() => ({
   requests: /** @type {any[]} */ ([])
 }));
 vi.mock('$lib/services/dm-service.svelte.js', () => ({
-  getKnownDmConversations: () => mockDmService.known,
+  getListedDmConversations: () => mockDmService.known,
   getDmRequestConversations: () => mockDmService.requests,
   hasInitialDmsLoaded: () => true,
   isUnlockingDms: () => false,
@@ -77,6 +81,13 @@ vi.mock('$lib/services/dm-service.svelte.js', () => ({
 }));
 
 const mockMuteUser = vi.hoisted(() => vi.fn().mockResolvedValue(undefined));
+// STRANGER is someone the network vouches for; SPAMMER nobody does.
+vi.mock('$lib/stores/network-trust.svelte.js', () => ({
+  isInNetwork: (/** @type {string} */ pk) => pk === 'c'.repeat(64)
+}));
+vi.mock('$lib/stores/trust-scores.svelte.js', () => ({
+  useTrustScores: () => () => new Map()
+}));
 vi.mock('$lib/stores/mute-list.svelte.js', () => ({
   muteUser: mockMuteUser
 }));
@@ -134,6 +145,19 @@ describe('ConversationList requests split', () => {
 
     await fireEvent.click(toggle);
     expect(getByText(/hello from cccc/)).toBeTruthy();
+  });
+
+  it('folds requests nobody vouches for into one line, shown on click', async () => {
+    mockDmService.requests = [conv(STRANGER), conv(SPAMMER)];
+    const { getByText, queryByText } = render(ConversationList, { props: baseProps });
+
+    await fireEvent.click(getByText(/dm_requests_title \(1\)/));
+    expect(getByText(/hello from cccc/)).toBeTruthy();
+    expect(queryByText(/hello from dddd/)).toBeNull();
+    expect(getByText(/dm_requests_folded/)).toBeTruthy();
+
+    await fireEvent.click(getByText('inbox_stranger_notifications_show'));
+    expect(getByText(/hello from dddd/)).toBeTruthy();
   });
 
   it('blocks a request sender via the mute-list store', async () => {

@@ -4314,6 +4314,7 @@
   "interactive_badge": "Interactive",
   "dm_requests_title": "Requests",
   "dm_requests_hint": "Messages from people you don't follow and haven't replied to.",
+  "dm_requests_folded": "{count} more from unknown accounts",
   "dm_no_requests": "No message requests",
   "dm_block_sender": "Block sender",
   "dm_unblock_sender": "Unblock sender",

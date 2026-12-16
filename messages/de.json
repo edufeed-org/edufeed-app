@@ -4314,6 +4314,7 @@
   "interactive_badge": "Interaktiv",
   "dm_requests_title": "Anfragen",
   "dm_requests_hint": "Nachrichten von Personen, denen du nicht folgst und denen du noch nicht geantwortet hast.",
+  "dm_requests_folded": "{count} weitere von unbekannten Konten",
   "dm_no_requests": "Keine Nachrichtenanfragen",
   "dm_block_sender": "Absender blockieren",
   "dm_unblock_sender": "Blockierung aufheben",

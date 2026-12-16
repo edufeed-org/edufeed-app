@@ -5,7 +5,7 @@
     isDmConversationUnread,
     isUnlockingDms,
     getLockedCount,
-    getKnownDmConversations,
+    getListedDmConversations,
     getDmRequestConversations,
     hasInitialDmsLoaded,
     markConversationAsRead,
@@ -14,6 +14,9 @@
     retryFailedUnlocks
   } from '$lib/services/dm-service.svelte.js';
   import DmUnlockNotice from './DmUnlockNotice.svelte';
+  import { splitRequests } from '$lib/helpers/dm-trust.js';
+  import { isInNetwork } from '$lib/stores/network-trust.svelte.js';
+  import { useTrustScores } from '$lib/stores/trust-scores.svelte.js';
   import { muteUser } from '$lib/stores/mute-list.svelte.js';
   import { formatMessageTimestamp } from '$lib/helpers/message-utils.js';
   import { dmPreviewText } from '$lib/helpers/dm-preview.js';
@@ -38,7 +41,7 @@
   // login and keeps the classified lists populated module-wide. This avoids a
   // race where ConversationList's own subscription would mount before the
   // applesauce model had cached its first emission for this navigation.
-  let conversations = $derived(getKnownDmConversations());
+  let conversations = $derived(getListedDmConversations());
   let requests = $derived(getDmRequestConversations());
   let hasInitialLoad = $derived(hasInitialDmsLoaded());
   let isLoading = $derived(!hasInitialLoad || isUnlockingDms() || getLockedCount() > 0);
@@ -46,6 +49,22 @@
   // Requests stay collapsed until opened — spam shouldn't shout.
   let requestsExpanded = $state(false);
   let blockError = $state(false);
+
+  // Requests nobody vouches for fold into one line (see splitRequests).
+  const getScores = useTrustScores(() => {
+    const self = getActiveUser()?.pubkey;
+    return requests.flatMap((c) => c.participants.filter((p) => p !== self));
+  });
+  let requestSplit = $derived.by(() => {
+    const self = getActiveUser()?.pubkey ?? '';
+    const scores = getScores();
+    return splitRequests(
+      requests,
+      self,
+      (pk) => isInNetwork(pk, self) || (scores.get(pk)?.rank ?? 0) > 0
+    );
+  });
+  let showFolded = $state(false);
 
   // Collect all participant pubkeys for profile loading
   const getProfiles = useProfileMap(() => {
@@ -217,7 +236,7 @@
         onclick={() => (requestsExpanded = !requestsExpanded)}
         title={m.dm_requests_hint()}
       >
-        <span>{m.dm_requests_title()} ({requests.length})</span>
+        <span>{m.dm_requests_title()} ({requestSplit.shown.length})</span>
         {#if requestsExpanded}
           <ChevronUpIcon class_="h-4 w-4" />
         {:else}
@@ -227,9 +246,29 @@
       {#if requestsExpanded}
         <div class="border-b border-base-300">
           <p class="px-4 pb-1 text-xs text-base-content/50">{m.dm_requests_hint()}</p>
-          {#each requests as conv (conv.id)}
+          {#each requestSplit.shown as conv (conv.id)}
             {@render conversationRow(conv, true)}
           {/each}
+          {#if requestSplit.folded.length > 0}
+            <p class="px-4 py-2 text-sm text-base-content/60" data-testid="dm-folded-requests">
+              {m.dm_requests_folded({ count: requestSplit.folded.length })}
+              ·
+              <button
+                type="button"
+                class="link font-medium link-primary"
+                onclick={() => (showFolded = !showFolded)}
+              >
+                {showFolded
+                  ? m.inbox_stranger_notifications_hide()
+                  : m.inbox_stranger_notifications_show()}
+              </button>
+            </p>
+            {#if showFolded}
+              {#each requestSplit.folded as conv (conv.id)}
+                {@render conversationRow(conv, true)}
+              {/each}
+            {/if}
+          {/if}
         </div>
       {/if}
     {/if}

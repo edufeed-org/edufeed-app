@@ -34,7 +34,9 @@ vi.mock('$lib/services/relay-service.svelte.js', () => ({
   getWriteRelays: async () => [],
   getReadRelays: async () => []
 }));
-vi.mock('$lib/stores/config.svelte.js', () => ({ runtimeConfig: { fallbackRelays: [] } }));
+vi.mock('$lib/stores/config.svelte.js', () => ({
+  runtimeConfig: { fallbackRelays: [], dmTrustedSenders: ['b'.repeat(64)] }
+}));
 vi.mock('applesauce-common/helpers/encrypted-content-cache', () => ({
   persistEncryptedContent: () => () => {}
 }));
