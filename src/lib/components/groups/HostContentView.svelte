@@ -16,7 +16,8 @@
   import {
     hostSection$,
     hostThreadsModel,
-    hostArticlesModel
+    hostArticlesModel,
+    loadOlderHostEvents
   } from '$lib/groups/host-content.svelte.js';
   import { encodeEventBech32 } from '$lib/helpers/nostrUtils.js';
   import { validateAndTransformCalendarEvents } from '$lib/helpers/eventUtils.js';
@@ -29,21 +30,60 @@
   const noLoader = () => ({ subscriptions: new Map(), cleanup: () => {} });
 
   // null until the relay answered or the store had something to show
-  let calendarEvents = $state.raw(/** @type {any[] | null} */ (null));
+  let calendarRaw = $state.raw(/** @type {any[] | null} */ (null));
+  const calendarEvents = $derived(calendarRaw && validateAndTransformCalendarEvents(calendarRaw));
   $effect(() => {
     if (section !== 'calendar') return;
-    calendarEvents = null;
-    const sub = hostSection$(relay, 'calendar').subscribe(
-      (loaded) => (calendarEvents = validateAndTransformCalendarEvents(loaded))
-    );
+    calendarRaw = null;
+    const sub = hostSection$(relay, 'calendar').subscribe((loaded) => (calendarRaw = loaded));
     return () => sub.unsubscribe();
   });
+
+  // "Load older": one more page from before the oldest event the relay sent
+  // so far. The first page's own reach is unknown here, so the first click
+  // starts at the oldest event on screen.
+  let reach = $state(/** @type {number | null} */ (null));
+  let noOlder = $state(false);
+  let loadingOlder = $state(false);
+  $effect(() => {
+    void [relay, section];
+    reach = null;
+    noOlder = false;
+  });
+
+  const oldest = (/** @type {any[]} */ events) => Math.min(...events.map((e) => e.created_at));
+
+  /** @param {any[]} shown */
+  async function loadOlder(shown) {
+    loadingOlder = true;
+    const got = await loadOlderHostEvents(relay, section, reach ?? oldest(shown));
+    if (got.length === 0) noOlder = true;
+    else reach = oldest(got);
+    loadingOlder = false;
+  }
 </script>
+
+{#snippet older(/** @type {any[]} */ shown)}
+  {#if shown.length > 0 && !noOlder}
+    <div class="flex justify-center py-6">
+      <button
+        class="btn btn-sm"
+        data-testid="host-content-older"
+        disabled={loadingOlder}
+        onclick={() => loadOlder(shown)}
+      >
+        {#if loadingOlder}<span class="loading loading-xs loading-spinner"></span>{/if}
+        {m.host_content_load_older()}
+      </button>
+    </div>
+  {/if}
+{/snippet}
 
 <div class="min-h-0 flex-1 overflow-y-auto" data-testid="host-content-{section}">
   {#if section === 'calendar'}
     {#if calendarEvents}
       <CalendarView communityMode events={calendarEvents} title={m.host_content_calendar()} />
+      {@render older(calendarRaw ?? [])}
     {:else}
       <div class="flex justify-center py-16">
         <span class="loading loading-lg loading-spinner text-primary"></span>
@@ -69,6 +109,7 @@
             </div>
           {/each}
         </div>
+        {@render older(items)}
       {/snippet}
     </CommunityContentView>
   {:else}
@@ -95,6 +136,7 @@
             </div>
           {/each}
         </div>
+        {@render older(items)}
       {/snippet}
     </CommunityContentView>
   {/if}

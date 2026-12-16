@@ -14,7 +14,7 @@
   changes the pane and leaves the navigation where it was.
 -->
 <script>
-  import { ForumIcon, ScrollTextIcon, CalendarIcon } from '$lib/components/icons';
+  import { HOST_SECTION_LABELS, HOST_SECTION_ICONS } from '$lib/groups/host-section-meta.js';
   import { isValidRelayUrl } from '$lib/groups/groups.js';
   import { relayLabel, relayDisplayName, relayIconUrl } from '$lib/groups/relay-directory.js';
   import { useHostChannels } from '$lib/groups/host-channels.svelte.js';
@@ -55,13 +55,6 @@
   // `?section=` shows what the relay stores beside its channels.
   const section = $derived(hostSectionOf(page.url.searchParams.get('section')));
   const getContentSections = useHostSections(() => relay);
-  const contentLabels = {
-    threads: m.host_content_threads,
-    articles: m.host_content_articles,
-    calendar: m.host_content_calendar
-  };
-  // Same icons as a community's forum, articles and calendar sections.
-  const contentIcons = { threads: ForumIcon, articles: ScrollTextIcon, calendar: CalendarIcon };
 
   // The three sources, the NIP-42 handling and the merge into rows all live in
   // useHostChannels — shared with the sidebar, so the page and the column
@@ -102,13 +95,13 @@
             >{m.host_content_channels()}</a
           >
           {#each getContentSections() as id (id)}
-            {@const Icon = contentIcons[id]}
+            {@const Icon = HOST_SECTION_ICONS[id]}
             <a
               href={hostSectionHref(relay, id)}
               class="btn btn-sm {section === id ? 'btn-primary' : 'btn-ghost'}"
             >
               <Icon class_="h-4 w-4" />
-              {contentLabels[id]()}
+              {HOST_SECTION_LABELS[id]()}
             </a>
           {/each}
         </div>

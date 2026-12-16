@@ -7,6 +7,7 @@ import {
   lastValueFrom,
   map,
   startWith,
+  tap,
   toArray
 } from 'rxjs';
 import { normalizeURL } from 'applesauce-core/helpers';
@@ -25,6 +26,19 @@ function remembered(relay) {
     return Array.isArray(ids) ? ids.map(hostSectionOf).filter((id) => id !== null) : [];
   } catch {
     return [];
+  }
+}
+
+// An emptied relay answers its probe with nothing, which reads like "did not
+// reply" and keeps the remembered rows; the section's own empty page is the
+// proof that the row can go.
+/** @param {string} relay @param {import('./host-content.js').HostSection} section */
+function forget(relay, section) {
+  const rest = remembered(relay).filter((id) => id !== section);
+  try {
+    localStorage.setItem(storageKey(relay), JSON.stringify(rest));
+  } catch {
+    // private window: nothing was remembered either
   }
 }
 
@@ -49,7 +63,24 @@ export function hostSection$(relay, section) {
   return combineLatest([eventStore.model(TimelineModel, { kinds: [...kinds] }), done$]).pipe(
     map(([events, done]) => ({ list: hostEvents(events, section, host), done })),
     filter(({ list, done }) => list.length > 0 || done),
+    tap(({ list }) => list.length === 0 && forget(relay, section)),
     map(({ list }) => list)
+  );
+}
+
+/**
+ * The section's next page: what the relay holds from before `before`
+ * (a `created_at`). The events show up through `hostSection$`; the answer
+ * says how far back they reach, and an empty one that there is no more.
+ * @param {string} relay
+ * @param {import('./host-content.js').HostSection} section
+ * @param {number} before
+ * @returns {Promise<any[]>}
+ */
+export function loadOlderHostEvents(relay, section, before) {
+  const { kinds, limit } = HOST_SECTIONS[section];
+  return lastValueFrom(
+    fetchEvents([relay], { kinds: [...kinds], limit, until: before - 1 }).pipe(toArray())
   );
 }
 

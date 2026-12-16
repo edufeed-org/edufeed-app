@@ -8,11 +8,7 @@
 import { getSeenRelays } from 'applesauce-core/helpers';
 import { isChannelMeeting } from '$lib/helpers/calendar-timing.js';
 
-/**
- * Display order. `limit` is what one section view asks the relay for.
- * shortcut: no paging, a host with more than `limit` items shows its newest
- * ones only; add a timeline feed when a host's older content is asked for.
- */
+/** Display order. `limit` is one page: the first request, and each "load older". */
 export const HOST_SECTIONS = /** @type {const} */ ({
   threads: { kinds: [11], limit: 50 },
   articles: { kinds: [30023], limit: 50 },

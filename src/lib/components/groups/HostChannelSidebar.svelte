@@ -19,7 +19,7 @@
   renders, so the two can never disagree about what this host has.
 -->
 <script>
-  import { ForumIcon, ScrollTextIcon, CalendarIcon } from '$lib/components/icons';
+  import { HOST_SECTION_LABELS, HOST_SECTION_ICONS } from '$lib/groups/host-section-meta.js';
   import { groupHref } from '$lib/groups/groups.js';
   import {
     relayHref,
@@ -59,13 +59,6 @@
   // Threads, articles and calendar events the relay stores beside its
   // channels; a section the relay has nothing for is not listed.
   const getContentSections = useHostSections(() => relay);
-  const contentLabels = {
-    threads: m.host_content_threads,
-    articles: m.host_content_articles,
-    calendar: m.host_content_calendar
-  };
-  // Same icons as a community's forum, articles and calendar sections.
-  const contentIcons = { threads: ForumIcon, articles: ScrollTextIcon, calendar: CalendarIcon };
 
   // The hook is always called (a hook cannot be called conditionally) but idles
   // on a null relay, so a caller that supplies `host` opens nothing.
@@ -157,8 +150,8 @@
         <ChannelRailRow
           href={hostSectionHref(relay, id)}
           testid="host-content-link"
-          icon={contentIcons[id]}
-          name={contentLabels[id]()}
+          icon={HOST_SECTION_ICONS[id]}
+          name={HOST_SECTION_LABELS[id]()}
           active={id === activeSection}
         />
       {/each}

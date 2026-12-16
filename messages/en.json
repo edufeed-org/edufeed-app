@@ -4138,6 +4138,7 @@
   "host_content_threads": "Threads",
   "host_content_articles": "Articles",
   "host_content_calendar": "Calendar",
+  "host_content_load_older": "Load older",
   "groups_create_here_button": "New channel",
   "groups_create_here_title": "Create a channel on this relay",
   "groups_create_here_action": "Create",
