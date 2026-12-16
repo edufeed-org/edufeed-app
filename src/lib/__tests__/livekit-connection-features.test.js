@@ -243,7 +243,8 @@ describe('screen share quality', () => {
         audio: false,
         resolution: { width: 1280, height: 720, frameRate: 15 },
         contentHint: 'detail'
-      })
+      }),
+      { screenShareEncoding: { maxBitrate: 1_500_000, maxFramerate: 15 } }
     );
   });
 });

@@ -5,17 +5,17 @@
 import { SvelteSet } from 'svelte/reactivity';
 import { DisconnectReason, Room, RoomEvent, Track } from 'livekit-client';
 import {
-  SCREEN_SHARE_QUALITIES,
   cameraCaptureOptions,
   cameraPublishOptions,
   getBackgroundEffect,
   getCameraQuality,
   getParticipantVolume,
   getPreferredDevice,
-  getScreenShareQuality,
   getScreenShareAudio,
   micCaptureOptions,
   rememberDevice,
+  screenSharePublishOptions,
+  screenShareResolution,
   setAudioProcessing,
   setBackgroundEffect,
   setCameraQuality as storeCameraQuality,
@@ -1504,10 +1504,8 @@ export async function toggleScreenShare() {
       const audio = getScreenShareAudio();
       await room.localParticipant.setScreenShareEnabled(
         true,
-        screenShareCaptureOptions({
-          resolution: SCREEN_SHARE_QUALITIES[getScreenShareQuality()],
-          audio
-        })
+        screenShareCaptureOptions({ resolution: screenShareResolution(), audio }),
+        screenSharePublishOptions()
       );
       screenShareAudioMissing = screenShareAudioMissingIn(
         audio,

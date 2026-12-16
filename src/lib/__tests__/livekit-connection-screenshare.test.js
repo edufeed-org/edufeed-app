@@ -98,7 +98,22 @@ describe('screen sharing', () => {
     expect(lk.isScreenSharing).toBe(true);
     expect(lk.room.localParticipant.setScreenShareEnabled).toHaveBeenCalledWith(
       true,
-      expect.objectContaining({ audio: false })
+      expect.objectContaining({ audio: false }),
+      expect.anything()
+    );
+  });
+
+  // The encoder follows the picked quality: livekit's own default is always
+  // 1080p15 / 2.5 Mbit/s, whatever was captured.
+  it('captures and encodes at the chosen quality', async () => {
+    store.set('edufeed:call:screenShareQuality', '720p15');
+    await connectTestRoom();
+    const lk = getLiveKitState();
+    await toggleScreenShare();
+    expect(lk.room.localParticipant.setScreenShareEnabled).toHaveBeenCalledWith(
+      true,
+      expect.objectContaining({ resolution: { width: 1280, height: 720, frameRate: 15 } }),
+      { screenShareEncoding: { maxBitrate: 1_500_000, maxFramerate: 15 } }
     );
   });
 
@@ -117,7 +132,8 @@ describe('screen sharing', () => {
           selfBrowserSurface: 'exclude',
           systemAudio: 'include',
           contentHint: 'detail'
-        })
+        }),
+        expect.anything()
       );
     });
 

@@ -19,6 +19,7 @@ import {
   getCameraQuality,
   setCameraQuality,
   CAMERA_QUALITIES,
+  screenSharePublishOptions,
   getParticipantVolume,
   setParticipantVolume,
   getScreenShareQuality,
@@ -171,13 +172,37 @@ describe('camera quality', () => {
 });
 
 describe('screen share quality', () => {
-  it('defaults to 1080p at 30 fps and only accepts known presets', () => {
-    expect(getScreenShareQuality()).toBe('1080p30');
+  it('defaults to 1080p at 15 fps and only accepts known presets', () => {
+    expect(getScreenShareQuality()).toBe('1080p15');
     setScreenShareQuality('720p15');
     expect(getScreenShareQuality()).toBe('720p15');
     setScreenShareQuality('8k240');
     expect(getScreenShareQuality()).toBe('720p15');
     expect(Object.keys(SCREEN_SHARE_QUALITIES)).toContain('1440p30');
+  });
+
+  // livekit encodes every share at its default 1080p15 / 2.5 Mbit/s unless
+  // told otherwise: a 30 fps pick captured frames the encoder then dropped.
+  it('encodes the share at the chosen frame rate and bitrate', () => {
+    expect(screenSharePublishOptions()).toEqual({
+      screenShareEncoding: { maxBitrate: 2_500_000, maxFramerate: 15 }
+    });
+    setScreenShareQuality('1080p30');
+    expect(screenSharePublishOptions()).toEqual({
+      screenShareEncoding: { maxBitrate: 5_000_000, maxFramerate: 30 }
+    });
+    setScreenShareQuality('720p15');
+    expect(screenSharePublishOptions().screenShareEncoding.maxBitrate).toBe(1_500_000);
+  });
+
+  // A data-saving share that keeps text readable: full 720p, few frames
+  // (livekit's ScreenSharePresets.h720fps5).
+  it('offers a 5 fps preset for weak connections, listed first', () => {
+    expect(Object.keys(SCREEN_SHARE_QUALITIES)[0]).toBe('720p5');
+    setScreenShareQuality('720p5');
+    expect(screenSharePublishOptions()).toEqual({
+      screenShareEncoding: { maxBitrate: 800_000, maxFramerate: 5 }
+    });
   });
 });
 

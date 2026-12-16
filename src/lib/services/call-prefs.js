@@ -166,14 +166,19 @@ function clampVolume(value) {
 }
 
 /**
- * Screen share presets: resolution + frame rate. Text-heavy teaching
- * content (slides, code) wants resolution over motion; video wants fps.
+ * Screen share presets: resolution + frame rate + bitrate cap. Text-heavy
+ * teaching content (slides, code) wants resolution over motion; video wants
+ * fps. maxBitrate is livekit's ScreenSharePresets value for the same size
+ * and rate (1440p30 = its 'original' preset); without it livekit encodes
+ * every share at 1080p15 / 2.5 Mbit/s, whatever was captured.
  */
 export const SCREEN_SHARE_QUALITIES = {
-  '720p15': { width: 1280, height: 720, frameRate: 15 },
-  '1080p15': { width: 1920, height: 1080, frameRate: 15 },
-  '1080p30': { width: 1920, height: 1080, frameRate: 30 },
-  '1440p30': { width: 2560, height: 1440, frameRate: 30 }
+  // Data saving for weak connections: text stays readable, motion does not.
+  '720p5': { width: 1280, height: 720, frameRate: 5, maxBitrate: 800_000 },
+  '720p15': { width: 1280, height: 720, frameRate: 15, maxBitrate: 1_500_000 },
+  '1080p15': { width: 1920, height: 1080, frameRate: 15, maxBitrate: 2_500_000 },
+  '1080p30': { width: 1920, height: 1080, frameRate: 30, maxBitrate: 5_000_000 },
+  '1440p30': { width: 2560, height: 1440, frameRate: 30, maxBitrate: 7_000_000 }
 };
 
 /** @typedef {keyof typeof SCREEN_SHARE_QUALITIES} ScreenShareQuality */
@@ -183,7 +188,19 @@ export function getScreenShareQuality() {
   const stored = read('screenShareQuality');
   return stored && stored in SCREEN_SHARE_QUALITIES
     ? /** @type {ScreenShareQuality} */ (stored)
-    : '1080p30';
+    : '1080p15';
+}
+
+/** The chosen share preset as capture resolution (no bitrate). */
+export function screenShareResolution() {
+  const { width, height, frameRate } = SCREEN_SHARE_QUALITIES[getScreenShareQuality()];
+  return { width, height, frameRate };
+}
+
+/** Publish options for a screen share: the preset's frame rate and bitrate. */
+export function screenSharePublishOptions() {
+  const { maxBitrate, frameRate } = SCREEN_SHARE_QUALITIES[getScreenShareQuality()];
+  return { screenShareEncoding: { maxBitrate, maxFramerate: frameRate } };
 }
 
 /** @param {string} quality */
