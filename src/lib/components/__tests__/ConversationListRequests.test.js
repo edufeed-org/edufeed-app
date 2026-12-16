@@ -160,6 +160,13 @@ describe('ConversationList requests split', () => {
     expect(getByText(/hello from dddd/)).toBeTruthy();
   });
 
+  it('shows no zero count when every request is folded', () => {
+    mockDmService.requests = [conv(SPAMMER)];
+    const { getByText, queryByText } = render(ConversationList, { props: baseProps });
+    expect(getByText('dm_requests_title')).toBeTruthy();
+    expect(queryByText(/\(0\)/)).toBeNull();
+  });
+
   it('blocks a request sender via the mute-list store', async () => {
     mockDmService.requests = [conv(STRANGER)];
     const { getByText, getByTitle } = render(ConversationList, { props: baseProps });

@@ -236,7 +236,12 @@
         onclick={() => (requestsExpanded = !requestsExpanded)}
         title={m.dm_requests_hint()}
       >
-        <span>{m.dm_requests_title()} ({requestSplit.shown.length})</span>
+        <!-- No "(0)" when every request is folded: there is still something behind it -->
+        <span>
+          {m.dm_requests_title()}{requestSplit.shown.length > 0
+            ? ` (${requestSplit.shown.length})`
+            : ''}
+        </span>
         {#if requestsExpanded}
           <ChevronUpIcon class_="h-4 w-4" />
         {:else}
