@@ -30,6 +30,7 @@ function Stub() {}
 vi.mock('$lib/components/shared/ProfileHoverCardContent.svelte', () => ({ default: Stub }));
 vi.mock('$lib/paraglide/messages', () => ({
   groups_call_mic_off: () => 'Microphone off',
+  groups_call_chat_emoji_button: () => 'Emoji',
   groups_call_hand_raised: () => 'Hand raised',
   groups_call_volume: () => 'Volume',
   groups_call_volume_reset: () => 'Reset volume',
@@ -140,16 +141,13 @@ describe('ParticipantTile', () => {
       props: {
         participant: fakeParticipant(`${HEX}:x1`),
         pubkey: HEX,
-        reactions: [
-          { id: 'r2', identity: `${HEX}:x1`, emoji: ':parrot:', url: 'https://x.org/p.gif' }
-        ]
+        reactions: [{ id: 'r2', identity: `${HEX}:x1`, emoji: '', url: 'https://x.org/p.gif' }]
       }
     });
-    const img = screen.getByAltText(':parrot:');
+    const img = screen.getByAltText('Emoji');
     expect(img.tagName).toBe('IMG');
     expect(img.getAttribute('src')).toBe('https://x.org/p.gif');
     expect(img.classList.contains('h-[1em]')).toBe(true);
-    expect(screen.queryByText(':parrot:')).toBeNull();
   });
 
   it('per-person volume: the slider shows percent and reports 0..2', async () => {

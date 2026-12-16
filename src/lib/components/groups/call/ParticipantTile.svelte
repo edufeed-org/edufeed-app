@@ -351,11 +351,11 @@
   {#each reactions as reaction (reaction.id)}
     <span class="call-reaction pointer-events-none absolute bottom-6 left-1/2 z-30 text-3xl">
       {#if reaction.url}
-        <!-- NIP-30 custom emoji (https only, validated on receipt), 1em = the
-             unicode reactions' size. -->
+        <!-- A custom emoji image (https only, validated on receipt), 1em =
+             the unicode reactions' size. The wire carries no name for it. -->
         <img
           src={reaction.url}
-          alt={reaction.emoji}
+          alt={m.groups_call_chat_emoji_button()}
           class="inline-block h-[1em] w-[1em] object-contain"
           referrerpolicy="no-referrer"
           loading="eager"

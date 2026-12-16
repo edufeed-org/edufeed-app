@@ -176,12 +176,18 @@ NIP-53 rooms, no client-side presence, no per-community operator URL:
    relay's NIP-11 key, exactly like the 39000 reader — the header count in
    `GroupChat` and the "who's in the call" roster under an AV channel in the
    channel lists (`ChannelCallRoster`) come from there.
-6. **In-call signals.** Raise hand and reactions are LiveKit data messages
-   (reliable, topic `edufeed.call`, JSON `{t:'hand', v}` / `{t:'react', e, n}`,
-   emoji from a fixed allowlist), not Nostr events: NIP-29 has no client
-   presence plane and the SFU already reaches exactly the people in the call.
-   A raised hand is re-sent to each late joiner. They need `canPublishData`
-   on the token.
+6. **In-call signals.** Raise hand, the timer and reactions are LiveKit data
+   messages (reliable), not Nostr events: NIP-29 has no client presence
+   plane and the SFU already reaches exactly the people in the call. They need
+   `canPublishData` on the token.
+   - Raise hand and timer: topic `edufeed.call`, JSON `{t:'hand', v}` /
+     `{t:'timer', left}`. A raised hand is re-sent to each late joiner.
+   - Reactions: NIP-29 "Reactions in AV spaces" (nostr-protocol/nips#2583),
+     topic `nostr.reaction`. The payload is plain text, not JSON: one Unicode
+     emoji, or the https URL of a custom emoji image, validated in
+     `call-reactions.js`. The sender is the pubkey, the first 64 characters
+     of the identity: at most five of one sender on screen, none from a
+     muted account.
 7. **Enabling from the channel.** An admin of a non-AV channel on a relay
    whose probe answers 204 gets a one-click "Start call" in the header
    (`enable-group-calls.js`): a 9002 that restates every field of the current

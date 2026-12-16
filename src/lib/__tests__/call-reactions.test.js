@@ -3,8 +3,8 @@ import { describe, it, expect } from 'vitest';
 import {
   isReactionEmoji,
   normalizeCustomEmoji,
-  reactionPayload,
-  parseReactionPayload
+  reactionText,
+  parseReaction
 } from '$lib/groups/call-reactions.js';
 
 describe('isReactionEmoji: any single unicode emoji, nothing else', () => {
@@ -41,60 +41,40 @@ describe('normalizeCustomEmoji: NIP-30 shortcode + https image only', () => {
   });
 });
 
-describe('reaction payloads on the wire', () => {
-  it('a unicode reaction stays the old shape (old clients understand the default ones)', () => {
-    expect(reactionPayload('👍', 'n1')).toEqual({ t: 'react', e: '👍', n: 'n1' });
+// NIP-29 "Reactions in AV spaces": the payload is plain text and nothing
+// else, one unicode emoji or one https URL of a custom emoji image.
+describe('reactions on the wire', () => {
+  it('a unicode reaction is the emoji itself', () => {
+    expect(reactionText('👍')).toBe('👍');
   });
 
-  it('a custom emoji travels as :shortcode: plus an optional {shortcode, url}', () => {
-    expect(reactionPayload({ shortcode: 'parrot', url: 'https://x.org/p.gif' }, 'n2')).toEqual({
-      t: 'react',
-      e: ':parrot:',
-      n: 'n2',
-      custom: { shortcode: 'parrot', url: 'https://x.org/p.gif' }
-    });
+  it('a custom emoji is the https URL of its image', () => {
+    expect(reactionText({ url: 'https://x.org/p.gif' })).toBe('https://x.org/p.gif');
   });
 
   it('refuses to build an invalid one', () => {
-    expect(reactionPayload('hello', 'n')).toBeNull();
-    expect(reactionPayload({ shortcode: 'x', url: 'http://x' }, 'n')).toBeNull();
+    expect(reactionText('hello')).toBeNull();
+    expect(reactionText({ url: 'http://x' })).toBeNull();
+    expect(reactionText({ url: 'https://x.org/' + 'a'.repeat(1100) })).toBeNull();
   });
 
-  it('parses unicode and custom reactions; ignores unknown extra fields', () => {
-    expect(parseReactionPayload({ t: 'react', e: '🫶', n: 'a', future: 1 })).toEqual({
-      emoji: '🫶',
-      nonce: 'a'
-    });
-    expect(
-      parseReactionPayload({
-        t: 'react',
-        e: ':parrot:',
-        n: 'b',
-        custom: { shortcode: 'parrot', url: 'https://x.org/p.gif' }
-      })
-    ).toEqual({ emoji: ':parrot:', url: 'https://x.org/p.gif', nonce: 'b' });
+  it('reads an emoji and an https URL', () => {
+    expect(parseReaction('🫶')).toEqual({ emoji: '🫶' });
+    expect(parseReaction('https://x.org/p.gif')).toEqual({ url: 'https://x.org/p.gif' });
   });
 
-  it('drops bad ones: wrong type, bad nonce, bad emoji, bad custom, mismatched shortcode', () => {
-    expect(parseReactionPayload({ t: 'hand', e: '👍', n: 'a' })).toBeNull();
-    expect(parseReactionPayload({ t: 'react', e: '👍', n: '' })).toBeNull();
-    expect(parseReactionPayload({ t: 'react', e: '👍', n: 'x'.repeat(33) })).toBeNull();
-    expect(parseReactionPayload({ t: 'react', e: '💣 boom', n: 'a' })).toBeNull();
-    expect(
-      parseReactionPayload({
-        t: 'react',
-        e: ':parrot:',
-        n: 'a',
-        custom: { shortcode: 'parrot', url: 'http://x.org/p.gif' }
-      })
-    ).toBeNull();
-    expect(
-      parseReactionPayload({
-        t: 'react',
-        e: ':other:',
-        n: 'a',
-        custom: { shortcode: 'parrot', url: 'https://x.org/p.gif' }
-      })
-    ).toBeNull();
+  it.each([
+    'boom',
+    '💣 boom',
+    ' 👍',
+    '',
+    'http://x.org/p.gif',
+    'javascript:alert(1)',
+    'data:image/png;base64,AAAA',
+    'https://x.org/p.gif https://x.org/q.gif',
+    'https://x.org/' + 'a'.repeat(1100),
+    '{"t":"react","e":"👍"}'
+  ])('drops %j', (text) => {
+    expect(parseReaction(text)).toBeNull();
   });
 });

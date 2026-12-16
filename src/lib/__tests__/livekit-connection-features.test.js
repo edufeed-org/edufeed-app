@@ -13,6 +13,8 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 const { rooms } = vi.hoisted(() => ({ rooms: [] }));
 
 const toast = vi.hoisted(() => ({ fn: vi.fn() }));
+const muted = vi.hoisted(() => new Set());
+vi.mock('$lib/stores/mute-list.svelte.js', () => ({ isMuted: (pk) => muted.has(pk) }));
 vi.mock('$lib/helpers/toast.js', () => ({ showToast: (...a) => toast.fn(...a) }));
 vi.mock('$lib/services/call-sounds.js', () => ({
   playJoinSound: vi.fn(),
@@ -402,11 +404,20 @@ describe('raise hand + reactions (data messages)', () => {
     });
   });
 
-  it('sends an allowed reaction, shows it locally and prunes it after a few seconds', async () => {
+  // NIP-29 "Reactions in AV spaces": one data message on nostr.reaction,
+  // plain text: an emoji or the https URL of a custom emoji image.
+  const text = (bytes) => new TextDecoder().decode(bytes);
+  const react = (from, payload, topic = 'nostr.reaction') =>
+    room.emit(RoomEvent.DataReceived, new TextEncoder().encode(payload), from, undefined, topic);
+
+  it('sends a reaction as plain text on nostr.reaction, shows it and prunes it after a few seconds', async () => {
     vi.useFakeTimers();
     await svc.sendReaction('👍');
-    expect(decode(room.localParticipant.publishData.mock.calls[0][0])).toEqual(
-      expect.objectContaining({ t: 'react', e: '👍' })
+    const calls = room.localParticipant.publishData.mock.calls;
+    expect(calls).toHaveLength(1);
+    expect(text(calls[0][0])).toBe('👍');
+    expect(calls[0][1]).toEqual(
+      expect.objectContaining({ reliable: true, topic: 'nostr.reaction' })
     );
     expect(svc.getLiveKitState().reactions.map((r) => r.emoji)).toEqual(['👍']);
     vi.advanceTimersByTime(4500);
@@ -417,57 +428,72 @@ describe('raise hand + reactions (data messages)', () => {
     await svc.sendReaction('💣 boom');
     expect(room.localParticipant.publishData).not.toHaveBeenCalled();
     const bob = remote('b'.repeat(64) + ':x1');
-    room.emit(
-      RoomEvent.DataReceived,
-      encode({ t: 'react', e: 'boom', n: 'x' }),
-      bob,
-      undefined,
-      'edufeed.call'
-    );
+    react(bob, 'boom');
+    react(bob, JSON.stringify({ t: 'react', e: '👍' }));
     expect(svc.getLiveKitState().reactions).toEqual([]);
+  });
+
+  it('shows every received reaction, also the same emoji twice', () => {
+    const bob = remote('b'.repeat(64) + ':x1');
+    react(bob, '🎉');
+    react(bob, '🎉');
+    const shown = svc.getLiveKitState().reactions;
+    expect(shown.map((r) => [r.identity, r.emoji])).toEqual([
+      [bob.identity, '🎉'],
+      [bob.identity, '🎉']
+    ]);
+    expect(new Set(shown.map((r) => r.id)).size).toBe(2);
+  });
+
+  it('keeps the topics apart: reactions only on nostr.reaction, nothing else there', () => {
+    const bob = remote('b'.repeat(64) + ':x1');
+    react(bob, '🎉', 'edufeed.call');
+    react(bob, JSON.stringify({ t: 'react', e: '🎉', n: 'n1' }), 'edufeed.call');
+    expect(svc.getLiveKitState().reactions).toEqual([]);
+    react(bob, JSON.stringify({ t: 'hand', v: true }));
+    expect(svc.getLiveKitState().raisedHands.has(bob.identity)).toBe(false);
+  });
+
+  // The sender is the pubkey (first 64 characters), not the full identity:
+  // two devices of one account share the limit.
+  it('shows at most five reactions of one sender at a time, across their devices', () => {
+    const phone = remote('b'.repeat(64) + ':x1');
+    const laptop = remote('b'.repeat(64) + ':x2');
+    for (let i = 0; i < 8; i++) react(i % 2 ? phone : laptop, '👍');
+    expect(svc.getLiveKitState().reactions).toHaveLength(5);
+  });
+
+  it('hides the reaction of a muted account', () => {
+    muted.add('b'.repeat(64));
+    try {
+      react(remote('b'.repeat(64) + ':x1'), '🎉');
+      expect(svc.getLiveKitState().reactions).toEqual([]);
+    } finally {
+      muted.clear();
+    }
   });
 
   // Task 19: any emoji from the full picker, and NIP-30 custom ones.
   it('sends and shows any unicode emoji, not only the quick ones', async () => {
     await svc.sendReaction('🫶');
-    expect(decode(room.localParticipant.publishData.mock.calls[0][0])).toEqual(
-      expect.objectContaining({ t: 'react', e: '🫶' })
-    );
+    expect(text(room.localParticipant.publishData.mock.calls[0][0])).toBe('🫶');
     expect(svc.getLiveKitState().reactions.map((r) => r.emoji)).toEqual(['🫶']);
   });
 
-  it('sends a custom emoji with its shortcode and https image', async () => {
+  it('sends a custom emoji as the https URL of its image', async () => {
     await svc.sendReaction({ shortcode: 'parrot', url: 'https://x.org/p.gif' });
-    expect(decode(room.localParticipant.publishData.mock.calls[0][0])).toEqual({
-      t: 'react',
-      e: ':parrot:',
-      n: expect.any(String),
-      custom: { shortcode: 'parrot', url: 'https://x.org/p.gif' }
-    });
+    expect(text(room.localParticipant.publishData.mock.calls[0][0])).toBe('https://x.org/p.gif');
     expect(svc.getLiveKitState().reactions).toEqual([
-      expect.objectContaining({ emoji: ':parrot:', url: 'https://x.org/p.gif' })
+      expect.objectContaining({ emoji: '', url: 'https://x.org/p.gif' })
     ]);
   });
 
-  it('shows a received custom emoji; drops one with a non-https image', () => {
+  it('shows a received custom emoji image; drops one that is not https', () => {
     const bob = remote('b'.repeat(64) + ':x1');
-    const send = (custom, n) =>
-      room.emit(
-        RoomEvent.DataReceived,
-        encode({ t: 'react', e: `:${custom.shortcode}:`, n, custom }),
-        bob,
-        undefined,
-        'edufeed.call'
-      );
-    send({ shortcode: 'evil', url: 'http://x.org/e.gif' }, 'n1');
-    send({ shortcode: 'parrot', url: 'https://x.org/p.gif' }, 'n2');
+    react(bob, 'http://x.org/e.gif');
+    react(bob, 'https://x.org/p.gif');
     expect(svc.getLiveKitState().reactions).toEqual([
-      {
-        id: `${bob.identity}:n2`,
-        identity: bob.identity,
-        emoji: ':parrot:',
-        url: 'https://x.org/p.gif'
-      }
+      { id: expect.any(String), identity: bob.identity, emoji: '', url: 'https://x.org/p.gif' }
     ]);
   });
 

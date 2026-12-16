@@ -32,9 +32,10 @@ import {
   playUnmuteSound
 } from './call-sounds.js';
 import { withHand, handQueue } from '$lib/groups/call-tile-order.js';
-import { reactionPayload, parseReactionPayload } from '$lib/groups/call-reactions.js';
+import { reactionText, parseReaction } from '$lib/groups/call-reactions.js';
 import { timerPayload, parseTimerPayload } from '$lib/groups/call-timer.js';
-import { isGuestParticipant, participantCallRole } from '$lib/groups/livekit.js';
+import { identityToPubkey, isGuestParticipant, participantCallRole } from '$lib/groups/livekit.js';
+import { isMuted as isMutedAccount } from '$lib/stores/mute-list.svelte.js';
 import { safeCallFileType } from '$lib/groups/call-files.js';
 import {
   noteCallChatMention,
@@ -135,7 +136,8 @@ let mutedIdentities = $state.raw(new Set());
 /** Seats with a raised hand (local included), first raised first. @type {Set<string>} */
 let raisedHands = $state.raw(new Set());
 /**
- * Floating reactions, newest last; `url` = a NIP-30 custom emoji image.
+ * Floating reactions, newest last: `emoji`, or `url` (a custom emoji image)
+ * with `emoji` empty.
  * @type {Array<{id: string, identity: string, emoji: string, url?: string}>}
  */
 let reactions = $state.raw([]);
@@ -155,14 +157,19 @@ let handTimes = new Map();
 // eslint-disable-next-line svelte/prefer-svelte-reactivity -- bookkeeping, never rendered
 const audioSinks = new Map();
 
-// Raise hand / reactions travel as LiveKit data messages on this topic:
+// Raise hand and the timer travel as LiveKit data messages on this topic:
 // NIP-29 has no client presence plane (kind 39004 is relay-authored), and
 // the SFU already connects exactly the people in the call.
 const SIGNAL_TOPIC = 'edufeed.call';
+// Reactions have their own topic and nothing else travels on it: NIP-29
+// "Reactions in AV spaces" (nostr-protocol/nips#2583). Plain text, not JSON.
+const REACTION_TOPIC = 'nostr.reaction';
 // The quick picks. Any emoji (and NIP-30 custom ones) can be sent through the
 // full picker — see groups/call-reactions.js for the wire format.
 export const CALL_REACTIONS = ['👍', '❤️', '😂', '🎉', '😮', '👏', '🙏', '🤔'];
 const REACTION_TTL_MS = 4000;
+/** Reactions of one sender (a pubkey, whatever the device) on screen at a time. */
+const REACTIONS_PER_SENDER = 5;
 
 // In-call chat: everyone in the call, guests included (who never see the
 // channel chat). Ephemeral by design — nothing is stored anywhere.
@@ -446,14 +453,19 @@ export async function setAudioProcessingLive(partial) {
   if (track?.restartTrack) await track.restartTrack(micCaptureOptions());
 }
 
-/** @param {Record<string, unknown>} payload @param {string[]} [destinationIdentities] */
-async function publishSignal(payload, destinationIdentities) {
+/**
+ * @param {Record<string, unknown> | string} payload JSON, or text sent as it is
+ * @param {string[]} [destinationIdentities] @param {string} [topic]
+ */
+async function publishSignal(payload, destinationIdentities, topic = SIGNAL_TOPIC) {
   if (!room || !canSignal) return;
-  const data = new TextEncoder().encode(JSON.stringify(payload));
+  const data = new TextEncoder().encode(
+    typeof payload === 'string' ? payload : JSON.stringify(payload)
+  );
   try {
     await room.localParticipant.publishData(data, {
       reliable: true,
-      topic: SIGNAL_TOPIC,
+      topic,
       ...(destinationIdentities ? { destinationIdentities } : {})
     });
   } catch (err) {
@@ -461,17 +473,26 @@ async function publishSignal(payload, destinationIdentities) {
   }
 }
 
+/** The NIP's sender: the pubkey, not the identity with its per-device suffix. @param {string} identity */
+const reactionSender = (identity) => identityToPubkey(identity) ?? identity;
+
+let reactionSeq = 0;
+
 /**
- * @param {string} identity @param {string} emoji @param {string} nonce
- * @param {string} [url] custom emoji image
+ * @param {string} identity
+ * @param {{emoji: string} | {url: string}} reaction an emoji, or a custom emoji image
+ * @returns {boolean} false when the sender is over the limit
  */
-function addReaction(identity, emoji, nonce, url) {
-  const id = `${identity}:${nonce}`;
-  if (reactions.some((r) => r.id === id)) return;
-  reactions = [...reactions, url ? { id, identity, emoji, url } : { id, identity, emoji }];
+function addReaction(identity, reaction) {
+  const sender = reactionSender(identity);
+  if (reactions.filter((r) => reactionSender(r.identity) === sender).length >= REACTIONS_PER_SENDER)
+    return false;
+  const id = `r${++reactionSeq}`;
+  reactions = [...reactions, { id, identity, emoji: '', ...reaction }];
   setTimeout(() => {
     reactions = reactions.filter((r) => r.id !== id);
   }, REACTION_TTL_MS);
+  return true;
 }
 
 /**
@@ -566,16 +587,16 @@ export async function lowerHand(identity) {
 }
 
 /**
- * @param {string | {shortcode: string, url: string}} emoji a unicode emoji,
- *   or a NIP-30 custom one (https image only)
+ * @param {string | {url: string}} emoji a unicode emoji, or a NIP-30 custom
+ *   one (https image only)
  */
 export async function sendReaction(emoji) {
   if (!room || !canSignal) return;
-  const nonce = Math.random().toString(36).slice(2, 10);
-  const payload = reactionPayload(emoji, nonce);
-  if (!payload) return;
-  addReaction(room.localParticipant.identity, payload.e, nonce, payload.custom?.url);
-  await publishSignal(payload);
+  const text = reactionText(emoji);
+  const reaction = text ? parseReaction(text) : null;
+  if (!text || !reaction) return;
+  if (!addReaction(room.localParticipant.identity, reaction)) return;
+  await publishSignal(text, undefined, REACTION_TOPIC);
 }
 
 /**
@@ -890,6 +911,12 @@ function handleSignal(payload, participant, _kind, topic) {
     breakoutListener(raw, participant);
     return;
   }
+  if (topic === REACTION_TOPIC) {
+    const reaction = parseReaction(new TextDecoder().decode(payload));
+    if (reaction && !isMutedAccount(reactionSender(participant.identity)))
+      addReaction(participant.identity, reaction);
+    return;
+  }
   if (topic !== SIGNAL_TOPIC) return;
   /** @type {any} */
   let msg;
@@ -915,9 +942,6 @@ function handleSignal(payload, participant, _kind, topic) {
   } else if (msg?.t === 'timer') {
     const timer = participantCallRole(participant) ? parseTimerPayload(msg) : null;
     if (timer) applyTimer(timer.left, timer.label);
-  } else if (msg?.t === 'react') {
-    const reaction = parseReactionPayload(msg);
-    if (reaction) addReaction(participant.identity, reaction.emoji, reaction.nonce, reaction.url);
   }
 }
 
