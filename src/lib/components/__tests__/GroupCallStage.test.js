@@ -40,7 +40,8 @@ const { lk, svc, media, bg } = vi.hoisted(() => ({
     activeAudioOutputDeviceId: '',
     videoInputDevices: [],
     activeVideoDeviceId: '',
-    backgroundEffect: 'none'
+    backgroundEffect: 'none',
+    cameraQuality: '540p'
   },
   svc: {
     connectToRoom: vi.fn(),
@@ -53,7 +54,8 @@ const { lk, svc, media, bg } = vi.hoisted(() => ({
     canSelectSpeaker: vi.fn(() => false),
     refreshAudioDevices: vi.fn(),
     refreshVideoDevices: vi.fn(),
-    setCameraBackground: vi.fn(async () => {})
+    setCameraBackground: vi.fn(async () => {}),
+    setCameraQuality: vi.fn(async () => {})
   },
   media: {
     toggleMute: vi.fn(async () => {}),
@@ -87,6 +89,7 @@ vi.mock('$lib/services/livekit-connection.svelte.js', () => ({
   setCallTimer: svc.setCallTimer,
   sendReaction: svc.sendReaction,
   setCameraBackground: (...a) => svc.setCameraBackground(...a),
+  setCameraQuality: (...a) => svc.setCameraQuality(...a),
   getLiveKitState: () => lk
 }));
 vi.mock('$lib/groups/call-background.js', () => ({
@@ -246,6 +249,11 @@ vi.mock('$lib/paraglide/messages', () => ({
   groups_call_screen_share_audio_missing: () => 'The browser delivered no sound.',
   groups_call_screen_share_options: () => 'Screen options',
   groups_call_camera_options: () => 'Camera options',
+  groups_call_camera_quality: () => 'Camera quality',
+  groups_call_camera_quality_low: () => 'Low (360p, saves data)',
+  groups_call_camera_quality_standard: () => 'Standard (540p)',
+  groups_call_camera_quality_high: () => 'High (720p)',
+  groups_call_camera_quality_hint: () => 'If your picture stutters or lags, try a lower setting.',
   groups_call_mic_options: () => 'Mic options',
   groups_call_audio_processing: () => 'Audio processing',
   groups_call_noise_suppression: () => 'Noise suppression',
@@ -705,6 +713,45 @@ describe('publish controls', () => {
     await fireEvent.click(screen.getByRole('button', { name: 'Mic options' }));
     expect(screen.queryByText('Select speaker')).toBeNull();
     lk.audioOutputDevices = [];
+  });
+
+  // Video latency: a lower camera preset sends less than the line carries.
+  describe('camera quality', () => {
+    const openCameraMenu = () =>
+      fireEvent.click(screen.getByRole('button', { name: 'Camera options' }));
+
+    it('offers the three presets and marks the active one', async () => {
+      render(GroupCallStage, { props: baseProps });
+      await openCameraMenu();
+      expect(screen.getByTestId('group-call-camera-menu').textContent).toContain('Camera quality');
+      expect(screen.getByRole('button', { name: 'Standard (540p)' }).className).toContain(
+        'menu-active'
+      );
+      expect(
+        screen.getByRole('button', { name: 'Low (360p, saves data)' }).className
+      ).not.toContain('menu-active');
+      expect(screen.getByRole('button', { name: 'High (720p)' })).toBeTruthy();
+    });
+
+    it('picks a preset through the service', async () => {
+      render(GroupCallStage, { props: baseProps });
+      await openCameraMenu();
+      await fireEvent.click(screen.getByRole('button', { name: 'Low (360p, saves data)' }));
+      expect(svc.setCameraQuality).toHaveBeenCalledWith('360p');
+    });
+
+    it('toasts when the camera does not come back after a change', async () => {
+      svc.setCameraQuality.mockRejectedValueOnce(
+        Object.assign(new Error('busy'), { name: 'NotReadableError' })
+      );
+      vi.spyOn(console, 'warn').mockImplementation(() => {});
+      render(GroupCallStage, { props: baseProps });
+      await openCameraMenu();
+      await fireEvent.click(screen.getByRole('button', { name: 'High (720p)' }));
+      await vi.waitFor(() =>
+        expect(media.showToast).toHaveBeenCalledWith(expect.any(String), 'error')
+      );
+    });
   });
 
   describe('camera background', () => {

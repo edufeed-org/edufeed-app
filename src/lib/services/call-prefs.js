@@ -1,6 +1,6 @@
 // Per-device call preferences, kept in localStorage: remembered mic /
 // speaker / camera, browser audio processing flags, per-person playback
-// volume, the screen share quality preset, whether the chat sits beside
+// volume, the camera and screen share quality presets, whether the chat sits beside
 // the call and the camera background effect. These are conveniences for
 // this browser only — every read falls back to a default and every write is
 // best effort, because storage can be blocked (private mode, cleared site
@@ -104,9 +104,42 @@ export function micCaptureOptions() {
   };
 }
 
+/**
+ * Camera presets: capture size and frame rate plus the bitrate cap of the
+ * top layer (livekit's VideoPresets h360/h540/h720). An upload larger than
+ * the line carries queues up and the picture arrives late, so the default is
+ * 540p (about 1.4 Mbit/s with livekit's 180p and 360p simulcast layers)
+ * rather than livekit's implicit 720p30 (about 2.3 Mbit/s).
+ */
+export const CAMERA_QUALITIES = {
+  '360p': { width: 640, height: 360, frameRate: 20, maxBitrate: 450_000 },
+  '540p': { width: 960, height: 540, frameRate: 25, maxBitrate: 800_000 },
+  '720p': { width: 1280, height: 720, frameRate: 30, maxBitrate: 1_700_000 }
+};
+
+/** @typedef {keyof typeof CAMERA_QUALITIES} CameraQuality */
+
+/** @returns {CameraQuality} */
+export function getCameraQuality() {
+  const stored = read('cameraQuality');
+  return stored && stored in CAMERA_QUALITIES ? /** @type {CameraQuality} */ (stored) : '540p';
+}
+
+/** @param {string} quality */
+export function setCameraQuality(quality) {
+  if (quality in CAMERA_QUALITIES) write('cameraQuality', quality);
+}
+
 export function cameraCaptureOptions() {
   const deviceId = getPreferredDevice('videoinput');
-  return deviceId ? { deviceId } : {};
+  const { width, height, frameRate } = CAMERA_QUALITIES[getCameraQuality()];
+  return { ...(deviceId ? { deviceId } : {}), resolution: { width, height, frameRate } };
+}
+
+/** Publish options for the camera track: the preset's bitrate cap. */
+export function cameraPublishOptions() {
+  const { maxBitrate, frameRate } = CAMERA_QUALITIES[getCameraQuality()];
+  return { videoEncoding: { maxBitrate, maxFramerate: frameRate } };
 }
 
 /** Playback volume per pubkey, 0..2 (Web Audio gain; 1 = unchanged). */

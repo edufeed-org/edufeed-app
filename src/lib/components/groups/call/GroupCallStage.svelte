@@ -37,9 +37,11 @@
     setCallTimer,
     lowerHand,
     sendReaction,
-    setCameraBackground
+    setCameraBackground,
+    setCameraQuality
   } from '$lib/services/livekit-connection.svelte.js';
   import {
+    CAMERA_QUALITIES,
     SCREEN_SHARE_QUALITIES,
     getAudioProcessing,
     getCustomBackground,
@@ -245,6 +247,16 @@
   }
   const onToggleMute = () => runMedia('mic', toggleMute);
   const onToggleCamera = () => runMedia('camera', toggleCamera);
+  const CAMERA_QUALITY_KEYS = /** @type {Array<keyof typeof CAMERA_QUALITIES>} */ (
+    Object.keys(CAMERA_QUALITIES)
+  );
+  const CAMERA_QUALITY_LABELS = {
+    '360p': () => m.groups_call_camera_quality_low(),
+    '540p': () => m.groups_call_camera_quality_standard(),
+    '720p': () => m.groups_call_camera_quality_high()
+  };
+  /** @param {keyof typeof CAMERA_QUALITIES} q */
+  const pickCameraQuality = (q) => runMedia('camera', () => setCameraQuality(q));
   // After a share that asked for sound came back silent (Firefox/Safari
   // never deliver it, Chrome only with the picker's box ticked): one hint.
   const onToggleScreenShare = () =>
@@ -1786,6 +1798,23 @@
                     >
                   </li>
                 {/each}
+
+                <li class="mt-1 menu-title text-xs">{m.groups_call_camera_quality()}</li>
+                {#each CAMERA_QUALITY_KEYS as q (q)}
+                  <li>
+                    <button
+                      class="text-sm"
+                      class:menu-active={q === lk.cameraQuality}
+                      onclick={() => pickCameraQuality(q)}
+                      data-testid="group-call-camera-quality-{q}"
+                    >
+                      {CAMERA_QUALITY_LABELS[q]()}
+                    </button>
+                  </li>
+                {/each}
+                <li class="menu-title text-xs whitespace-normal">
+                  {m.groups_call_camera_quality_hint()}
+                </li>
 
                 {#if backgroundSupported}
                   <li class="mt-1 menu-title text-xs">{m.groups_call_background()}</li>
