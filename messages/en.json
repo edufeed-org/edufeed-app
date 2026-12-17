@@ -4967,5 +4967,6 @@
   "settings_notification_sound_file_hint": "A short audio file up to 300 KB. It stays on this device.",
   "settings_notification_sound_file_type": "This is not an audio file.",
   "settings_notification_sound_file_size": "The file is larger than 300 KB.",
-  "settings_notification_sound_file_storage": "The file could not be saved."
+  "settings_notification_sound_file_storage": "The file could not be saved.",
+  "festive_hide": "Hide Christmas decoration"
 }

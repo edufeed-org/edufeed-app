@@ -255,6 +255,8 @@ const defaultConfig = {
     /** @type {string[]} */
     relays: []
   },
+  // Christmas decoration (FESTIVE_ENABLED)
+  festive: { enabled: false },
   // Concord private channels
   concord: {
     enabled: false,
@@ -497,6 +499,7 @@ export function initializeConfig(runtimeConfig) {
       ...defaultConfig.searchCoordinator,
       ...runtimeConfig.searchCoordinator
     },
+    festive: { ...defaultConfig.festive, ...runtimeConfig.festive },
     concord: {
       ...defaultConfig.concord,
       ...runtimeConfig.concord
@@ -666,6 +669,9 @@ export const runtimeConfig = {
   },
   get searchCoordinator() {
     return config.searchCoordinator;
+  },
+  get festive() {
+    return config.festive;
   },
   get concord() {
     return config.concord;

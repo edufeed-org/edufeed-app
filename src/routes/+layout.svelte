@@ -15,6 +15,7 @@
   import RenderErrorCard from '$lib/components/shared/RenderErrorCard.svelte';
   import ImageWithFallback from '$lib/components/shared/ImageWithFallback.svelte';
   import { lazyComponent } from '$lib/helpers/lazy-component.svelte.js';
+  import { isFestiveSeason } from '$lib/helpers/festive.js';
   import { getGroupCallState } from '$lib/groups/group-call.svelte.js';
   import DashboardNavSidebar from '$lib/components/dashboard/DashboardNavSidebar.svelte';
   import DashboardBottomTabBar from '$lib/components/dashboard/DashboardBottomTabBar.svelte';
@@ -78,6 +79,11 @@
   );
   const lazyTermiAssistant = lazyComponent(
     () => import('$lib/components/assistant/TermiAssistant.svelte')
+  );
+  // Christmas decoration on the landing page and the dashboard only — never
+  // over a chat, a call or a form. Loaded in season, on those pages.
+  const lazyFestiveLayer = lazyComponent(
+    () => import('$lib/components/shared/FestiveLayer.svelte')
   );
   // A running call outlives the channel view (the call store owns the
   // connection); while no call stage is on screen the dock shows it. Only
@@ -198,6 +204,13 @@
       }
       return false;
     })()
+  );
+
+  const festive = $derived(
+    !!runtimeConfig.festive?.enabled &&
+      isFestiveSeason() &&
+      !hasOwnBottomUI &&
+      ($page.url.pathname === '/' || isDashboardActive)
   );
 
   // Phone dock: one bar everywhere (also inside communities since PR 2 of the
@@ -613,6 +626,12 @@
         ? 'pb-[calc(5.75rem+env(safe-area-inset-bottom))] lg:pb-0'
         : ''}"
     >
+      {#if festive}
+        {@const FestiveLayer = lazyFestiveLayer.Component}
+        {#if FestiveLayer}
+          <FestiveLayer />
+        {/if}
+      {/if}
       {#if curatedReady}
         <!-- Route-level error boundary: a page that throws during render
              (e.g. malformed network events) degrades to an inline error card

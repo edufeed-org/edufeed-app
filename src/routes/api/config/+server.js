@@ -542,6 +542,9 @@ export function GET() {
       relays: parseArray(env.SEARCH_COORDINATOR_RELAYS, ['wss://relay.edufeed.org'])
     },
 
+    // Christmas decoration on the landing page and dashboard (1 Dec to 6 Jan).
+    festive: { enabled: parseBool(env.FESTIVE_ENABLED, false) },
+
     // Concord E2E-encrypted private channels (Beta). Dedicated relay set —
     // NEVER unioned with outbox/category relays.
     concord: {
