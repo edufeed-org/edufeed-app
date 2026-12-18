@@ -666,6 +666,11 @@ describe('CallLanding', () => {
   describe('not_yet countdown button', () => {
     beforeEach(() => {
       vi.useFakeTimers();
+      // Fake timers start at the real time, milliseconds included, while the
+      // tests compute the meeting start from the whole second and the
+      // countdown ticks on the wall-clock second. Started late in a second,
+      // the display was one second further than expected (~1 run in 10).
+      vi.setSystemTime(Math.floor(Date.now() / 1000) * 1000);
     });
     afterEach(() => {
       vi.useRealTimers();

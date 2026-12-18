@@ -45,6 +45,11 @@ export default defineConfig({
     environment: 'jsdom',
     globals: true,
     setupFiles: ['./vitest.setup.js'],
+    // The app's users (and the dates in many fixtures) are in Germany; without
+    // a fixed zone, tests that format local times pass on a German machine and
+    // fail in CI, which runs in UTC. Tests that need another zone set
+    // process.env.TZ themselves and restore it.
+    env: { TZ: 'Europe/Berlin' },
     hookTimeout: 30000,
     // SvelteKit's vite plugin puts 'browser' ahead of 'node'/'require' in the
     // client resolve.conditions list, and vitest's node-environment tests
