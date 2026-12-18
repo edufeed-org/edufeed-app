@@ -5,7 +5,8 @@ import {
   groupNameOf,
   resolveGroupAdded,
   resolveChannelMention,
-  resolveChannelHref
+  resolveChannelHref,
+  channelRelayOf
 } from '$lib/groups/group-added.js';
 import { nip19 } from 'nostr-tools';
 import { getNotificationType, getNotificationUrl } from '$lib/helpers/inbox.js';
@@ -267,5 +268,28 @@ describe('which community a group belongs to (a kind 10222 is self-declared)', (
     });
     expect(r.communityPubkey).toBe(OWNER);
     expect(r.href).toBe(`/c/${nip19.npubEncode(OWNER)}?view=channels&channel=chan`);
+  });
+});
+
+describe('channelRelayOf: where a kind-9 mention lives', () => {
+  it('keeps the deployment groups relay when the message was seen there (any path)', () => {
+    expect(channelRelayOf(['wss://groups.edufeed.org/c/eb56'], ['wss://groups.edufeed.org'])).toBe(
+      'wss://groups.edufeed.org'
+    );
+  });
+
+  it('uses the relay the message was seen on for a foreign group', () => {
+    expect(channelRelayOf(['wss://spatia-arcana.com/'], ['wss://groups.edufeed.org'])).toBe(
+      'wss://spatia-arcana.com/'
+    );
+  });
+
+  it('still links when the deployment has no groups relay', () => {
+    expect(channelRelayOf(['wss://spatia-arcana.com/'], [])).toBe('wss://spatia-arcana.com/');
+  });
+
+  it('falls back to the groups relay when nothing was seen', () => {
+    expect(channelRelayOf([], ['wss://groups.edufeed.org'])).toBe('wss://groups.edufeed.org');
+    expect(channelRelayOf([], [])).toBeNull();
   });
 });
