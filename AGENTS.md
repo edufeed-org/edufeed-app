@@ -573,7 +573,7 @@ How a change is verified before anyone is told it is done:
 - **Every UI state.** Screenshot default, hover, focus, selected/active and at least one unusual data shape (URL instead of text, a wrapping label, a missing field) — global CSS overrides hide regressions in non-default states.
 - **Nostr against a live relay.** Run anything that queries or publishes before saying it works, and read published events back (`docs/decisions/0002-relay-ok-is-not-proof-of-storage.md`). Use `nak` for ad-hoc work (`nak req -k <kind> … </dev/null`: without stdin redirected it waits for input and prints nothing).
 - **Test identities are recorded and removed.** Record every key, community or group created for a test before publishing anything, and delete what was created when done (kind 5, kind 9008 for groups, checked on the relay).
-- **Full suite before a push.** Run the full `pnpm test` (not only the related tests) and read the totals; report failures that already exist on `main` as such, with the commit that caused them.
+- **Related tests locally, the full suite in CI.** Run the tests that cover the change before pushing; the pre-push hook type-checks once. CI (`ci/test.Dockerfile`) runs check, lint and the full suite on every push to `main` and `pr/**`, and no image is built for a red commit. Do not merge a PR whose CI run failed; report failures that already exist on `main` as such, with the commit that caused them.
 - **Subagents' claims are re-run.** A delegated "tests pass" or "check is clean" counts only after the same command was run again by whoever reports it.
 
 ## Design Principles
