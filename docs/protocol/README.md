@@ -15,13 +15,15 @@ What edufeed-app sends and expects on Nostr, beyond the merged NIPs.
 ## Checking against upstream
 
 The registry `src/lib/protocol/kinds.js` and its test compare our kinds with
-a snapshot of the upstream kind tables (`src/lib/protocol/upstream-kinds.json`).
-To refresh the snapshot, pull clones of
-[registry-of-kinds](https://github.com/nostr-protocol/registry-of-kinds) and
-[nips](https://github.com/nostr-protocol/nips), then run:
+a snapshot of [registry-of-kinds](https://github.com/nostr-protocol/registry-of-kinds)
+(`src/lib/protocol/upstream-kinds.json`), the list upstream points to. The
+NIPs README had a kind table of its own until December 2026; the script
+still reads one when a nips checkout is given and has it, and says so when
+it does not. To refresh the snapshot, pull a clone of registry-of-kinds and
+run:
 
 ```sh
-node scripts/update-upstream-kinds.mjs <registry-of-kinds dir> <nips dir>
+node scripts/update-upstream-kinds.mjs <registry-of-kinds dir> [<nips dir>]
 pnpm exec vitest run src/lib/__tests__/protocol-kinds.test.js
 ```
 

@@ -93,7 +93,7 @@ where the app knowingly differs from a spec is in `deviations.md`.
 | 39089 | Starter pack | NIP-51 |  |
 | 39701 | Web bookmark | NIP-B0 |  |
 
-## Named in the upstream kind tables, defined outside the NIPs repo (7)
+## Named in the upstream kind registry, defined outside the NIPs repo (7)
 
 | Kind | Name | Spec | Notes |
 | --- | --- | --- | --- |
