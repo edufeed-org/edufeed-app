@@ -1,1 +1,23 @@
-pnpm run check
+# Type check before a push, once per push.
+#
+# `origin` has three push URLs (nostr, Forgejo, GitHub) and git runs this
+# hook once per URL. The first run checks and records a pass under the
+# pushed local refs (git passes them on stdin); the runs for the other URLs
+# reuse it. A failure is not recorded: every URL checks again and fails
+# again, so a failing check stops the push to all three. Lint and the full
+# test suite run in CI (.forgejo/workflows/docker-build.yml).
+
+refs=$(cat)
+[ -z "$refs" ] && exit 0 # nothing to push (e.g. up to date)
+
+dir="$(git rev-parse --git-dir)/pre-push-check"
+mkdir -p "$dir"
+# Local ref, local sha, remote ref only: the fourth field (what the remote
+# has now) differs between URLs whose mirrors are out of sync.
+key=$(printf '%s\n' "$refs" | awk '{print $1, $2, $3}' | git hash-object --stdin)
+result="$dir/$key"
+
+[ -f "$result" ] && exit 0
+
+find "$dir" -type f -mmin +60 -delete 2>/dev/null
+pnpm run check && touch "$result"
