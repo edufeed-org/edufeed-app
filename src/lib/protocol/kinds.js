@@ -246,7 +246,12 @@ export const KINDS = [
   },
   { kind: 30041, name: 'Publication content', spec: 'NKBIP-01', status: 'registered' },
   { kind: 30078, name: 'Application-specific data', spec: 'NIP-78', status: 'nip' },
-  { kind: 30142, name: 'Educational resource (AMB)', spec: 'AMB on Nostr', status: 'draft' },
+  {
+    kind: 30142,
+    name: 'Educational resource (AMB)',
+    spec: 'NIP-AMB (edufeed/nips, AMB.md)',
+    status: 'draft'
+  },
   {
     kind: 30146,
     name: 'Learning module',
@@ -322,10 +327,20 @@ export const KINDS = [
   {
     kind: 39737,
     name: 'SKOS concept scheme',
-    spec: 'NIP-VOCAB draft',
+    spec: 'NIP-VOCAB (edufeed/nips, VOCAB.md)',
     status: 'draft',
     note: 'published from the edufeed/vocabs repo'
   },
-  { kind: 39738, name: 'SKOS concept', spec: 'NIP-VOCAB draft', status: 'draft' },
-  { kind: 39739, name: 'SKOS collection', spec: 'NIP-VOCAB draft', status: 'draft' }
+  {
+    kind: 39738,
+    name: 'SKOS concept',
+    spec: 'NIP-VOCAB (edufeed/nips, VOCAB.md)',
+    status: 'draft'
+  },
+  {
+    kind: 39739,
+    name: 'SKOS collection',
+    spec: 'NIP-VOCAB (edufeed/nips, VOCAB.md)',
+    status: 'draft'
+  }
 ];

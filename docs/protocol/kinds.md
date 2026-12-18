@@ -119,16 +119,16 @@ where the app knowingly differs from a spec is in `deviations.md`.
 | 20444 | Pomegranate operator registration | Pomegranate |  |
 | 20445 | Pomegranate account registration | Pomegranate |  |
 | 24450 | Webxdc realtime message | Armada webxdc wire format |  |
-| 30142 | Educational resource (AMB) | AMB on Nostr |  |
+| 30142 | Educational resource (AMB) | NIP-AMB (edufeed/nips, AMB.md) |  |
 | 30168 | Form template | NIP-101 draft (Formstr) | responses are kind 1069 |
 | 30175 | Agent persona | NIP-AP (Buzz) |  |
 | 30177 | Agent ownership record | NIP-AP (Buzz) |  |
 | 30222 | Targeted publication | Communikey | legacy: read only |
 | 30301 | Kanban board | NIP-100 draft |  |
 | 30302 | Kanban card | NIP-100 draft |  |
-| 39737 | SKOS concept scheme | NIP-VOCAB draft | published from the edufeed/vocabs repo |
-| 39738 | SKOS concept | NIP-VOCAB draft |  |
-| 39739 | SKOS collection | NIP-VOCAB draft |  |
+| 39737 | SKOS concept scheme | NIP-VOCAB (edufeed/nips, VOCAB.md) | published from the edufeed/vocabs repo |
+| 39738 | SKOS concept | NIP-VOCAB (edufeed/nips, VOCAB.md) |  |
+| 39739 | SKOS collection | NIP-VOCAB (edufeed/nips, VOCAB.md) |  |
 
 ## Defined only by this app (6)
 
