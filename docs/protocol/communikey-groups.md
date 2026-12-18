@@ -9,7 +9,7 @@ open for external review.
 
 It extends the Communikey community specification (kind `10222`). A
 step-by-step implementer's walkthrough of the read and write paths is the
-companion article "Sharing and reading community content in edufeed".
+companion article "Sharing and reading community content in edufeed" (not published yet).
 
 Relays differ in whether a `remove-user` (kind `9001`) clears the departed
 member's `kind:39001` entry or retains a stale one; clients MUST NOT assume
@@ -214,6 +214,7 @@ Enforcement is layered:
    renders when the sharer satisfies the section's `access` rule, whether or
    not the original author does. The referenced event is displayed
    attributed to its author, with the sharer shown alongside.
+
 2. **Relay enforcement (optional):** a community relay MAY enforce the same rule
    at write time by resolving the `membership` pointer and checking `39002`/
    `39001` on the group relay. Client behavior is identical either way.

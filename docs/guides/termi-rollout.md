@@ -66,9 +66,9 @@ TERMI_FEEDBACK_NPUB=npub1fzkl32v4ppc5njapp6rvg80u0rl30tq2q27nszrxhk59en8m7vksvtm
 ```
 
 That is the "edufeed Support" account. Its profile, relay list and DM relay
-list (kind 10050 → `wss://dm.edufeed.org`) are published. The key is on laoc's
-machine (`~/.config/edufeed-support/key`); back it up before rollout — without
-it nobody can read the feedback.
+list (kind 10050 → `wss://dm.edufeed.org`) are published. Its key is kept
+outside the repo by the project owner; back it up before rollout — without it
+nobody can read the feedback.
 
 Optional, each its own decision:
 

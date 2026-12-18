@@ -61,7 +61,7 @@ export function livekitTokenUrl(relayUrl, groupId) {
 
 /**
  * The host moderation endpoint (edufeed extension, see
- * docs/nips/nip29-call-passes.md § "Host and co-host").
+ * docs/protocol/nip29-call-passes.md § "Host and co-host").
  * @param {string} relayUrl @param {string} groupId
  */
 export function livekitModerateUrl(relayUrl, groupId) {

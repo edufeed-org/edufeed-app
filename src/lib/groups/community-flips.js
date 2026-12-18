@@ -1,5 +1,5 @@
 //
-// Type transitions per docs/nips/communikey-groups.md: open ↔ moderated as
+// Type transitions per docs/protocol/communikey-groups.md: open ↔ moderated as
 // surgical tag edits on the live 10222 (closed never transitions). Flip to
 // moderated also sunsets legacy per-section ACL (the spec's MUST-NOT-write
 // tags) so mixed legacy+roster state cannot exist.

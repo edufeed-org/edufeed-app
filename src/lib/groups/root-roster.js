@@ -2,7 +2,7 @@
 //
 // Pure projection of the batched roster records (channel-rosters.svelte.js)
 // onto ONE root group — the community's membership engine per
-// docs/nips/communikey-groups.md. Admins (39001) are unioned into members:
+// docs/protocol/communikey-groups.md. Admins (39001) are unioned into members:
 // NIP-29 counts users with privileged roles as members, and some relays
 // return 39001 without a 39002.
 import {

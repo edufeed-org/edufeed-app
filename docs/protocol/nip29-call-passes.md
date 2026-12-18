@@ -1,6 +1,6 @@
 # NIP-29 AV extension: call passes
 
-`draft` `optional` — implemented by the edufeed pyramid fork; proposed upstream.
+`draft` `optional` — implemented by the edufeed pyramid fork; not yet proposed upstream.
 
 A member of a NIP-29 group with live audio/video (a `livekit` tag on its
 kind 39000) can issue a **call pass**: a secret code that lets its holder

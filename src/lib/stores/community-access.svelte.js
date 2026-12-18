@@ -3,7 +3,7 @@
 // ONE access checker for community sections, behind the exact
 // ProfileListAccess interface every existing consumer already speaks
 // (layout context 'profileAccess'). Backend chosen per call from the
-// community type (docs/nips/communikey-groups.md):
+// community type (docs/protocol/communikey-groups.md):
 //   moderated → NIP-29 root-group roster + access tiers
 //   open / legacy-gated → the kind-30000 profile-list hook, unchanged
 // Both wrapped hooks no-op internally when their trigger tags are absent,

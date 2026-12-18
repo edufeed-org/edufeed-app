@@ -199,7 +199,7 @@ dock are loaded lazily so `livekit-client` never enters a route's static graph.
 ## Guest links (call passes)
 
 A member of a live AV channel can mint a **call pass** (kind 9025,
-`docs/nips/nip29-call-passes.md`) and hand out `/call/<group pointer>#<code>`
+`docs/protocol/nip29-call-passes.md`) and hand out `/call/<group pointer>#<code>`
 (`src/lib/groups/call-passes.js`). The code lives in the URL fragment, never
 a query param, so it never reaches a server log or `Referer` header. Only a
 member can create (`createCallLink`) or revoke one — author via NIP-09 kind
@@ -220,7 +220,7 @@ which guests never see.
 **Host and co-host.** The relay decides who hosts a call (the meeting's
 author, else whoever opened the room; co-hosts from the meeting's `p`-tag
 roles or promoted in the call — "Host and co-host" in
-`docs/nips/nip29-call-passes.md`) and writes it into participant metadata.
+`docs/protocol/nip29-call-passes.md`) and writes it into participant metadata.
 `participantCallRole()` (`livekit.js`) reads it the way `isGuestParticipant`
 does; the stage shows "Host"/"Co-Host" badges on tiles and rows and the
 viewer's own role in the header. Host actions (mute, stop camera, stop
@@ -244,7 +244,7 @@ A host or co-host of a channel call can split the people in the call into
 Nothing of it survives the call:
 
 1. **Rooms are ephemeral, hidden AV sub-groups on the channel's relay**
-   (`docs/nips/nip29-ephemeral-groups.md`, relay side pyramid
+   (`docs/protocol/nip29-ephemeral-groups.md`, relay side pyramid
    `edufeed-v1.12`). For every room the host publishes a 9007 + 9002
    (`createBreakoutRoom`, `breakout-relay.js`) with `breakoutRoomMetadata()`:
    name `Breakout N · <channel>`, `public` (so every participant can read
@@ -358,7 +358,7 @@ members:[identity…]}], until?}` (`parseBreakoutPayload`), believed only
    `countdown` only moves the deadline display. The sender's own copy is
    rendered at once and the relay's echo deduped by id.
 
-10. **Guests (call-pass seats)** — `docs/nips/nip29-ephemeral-groups.md`
+10. **Guests (call-pass seats)** — `docs/protocol/nip29-ephemeral-groups.md`
     "Guests in ephemeral children", relay side pyramid `edufeed-v1.13`: a
     pass issued for the channel is honoured on a token request for any of
     its ephemeral children (judged against the parent — window, scope,
@@ -411,7 +411,7 @@ creates a standalone ephemeral group on the deployment's groups relay
 (`getGroupsRelays()[0]`): a 9007 with a bare `["ephemeral"]` tag, then the
 metadata (`hidden`, `closed`, `livekit`, an `until` 12 hours ahead). The
 relay ends that room by itself, 10 minutes after the last person left (see
-"Without a parent" in `docs/nips/nip29-ephemeral-groups.md`), so nothing is
+"Without a parent" in `docs/protocol/nip29-ephemeral-groups.md`), so nothing is
 left behind. It then mints a call pass and, once the caller is in the call,
 sends the `/call/<pointer>#<code>` link as an ordinary NIP-17 message.
 
@@ -479,7 +479,7 @@ meeting on that path as defense in depth). On a reschedule it also:
   new 9025 with the **same code** (read from the old pass's self-encrypted
   content) and the new window, then revokes the old one — the URL in
   everyone's hands stays valid (see "Meeting passes" in
-  `docs/nips/nip29-call-passes.md`);
+  `docs/protocol/nip29-call-passes.md`);
 - posts a "Termin verschoben" notice into the channel as an ordinary kind-9
   message (`buildGroupMessageTemplate`), old → new time;
 - DMs every invited pubkey the same notice (`notifyMeetingChange`; newly
@@ -493,7 +493,7 @@ coordinate) and stamps `SEQUENCE`/`LAST-MODIFIED` from the event's
 entry on re-import instead of adding a second one.
 
 A guest link, when the organiser turns it on, is a meeting pass — see
-"Meeting passes" in `docs/nips/nip29-call-passes.md` — minted via
+"Meeting passes" in `docs/protocol/nip29-call-passes.md` — minted via
 `createMeetingLink` (`call-passes.js`). The relay only mints passes for AV
 groups, and a community's General channel (its root group) starts without
 the `livekit` tag: the dialog still offers the toggle to an admin who may
@@ -516,7 +516,7 @@ The community calendar reads these events too: `channelCalendarsLoader`
 (`src/lib/loaders/calendar.js`) opens one `#h` REQ per channel (not one per
 relay), so a relay closing the REQ for a channel the user can't read never
 hides another channel's meetings; see "Channel calendars" in
-`docs/nips/communikey-groups.md`.
+`docs/protocol/communikey-groups.md`.
 
 Channel meetings are deliberately invisible everywhere a generic NIP-52
 event would otherwise show up: `isChannelMeeting` /

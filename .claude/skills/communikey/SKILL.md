@@ -25,7 +25,7 @@ A standard for creating, managing, and publishing to communities on Nostr using 
 
 Kind 30382 (the original "community relationship" event) is retired: the app migrated to the kind 30000 follow set in commit 71283dba and neither writes nor reads 30382.
 
-Community **type** is derived from the 10222, never declared: `["concord", id, relay]` → closed, `["membership", groupId, relay]` → moderated (NIP-29 root group roster), neither → open. Normative spec: `docs/nips/communikey-groups.md`; implementer walkthrough: `docs/wiki-drafts/community-content-sharing.md`.
+Community **type** is derived from the 10222, never declared: `["concord", id, relay]` → closed, `["membership", groupId, relay]` → moderated (NIP-29 root group roster), neither → open. Normative spec: `docs/protocol/communikey-groups.md`. Every kind with its spec and status: `src/lib/protocol/kinds.js`.
 
 ---
 
@@ -52,7 +52,7 @@ A community is created when a keypair publishes a kind 10222 event. The pubkey b
 
     ["content", "Article"],
     ["k", "30023"],
-    ["a", "30009:<pubkey>:writer"],
+    ["access", "role", "publisher"],
 
     ["location", "<location>"],
     ["g", "<geohash>"],
@@ -66,7 +66,7 @@ A community is created when a keypair publishes a kind 10222 event. The pubkey b
 
 | Tag | Purpose |
 |-----|---------|
-| `r` | Relay URLs (first is main relay) |
+| `r` | Relay URLs (first is main relay); `["r", url, "enforced"]` marks a relay that stores only allowed authors' content, always written to when publishing into the community |
 | `blossom` | Blossom server URLs |
 | `mint` | Cashu mint URL |
 | `content` | Content type section name |
@@ -74,7 +74,8 @@ A community is created when a keypair publishes a kind 10222 event. The pubkey b
 | `strict` | `["strict", "content"]` — content sections are exhaustive (see below) |
 | `fee` | `[kind, amount, "sat"]` admission fee |
 | `exclusive` | `"true"` if content ONLY for this community |
-| `a` | Badge requirement `30009:<pubkey>:<badge-id>` |
+| `access` | Who may publish in the section (moderated communities, see Publishing Permissions) |
+| `a` | **Legacy:** badge `30009:…` or profile list `30000:…` requirement, read only |
 | `location` | Community location |
 | `g` | Geohash |
 | `description` | Override profile description |
@@ -172,9 +173,9 @@ Targets existing content at one or more communities (max 12).
 
 ---
 
-## Exclusive Content (h-tag)
+## Content in a Community (h-tag)
 
-For content types marked `exclusive: true` (chat, forum), use direct `h` tag instead of targeted publication:
+All new content targets a community with an `h` tag carrying the community pubkey, directly on the content event; one `h` tag per community. Kind 9 (chat) and 11 (forum) are exclusive: exactly one community. Sharing someone else's event into a community is a NIP-18 repost (kind 6/16) with the `h` tags, never a kind 30222.
 
 ```json
 {
@@ -249,20 +250,15 @@ Gating is WRITE gating enforced by the reader: relays accept anything, clients d
 
 ---
 
-## Best Practices
+## Removing Content from a Community
 
-1. **Publish membership to user's write relays** (NIP-65) for sovereignty
-2. **Cache community metadata** (kind 10222) to reduce queries
-3. **Verify targeted publications exist on community's main relay**
-4. **Check for deletion events** when processing relationships
-5. **Use reactive queries** that update when membership changes
+Nobody can delete another person's event (NIP-09 is author-only). A community moderator publishes a NIP-32 label instead: kind 1985, `["L", "communikey.moderation"]`, naming the item; readers hide the item when the label comes from someone with authority over the community. The label is undoable (delete the label). Code: `src/lib/groups/content-removal.js`.
 
 ---
 
-## Community Identifier Format
+## Best Practices
 
-```
-ncommunity://<pubkey>?relay=<url-encoded-relay>
-```
-
-Follows same pattern as `nprofile` but for communities.
+1. **Publish the follow set to the user's write relays** (NIP-65)
+2. **Never create the follow set from a local miss**: only after the relays confirmed it is absent
+3. **Cache community metadata** (kind 10222) to reduce queries
+4. **Gate on read, per section**, against the current roster; never restrict the query by author

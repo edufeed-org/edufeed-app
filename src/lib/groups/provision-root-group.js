@@ -1,5 +1,5 @@
 // Mints the NIP-29 ROOT group for a moderated community — the group whose
-// roster/roles ARE the membership (docs/nips/communikey-groups.md). Runs with
+// roster/roles ARE the membership (docs/protocol/communikey-groups.md). Runs with
 // the HUMAN creator's signer, and BEFORE any account switch in the creation
 // flow (same constraint as Concord founding: src/lib/concord/founding.js).
 //

@@ -7,7 +7,7 @@
 // NIP-29 has exactly one place to record a role: the group's kind 39001, the
 // list the spec calls "admins" in a broad sense. So `publisher` — the role
 // that grants nothing but the right to publish into a role-gated content
-// section (docs/nips/communikey-groups.md `access`) — lands in 39001 next to
+// section (docs/protocol/communikey-groups.md `access`) — lands in 39001 next to
 // the actual moderators. Everything here exists to keep those apart: on the
 // wire they share a list, in the UI and in permission checks they must not.
 //

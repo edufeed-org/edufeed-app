@@ -65,7 +65,7 @@ function metadataTags(meta) {
   // meaningful when both groups live on the same relay (the tag is
   // relay-scoped) — callers are responsible for that check.
   if (meta.parent) tags.push(['parent', meta.parent]);
-  // NIP-29 extension "ephemeral groups" (docs/nips/nip29-ephemeral-groups.md):
+  // NIP-29 extension "ephemeral groups" (docs/protocol/nip29-ephemeral-groups.md):
   // a short-lived child of `ephemeral` (the parent group id) whose end of
   // life the RELAY owns — deleted when its LiveKit room finishes, never
   // starts, passes `until` (+ 5 min grace) or loses its parent. The relay

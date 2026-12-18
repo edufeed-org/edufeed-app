@@ -10,7 +10,7 @@
 // a room is created with, the `edufeed.call.breakout` wire format and the
 // deadline math.
 //
-// The marker (docs/nips/nip29-ephemeral-groups.md): a room's 39000 carries
+// The marker (docs/protocol/nip29-ephemeral-groups.md): a room's 39000 carries
 // `["ephemeral", <parent id>]` and, with a deadline, `["until", <unix>]` —
 // the relay stores both, restates them on the regenerated 39000, deletes the
 // group itself when its call is over and lets the parent's call host / co-

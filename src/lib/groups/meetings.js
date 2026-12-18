@@ -6,7 +6,7 @@
 // docs/superpowers/sdd/2026-10-02-scheduled-meetings/global-constraints.md).
 // A guest link is a call pass (kind 9025, no `scope: 'call'`) linked to the
 // meeting via an `["a", "<coordinate>", relay]` tag — see
-// `src/lib/groups/call-passes.js` and `docs/nips/nip29-call-passes.md`.
+// `src/lib/groups/call-passes.js` and `docs/protocol/nip29-call-passes.md`.
 //
 // Plain module (no runes) — called from modal/card components and tested in
 // node.

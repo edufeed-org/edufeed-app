@@ -2,7 +2,7 @@
 //
 // Call chat messages are LiveKit data messages (reliable, topic
 // `edufeed.call.chat`, see livekit-connection.svelte.js and
-// docs/nips/nip29-call-passes.md "In-call chat"). This module is the one
+// docs/protocol/nip29-call-passes.md "In-call chat"). This module is the one
 // place that says what a payload may carry: `livekit-connection` only
 // moves bytes, the panel only renders what `parseCallChatPayload` kept.
 //

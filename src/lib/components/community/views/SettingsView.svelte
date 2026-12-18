@@ -29,7 +29,7 @@
   import RemovedContentPane from '$lib/components/community/settings/RemovedContentPane.svelte';
   import { windowSectionKeys } from '$lib/concord/publisher-window.js';
   // Community-type flips (open <-> moderated; closed never transitions) — see
-  // docs/nips/communikey-groups.md and src/lib/groups/community-flips.js.
+  // docs/protocol/communikey-groups.md and src/lib/groups/community-flips.js.
   import { deriveCommunityType, parseMembershipPointer } from '$lib/groups/community-membership.js';
   import {
     parseConcordPointer,
@@ -661,7 +661,7 @@
         {/if}
 
         <!-- Moderation: content removed from the community (spec:
-             docs/nips/communikey-groups.md "Removing content"). Owner and
+             docs/protocol/communikey-groups.md "Removing content"). Owner and
              moderation-role holders; each restores what they removed. -->
         {#if communityModeration?.canModerate}
           <h2 class="mt-8 mb-3 text-xs font-bold tracking-wider text-base-content/50 uppercase">
@@ -675,7 +675,7 @@
         {/if}
 
         <!-- Publisher window (Schaufenster) — owner-only, only when a
-          private area is linked (spec: docs/nips/communikey-groups.md
+          private area is linked (spec: docs/protocol/communikey-groups.md
           "Publisher window"). -->
         {#if isOwner && concordArea.enabled && concordArea.pointer && communityType === 'closed'}
           <!-- Closed only: on "Offen mit privatem Bereich" everyone can

@@ -1,5 +1,5 @@
 // Publisher window (Schaufenster) — reactive state + actions.
-// Spec: docs/nips/communikey-groups.md "Publisher window"; pure logic in
+// Spec: docs/protocol/communikey-groups.md "Publisher window"; pure logic in
 // publisher-window.js. Consent is load-bearing: the public list only ever
 // contains members whose own kind-3320 acceptance is present in the area's
 // guestbook. Call hooks during component init (they use $effect via

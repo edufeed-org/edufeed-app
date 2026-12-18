@@ -1,10 +1,10 @@
 // Quick call: a room for one ad-hoc call, started from a direct message.
 //
-// The room is a standalone ephemeral group (docs/nips/nip29-ephemeral-groups.md,
+// The room is a standalone ephemeral group (docs/protocol/nip29-ephemeral-groups.md,
 // "Without a parent"): the RELAY ends it — when its call is over, when the
 // call never started, or with the relay's own deadline — so nothing is left
 // behind when a browser disappears. It is unlisted (`hidden`) and closed, and
-// the other person gets in with a call pass (docs/nips/nip29-call-passes.md)
+// the other person gets in with a call pass (docs/protocol/nip29-call-passes.md)
 // that travels in the link: no seat on the roster, no account on the relay.
 import { pool } from '$lib/stores/nostr-infrastructure.svelte';
 import { hasNip44 } from '$lib/helpers/nip44.js';

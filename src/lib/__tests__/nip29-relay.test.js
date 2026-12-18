@@ -306,7 +306,7 @@ describe('nip29-relay', () => {
     sub.close();
   });
 
-  describe('ephemeral groups extension (docs/nips/nip29-ephemeral-groups.md)', () => {
+  describe('ephemeral groups extension (docs/protocol/nip29-ephemeral-groups.md)', () => {
     it('stores ephemeral + until, restates them on the 39000 and answers the #ephemeral read', async () => {
       const ws = await connect();
       const sk = generateSecretKey();

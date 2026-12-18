@@ -8,7 +8,7 @@
 // seconds) and moves its live call there without the lobby, mic and camera
 // as they were (group-call.svelte.js `switchGroupCall`).
 //
-// The rooms are EPHEMERAL GROUPS (docs/nips/nip29-ephemeral-groups.md): the
+// The rooms are EPHEMERAL GROUPS (docs/protocol/nip29-ephemeral-groups.md): the
 // relay owns their end of life — it deletes a room when its LiveKit room
 // finishes, never starts, passes `until`, or loses its parent — and lets the
 // parent's current call host and co-hosts moderate them. The client still
@@ -56,7 +56,7 @@
 // naming the sender plus a local system line in the room's call chat; a
 // countdown only moves the deadline display.
 //
-// Guests (call-pass seats, docs/nips/nip29-ephemeral-groups.md "Guests in
+// Guests (call-pass seats, docs/protocol/nip29-ephemeral-groups.md "Guests in
 // ephemeral children"): assigned BY MESSAGE ONLY — never a put-user, a pass
 // is a seat, not membership. The relay honours the parent's pass in its
 // ephemeral children, so a guest's client switches with the same `code`
@@ -398,7 +398,7 @@ function holdsHostSeat() {
 /**
  * Whether OUR seat is a guest seat. The relay decides, not the link: a
  * member who opened a guest link gets a member token (the code is ignored
- * for members, docs/nips/nip29-call-passes.md) and only a guest token
+ * for members, docs/protocol/nip29-call-passes.md) and only a guest token
  * carries `{"guest":true}` in the participant metadata — so while a seat
  * is up, its metadata is the answer, whatever code the call was joined
  * with. Only while no Room is up (the token in flight, a room the relay
@@ -1667,7 +1667,7 @@ if (typeof window !== 'undefined') {
     });
 
     // A seat in the main room follows the channel's ephemeral rooms on the
-    // relay itself (`#ephemeral`, docs/nips/nip29-ephemeral-groups.md
+    // relay itself (`#ephemeral`, docs/protocol/nip29-ephemeral-groups.md
     // "Reading"): the host's data message can be lost — measured live: a
     // LiveKit signal resume at the moment the session started swallowed the
     // assignment, and the seat never heard of the rooms — while the relay's
