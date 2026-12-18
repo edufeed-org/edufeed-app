@@ -5,7 +5,7 @@
   import { deriveCommunityType } from '$lib/groups/community-membership.js';
   import { useRootRoster } from '$lib/groups/root-roster.svelte.js';
   // Concord submodules imported DIRECTLY (never the barrel) — the convention
-  // every Concord call site follows (see CLAUDE.md's Concord section).
+  // every Concord call site follows (see AGENTS.md's Concord section).
   import { useConcordCommunity } from '$lib/concord/community.svelte.js';
   import { useObservable } from '$lib/concord/bridge.svelte.js';
   import { parseConcordPointer } from '$lib/concord/pointer.js';

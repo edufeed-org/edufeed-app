@@ -27,7 +27,7 @@
 
   Imports getConcordClient/useObservable DIRECTLY from their submodules (not
   the $lib/concord barrel) — the convention every Concord component follows
-  (see CLAUDE.md's Concord section and index.js's header comment): the barrel
+  (see AGENTS.md's Concord section and index.js's header comment): the barrel
   is reserved for non-component/dynamic-import call sites, and deliberately
   does not re-export storage.js (which statically imports
   applesauce-core-concord) to stay SSR-clean.

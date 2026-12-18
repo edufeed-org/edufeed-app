@@ -3,7 +3,7 @@
 
   Imports getConcordClient/getConcordState DIRECTLY from client.svelte.js,
   not the $lib/concord barrel — the convention every Concord component
-  follows (see CLAUDE.md's Concord section and index.js's header comment):
+  follows (see AGENTS.md's Concord section and index.js's header comment):
   the barrel is reserved for non-component/dynamic-import call sites and
   deliberately never re-exports storage.js (a static applesauce-core-concord
   import), to stay SSR-clean. This route has ssr=false, but the import graph

@@ -18,7 +18,7 @@ function toHex(bytes) {
 /**
  * Encrypt with the platform's own AES-256-GCM (the same primitive
  * `decryptBlob` uses) to produce a self-consistent round-trip test vector —
- * this is what CLAUDE.md/the task calls for when no external reference
+ * this is what AGENTS.md/the task calls for when no external reference
  * ciphertext is available: verify our decrypt against our own encrypt using
  * the identical Web Crypto primitive, not a guessed byte layout.
  * @param {Uint8Array} plaintext

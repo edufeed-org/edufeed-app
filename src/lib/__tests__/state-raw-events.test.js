@@ -4,7 +4,7 @@
 // applesauce's helpers use to memoize on the event (`state_descriptors_fixed`
 // → the whole route dies behind "Diese Seite hat einen Fehler"). Events are
 // replaced whole, never mutated in place, so `$state.raw` is always right.
-// See CLAUDE.md "$state.raw() for Event Arrays with Symbol Data".
+// See AGENTS.md "$state.raw() for Event Arrays with Symbol Data".
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { execSync } from 'node:child_process';

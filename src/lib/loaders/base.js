@@ -155,7 +155,7 @@ const whenForegroundIdle = () =>
  * (a relay that hangs at connect is otherwise never parked): nobody draws a conclusion from such a miss beyond
  * "show a badge, retry later". Everything else — replaceables, profiles,
  * kind 10002/10050, whose confirmed "absent" verdict write paths act on —
- * keeps every relay (see the "Pool liveness" rule in CLAUDE.md).
+ * keeps every relay (see the "Pool liveness" rule in AGENTS.md).
  *
  * @param {string[]} relays
  * @param {Filter[]} filters

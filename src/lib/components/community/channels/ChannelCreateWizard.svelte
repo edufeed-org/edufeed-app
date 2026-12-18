@@ -5,7 +5,7 @@
   // it's the existing Concord flow (founding included), unchanged.
   //
   // Imports founding.js DIRECTLY (never the barrel) — the convention every
-  // Concord component follows (see CLAUDE.md's Concord section and index.js's
+  // Concord component follows (see AGENTS.md's Concord section and index.js's
   // header comment): the barrel is reserved for non-component/dynamic-import
   // call sites and deliberately never re-exports storage.js (a static
   // applesauce-core-concord import) to stay SSR-clean.

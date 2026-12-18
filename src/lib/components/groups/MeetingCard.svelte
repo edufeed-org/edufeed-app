@@ -136,7 +136,7 @@
           : 'badge-outline'
   );
 
-  // Invitees: tag-derived, so deduped before the keyed lists (CLAUDE.md).
+  // Invitees: tag-derived, so deduped before the keyed lists (AGENTS.md).
   const invitedPubkeys = $derived(
     unique(
       (event.tags ?? [])

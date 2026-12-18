@@ -360,13 +360,13 @@ export function useAssistantHints() {
   });
 
   /** Hint ids whose primary action fired and awaits confirmation. */
-  // eslint-disable-next-line svelte/prefer-svelte-reactivity -- $state.raw + wholesale replacement (see CLAUDE.md)
+  // eslint-disable-next-line svelte/prefer-svelte-reactivity -- $state.raw + wholesale replacement (see AGENTS.md)
   let running = $state.raw(/** @type {Set<HintId>} */ (new Set()));
   /** Hint ids that were visible (open/doing) at some point this session. */
-  // eslint-disable-next-line svelte/prefer-svelte-reactivity -- $state.raw + wholesale replacement (see CLAUDE.md)
+  // eslint-disable-next-line svelte/prefer-svelte-reactivity -- $state.raw + wholesale replacement (see AGENTS.md)
   let everOpen = $state.raw(/** @type {Set<string>} */ (new Set()));
   /** Hint ids removed from the chat this session via the card's "x". */
-  // eslint-disable-next-line svelte/prefer-svelte-reactivity -- $state.raw + wholesale replacement (see CLAUDE.md)
+  // eslint-disable-next-line svelte/prefer-svelte-reactivity -- $state.raw + wholesale replacement (see AGENTS.md)
   let dismissed = $state.raw(/** @type {Set<HintId>} */ (new Set()));
 
   // Session-local hint state must not leak across accounts: a hint dismissed,
@@ -374,9 +374,9 @@ export function useAssistantHints() {
   // (a seen setup card kept owning B's setup) until a reload.
   $effect(() => {
     getActiveUser();
-    dismissed = new Set(); // eslint-disable-line svelte/prefer-svelte-reactivity -- $state.raw + wholesale replacement (see CLAUDE.md)
-    everOpen = new Set(); // eslint-disable-line svelte/prefer-svelte-reactivity -- $state.raw + wholesale replacement (see CLAUDE.md)
-    running = new Set(); // eslint-disable-line svelte/prefer-svelte-reactivity -- $state.raw + wholesale replacement (see CLAUDE.md)
+    dismissed = new Set(); // eslint-disable-line svelte/prefer-svelte-reactivity -- $state.raw + wholesale replacement (see AGENTS.md)
+    everOpen = new Set(); // eslint-disable-line svelte/prefer-svelte-reactivity -- $state.raw + wholesale replacement (see AGENTS.md)
+    running = new Set(); // eslint-disable-line svelte/prefer-svelte-reactivity -- $state.raw + wholesale replacement (see AGENTS.md)
   });
 
   const statuses = $derived.by(() => {

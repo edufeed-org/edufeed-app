@@ -30,7 +30,7 @@
     oncancel = () => {}
   } = $props();
 
-  // Symbol-bearing event arrays MUST use $state.raw — see CLAUDE.md.
+  // Symbol-bearing event arrays MUST use $state.raw — see AGENTS.md.
   let events = $state.raw(/** @type {any[]} */ ([]));
   let userServerList = $state.raw(/** @type {any} */ (undefined));
   let loading = $state(false);

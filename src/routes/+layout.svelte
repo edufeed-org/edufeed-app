@@ -436,7 +436,7 @@
   // applesauce-concord/applesauce-core-concord once initConcordService()
   // actually runs, so this stays a dynamic import rather than a static
   // top-of-file one to keep that whole dependency tree out of the server
-  // bundle regardless (see CLAUDE.md's Concord SSR note).
+  // bundle regardless (see AGENTS.md's Concord SSR note).
   $effect(() => {
     if (!browser) return;
     import('$lib/concord').then(({ initConcordService }) => {

@@ -296,7 +296,7 @@
    * @param {import('$lib/groups/join-requests.js').JoinRequestRow} row
    */
   async function ignoreRequest(row) {
-    // eslint-disable-next-line svelte/prefer-svelte-reactivity -- $state.raw Set, replaced wholesale (CLAUDE.md pattern)
+    // eslint-disable-next-line svelte/prefer-svelte-reactivity -- $state.raw Set, replaced wholesale (AGENTS.md pattern)
     const next = new Set(dismissedIds);
     // Every ask merged into this row — dismissing the person, not one event.
     for (const id of row.ids) next.add(id);

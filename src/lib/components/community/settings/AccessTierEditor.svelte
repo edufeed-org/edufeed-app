@@ -34,13 +34,13 @@
 
   // A malformed 10222 can repeat a `content` tag name — parseCommunityContentTypes
   // yields one ContentTypeConfig per tag, so dedupe by name before it feeds the
-  // keyed {#each} below (see CLAUDE.md's "Keyed {#each} over Tag-Derived Data
+  // keyed {#each} below (see AGENTS.md's "Keyed {#each} over Tag-Derived Data
   // Must Be Deduped"): a duplicate key otherwise crashes the whole settings page.
   const sections = $derived(uniqueBy(parseCommunityContentTypes(communikeyEvent), (s) => s.name));
 
   // roleSuggestions is caller-supplied (Task 8: union of roster roles) —
   // dedupe defensively before it feeds the keyed datalist {#each} below (see
-  // CLAUDE.md's "Keyed {#each} over Tag-Derived Data Must Be Deduped").
+  // AGENTS.md's "Keyed {#each} over Tag-Derived Data Must Be Deduped").
   const suggestedRoles = $derived(unique(roleSuggestions));
 
   /**
@@ -83,7 +83,7 @@
   // the user DID edit must survive one. So dirty = draft diverged from what
   // WE last saw published, not from whatever the event says right now.
   // Plain (non-$state) internal ref, mutated only inside the effect below —
-  // never read by the template (see CLAUDE.md's plain-let-for-internal-refs
+  // never read by the template (see AGENTS.md's plain-let-for-internal-refs
   // rule).
   /** @type {Record<string, Draft>} */
   let baselines = {};
@@ -95,7 +95,7 @@
   // sync. A row that WAS dirty naturally becomes clean again once its own
   // save round-trips (its draft then equals the new baseline). `drafts` is
   // read via untrack() so this effect only depends on `sections`, never on
-  // the state it writes (see CLAUDE.md's $state-inside-$effect gotcha —
+  // the state it writes (see AGENTS.md's $state-inside-$effect gotcha —
   // reading+writing the same $state here would re-trigger itself).
   $effect(() => {
     const currentSections = sections;

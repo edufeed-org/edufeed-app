@@ -2,7 +2,7 @@
  * Visible label of a feed card type (`getFeedCardData(...).typeKey`) — the
  * badge on FeedCard and the type chips of a list's filter. Static message
  * calls on purpose: indexing the Paraglide namespace by a runtime key pins
- * every message into one chunk (see CLAUDE.md, Root Layout Import Budget).
+ * every message into one chunk (see AGENTS.md, Root Layout Import Budget).
  */
 import * as m from '$lib/paraglide/messages';
 

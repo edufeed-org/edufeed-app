@@ -409,7 +409,7 @@
         </button>
       {/if}
       {#if type === 'badgeAward'}
-        <!-- btn-sm, not the wave button's btn-xs: a text action (CLAUDE.md "Buttons") -->
+        <!-- btn-sm, not the wave button's btn-xs: a text action (AGENTS.md "Buttons") -->
         <button
           class="btn btn-sm {accepted ? 'text-success btn-ghost' : 'btn-primary'}"
           disabled={accepted || accepting}

@@ -10,13 +10,13 @@
 //    replays synchronously when the event is already cached, so that read ran
 //    inside the effect's own tracking window and registered `communikeyEvents`
 //    as a dependency of the effect that just wrote it — an infinite
-//    self-triggered re-run (CLAUDE.md: "$state inside $effect causes
+//    self-triggered re-run (AGENTS.md: "$state inside $effect causes
 //    re-triggers"). Fix: accumulate into an effect-LOCAL plain array and
 //    reassign the $state from that local array — never read the $state
 //    itself inside the effect/callbacks.
 // 2. Bounded proactive fetch: one addressLoader({kind:10222, pubkey, relays})
 //    call per joined pubkey per session, deduped via a module-level Set, with
-//    relays passed IN THE POINTER (CLAUDE.md's addressLoader rule).
+//    relays passed IN THE POINTER (AGENTS.md's addressLoader rule).
 // 3. Gated on the concord flag: no subscriptions/fetches at all when disabled.
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { BehaviorSubject } from 'rxjs';

@@ -42,7 +42,7 @@
   const skinTone = $derived(getSkinTone());
   const query = $derived(searchQuery.trim());
 
-  /** Group names — a static switch, never `m[key]` (see CLAUDE.md, Paraglide budget).
+  /** Group names — a static switch, never `m[key]` (see AGENTS.md, Paraglide budget).
    * @param {number} group emojibase group number */
   function groupName(group) {
     switch (group) {

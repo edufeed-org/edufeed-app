@@ -46,7 +46,8 @@ project.inlang
 # Nix/direnv
 .direnv/
 
-.claude/
+/.claude/*
+!/.claude/skills
 .mcp.json
 
 # Playwright MCP + screenshots

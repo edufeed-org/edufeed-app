@@ -28,7 +28,7 @@
   import { normalizeRelayInput } from '$lib/helpers/relay-input.js';
   import { runtimeConfig } from '$lib/stores/config.svelte.js';
   // Concord submodules imported DIRECTLY (never the barrel) — the convention
-  // every Concord call site follows (see CLAUDE.md's Concord section).
+  // every Concord call site follows (see AGENTS.md's Concord section).
   import { getConcordClient } from '$lib/concord/client.svelte.js';
   import { withConcordPointer } from '$lib/concord/pointer.js';
   import {

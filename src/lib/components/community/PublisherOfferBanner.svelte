@@ -7,7 +7,7 @@
   'revoked' consent so the offer stops nagging (the owner sees the decline).
 
   Concord submodules imported DIRECTLY (never the barrel) — the convention
-  every Concord component follows (see CLAUDE.md's Concord section).
+  every Concord component follows (see AGENTS.md's Concord section).
 -->
 <script>
   import {

@@ -1,6 +1,6 @@
 /**
  * `kind:pubkey:d` coordinates of events. Pure: never applesauce's
- * getReplaceableAddress(), which caches on the event (CLAUDE.md, "Applesauce
+ * getReplaceableAddress(), which caches on the event (AGENTS.md, "Applesauce
  * Functions That Mutate").
  */
 

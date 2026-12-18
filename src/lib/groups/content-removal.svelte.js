@@ -37,7 +37,7 @@ export function useContentRemovals(getCommunityEvent) {
   let modelSub;
 
   $effect(() => {
-    // Read the reactive dependency BEFORE any early return (CLAUDE.md:
+    // Read the reactive dependency BEFORE any early return (AGENTS.md:
     // "Svelte effect early-return goes dead").
     const communityEvent = getCommunityEvent();
     const communityPubkey = communityEvent?.pubkey;

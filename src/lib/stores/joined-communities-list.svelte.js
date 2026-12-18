@@ -105,7 +105,7 @@ function useJoinedCommunities(withStatus) {
         if (event) {
           const pointers = getProfilePointersFromList(event);
           // Tag-derived: another client may repeat a p tag, and a duplicate
-          // key crashes every keyed {#each} over this list (CLAUDE.md).
+          // key crashes every keyed {#each} over this list (AGENTS.md).
           joinedCommunities = unique(pointers.map((p) => p.pubkey));
         } else {
           joinedCommunities = [];

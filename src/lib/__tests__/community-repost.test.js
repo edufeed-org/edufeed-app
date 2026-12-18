@@ -202,7 +202,7 @@ describe('sharing a deleted event', () => {
   // inspects, and an object spread copies own symbols — so a sibling spread
   // from a checked event inherits the ORIGINAL's address and is judged deleted.
   // Measured, not reasoned about. Same family as the applesauce memoisation
-  // hazards in CLAUDE.md.
+  // hazards in AGENTS.md.
   it('still shares a sibling the same author did not delete', async () => {
     const sibling = {
       id: 'f'.repeat(64),

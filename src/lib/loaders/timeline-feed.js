@@ -41,7 +41,7 @@
  *   again.
  *
  * `status$` is for spinners and "no more" only — models render whatever the
- * EventStore already holds (CLAUDE.md "Store first").
+ * EventStore already holds (AGENTS.md "Store first").
  *
  * Upstream note: the SDK's `createTimelineLoader` takes a static relay list;
  * this module restates its ~20-line status bookkeeping around

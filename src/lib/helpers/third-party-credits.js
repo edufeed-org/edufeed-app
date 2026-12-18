@@ -9,7 +9,7 @@
  * an entry here and its license text to the notices file.
  *
  * Messages are referenced as functions, never looked up by key (see
- * CLAUDE.md, Paraglide budget).
+ * AGENTS.md, Paraglide budget).
  */
 import * as m from '$lib/paraglide/messages';
 

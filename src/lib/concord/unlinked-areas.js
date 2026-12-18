@@ -97,7 +97,7 @@ export function privateAreaGate({ enabled, id, loggedIn }) {
  * Fixed palette for the sidebar area badge background (Armada-parity follow-
  * up, sidebar badges task). Every entry is a DaisyUI semantic pair (bg +
  * matching content color) so the badge always follows the active theme's
- * tokens — never hardcode OKLCH literals here, per CLAUDE.md's theming
+ * tokens — never hardcode OKLCH literals here, per AGENTS.md's theming
  * rules. `areaColorClass` picks one deterministically from this list.
  */
 export const AREA_BADGE_COLOR_CLASSES = [
