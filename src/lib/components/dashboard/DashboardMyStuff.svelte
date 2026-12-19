@@ -1,5 +1,6 @@
 <!--
-  DashboardMyStuff — "Meine Inhalte" shell. Two sub-tabs (Eigene Inhalte / Listen)
+  DashboardMyStuff — "Meine Inhalte" shell. Three sub-tabs (Eigene Inhalte / Listen /
+  Aktivität: own reactions + comments)
   plus a persistent "Neu erstellen" menu so the create entry point is always
   available regardless of how much content exists.
 -->
@@ -7,6 +8,7 @@
   import { page } from '$app/stores';
   import DashboardYourContent from './DashboardYourContent.svelte';
   import DashboardLists from './DashboardLists.svelte';
+  import DashboardActivity from './DashboardActivity.svelte';
   import { navigateToCreate } from '$lib/helpers/contentCreation.js';
   import { SHELF_ORDER, getContentType } from '$lib/helpers/myContentTypes.js';
   import {
@@ -109,10 +111,22 @@
     >
       {m.dashboard_my_stuff_tab_lists()}
     </a>
+    <a
+      href="?view=my-stuff&tab=activity"
+      role="tab"
+      aria-selected={activeTab === 'activity'}
+      class="rounded-md px-4 py-1.5 text-sm font-medium transition-colors {activeTab === 'activity'
+        ? 'bg-base-100 text-base-content shadow-sm'
+        : 'text-base-content/60 hover:text-base-content'}"
+    >
+      {m.dashboard_my_stuff_tab_activity()}
+    </a>
   </div>
 
   {#if activeTab === 'lists'}
     <DashboardLists {pubkey} />
+  {:else if activeTab === 'activity'}
+    <DashboardActivity {pubkey} />
   {:else}
     <DashboardYourContent {pubkey} />
   {/if}
