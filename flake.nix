@@ -27,7 +27,9 @@
             export PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=${pkgs.chromium}/bin/chromium
             export PLAYWRIGHT_MCP_EXECUTABLE_PATH=${pkgs.chromium}/bin/chromium
             mkdir -p $PLAYWRIGHT_BROWSERS_PATH
-            echo "Comcal dev environment loaded - Node $(node --version)"
+            # stderr, not stdout: `nix develop --command <mcp server>` speaks the
+            # protocol on stdout, where this line would be its first, broken message.
+            echo "Comcal dev environment loaded - Node $(node --version)" >&2
           '';
         };
       }

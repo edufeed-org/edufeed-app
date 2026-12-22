@@ -1,0 +1,33 @@
+{
+  "$schema": "https://pi.dev/schemas/mcp.schema.json",
+  "mcpServers": {
+    "applesauce": {
+      "url": "https://mcp.applesauce.build/mcp",
+      "description": "applesauce docs and API search. Disabled: mcp.applesauce.build did not answer (TCP timeout, 2026-12-18). Until it is back, read the installed sources (node_modules/applesauce-*/dist) and https://applesauce.build/llms.txt",
+      "enabled": false
+    },
+    "nostrbook": {
+      "command": "nix",
+      "args": ["shell", "nixpkgs#nodejs_24", "-c", "npx", "-y", "@nostrbook/mcp@0.7.0"],
+      "description": "Upstream NIPs read live from the official repo, kind and tag docs (nostrbook.dev). Our own NIPs are in edufeed/nips, not here"
+    },
+    "playwright": {
+      "command": "nix",
+      "args": [
+        "develop",
+        "--command",
+        "npx",
+        "-y",
+        "@playwright/mcp@0.0.88",
+        "--browser",
+        "chromium",
+        "--output-dir",
+        ".playwright-mcp"
+      ],
+      "env": {
+        "LD_LIBRARY_PATH": ""
+      },
+      "description": "Browser checks of the running dev server, with the Chromium of the repo's nix dev shell (PLAYWRIGHT_MCP_EXECUTABLE_PATH)"
+    }
+  }
+}

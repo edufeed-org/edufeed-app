@@ -578,7 +578,23 @@ How a change is verified before anyone is told it is done:
 
 ## Design Principles
 
-Verify applesauce APIs before writing new loader/model/subscription code: through the applesauce MCP server (`search_methods`, `search_docs`, `read_doc`) where the harness has it, otherwise in the installed sources (`node_modules/applesauce-*/dist`). Never plan custom code for something an applesauce action or helper already does.
+Verify applesauce APIs before writing new loader/model/subscription code, in the installed sources (`node_modules/applesauce-*/dist`): they are the version this app runs. The applesauce MCP server (`search_methods`, `search_docs`, `read_doc`) and https://applesauce.build/llms.txt describe the latest release, which can differ. Never plan custom code for something an applesauce action or helper already does.
+
+## Agent Tools and Sources
+
+Which source answers which question; prefer them over memory or older notes.
+
+| Question                                       | Source                                                                                                           |
+| ---------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| An upstream NIP, a kind, a tag                 | the `nostrbook` MCP server (reads the official NIPs repo live, kinds and tags from nostrbook.dev)                |
+| Our own NIPs (AMB, VOCAB, DIDACTIC, WORKSHEET) | the `edufeed/nips` repo, branch `edufeed-amb`, only those files: its copies of upstream NIPs lag behind upstream |
+| App-level extensions and deviations            | `docs/protocol/` in this repo                                                                                    |
+| Every kind this app uses                       | `src/lib/protocol/kinds.js` (generated overview `docs/protocol/kinds.md`)                                        |
+| applesauce APIs                                | `node_modules/applesauce-*/dist` (see Design Principles)                                                         |
+| Curricula (Lehrpläne)                          | the `mem-mcp` server                                                                                             |
+| What a relay actually stores                   | `nak req … </dev/null` against the relay                                                                         |
+
+MCP servers the project needs are configured in `.pi/mcp.json` (pi; read once the project is trusted): `nostrbook` and `playwright` (Chromium from the nix dev shell, which therefore prints nothing on stdout), and `applesauce` (disabled while its server does not answer). Servers that need credentials or are personal belong in the user configuration (`~/.pi/agent/mcp.json`; Claude Code: the untracked `.mcp.json`). Pin server versions; `@latest` changes under you.
 
 ## Theming & Colors
 
