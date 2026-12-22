@@ -33,9 +33,7 @@ vi.mock('$lib/services/app-relay-service.svelte.js', () => ({
 }));
 
 const { getAllLookupRelays, getFallbackRelays, getEventLoaderLookupRelays, getNoteRelays } =
-  await import(
-  '$lib/helpers/relay-helper.js'
-);
+  await import('$lib/helpers/relay-helper.js');
 
 describe('getAllLookupRelays', () => {
   beforeEach(() => {

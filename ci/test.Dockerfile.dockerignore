@@ -1,0 +1,17 @@
+# Context for ci/test.Dockerfile. Unlike the image build (.dockerignore) it
+# keeps docs, Markdown and the lint configs: lint and some tests read them.
+node_modules
+**/node_modules
+build
+.svelte-kit
+.env
+.env.*
+!.env.example
+# .git stays: two tests list files with `git ls-files`.
+.worktrees
+.direnv
+.playwright-mcp
+screenshots
+scratch
+coverage
+src/lib/paraglide

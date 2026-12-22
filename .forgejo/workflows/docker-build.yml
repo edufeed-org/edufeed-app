@@ -2,7 +2,9 @@ name: Build and Push Docker Image
 
 on:
   push:
-    branches: [main]
+    # pr/** runs only the test job: every PR branch pushed to Forgejo gets
+    # type check, lint and the full test suite.
+    branches: [main, 'pr/**']
     tags: ['v*']
 
 env:
@@ -10,7 +12,36 @@ env:
   IMAGE_NAME: ${{ github.repository }}
 
 jobs:
+  # Type check, lint and the full test suite, inside BuildKit
+  # (ci/test.Dockerfile): jobs run docker-out-of-docker with a 4 GB memory
+  # cap, too little for svelte-check over the whole tree, and a bind mount of
+  # the workspace would name a path the host daemon does not have. Nothing is
+  # kept; a failing check fails the build and with it this job.
+  #
+  # Not on tags: a release tag sits on a commit whose push to main (or to its
+  # pr/** branch) already ran this job; the tag run only builds the image.
+  test:
+    if: ${{ !startsWith(github.ref, 'refs/tags/') }}
+    runs-on: docker-builder
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Type check, lint, tests
+        run: |
+          docker buildx build \
+            --no-cache \
+            --pull \
+            --progress=plain \
+            -f ci/test.Dockerfile \
+            .
+
   build:
+    # No image for a commit whose checks fail. PR branches stop after test.
+    # always() lets a tag run build although test was skipped; a main push
+    # still needs test to succeed.
+    needs: test
+    if: ${{ always() && ((github.ref == 'refs/heads/main' && needs.test.result == 'success') || (startsWith(github.ref, 'refs/tags/v') && needs.test.result == 'skipped')) }}
     runs-on: docker-builder
     steps:
       - name: Checkout

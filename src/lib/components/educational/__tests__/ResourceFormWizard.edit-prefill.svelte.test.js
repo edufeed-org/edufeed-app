@@ -73,9 +73,12 @@ function makeEditEventWithoutCreatorPTags() {
  * @param {object} opts
  * @param {boolean} opts.guarded — when true, applies the one-shot guard fix.
  * @param {object} opts.editEvent
+ * @param {number} [opts.stopAfter] — stop writing after this many runs, so an
+ *   unguarded self-triggering effect ends instead of looping until Svelte's
+ *   depth limit.
  * @returns {{ cleanup: () => void, runs: number, getFormData: () => any }}
  */
-function runPrefillPattern({ guarded, editEvent }) {
+function runPrefillPattern({ guarded, editEvent, stopAfter = Infinity }) {
   /** @type {any} */
   let formData = $state({
     name: '',
@@ -89,6 +92,7 @@ function runPrefillPattern({ guarded, editEvent }) {
 
   async function prefillEditData() {
     runs++;
+    if (runs > stopAfter) return;
 
     // Mirror the wizard: collect creator pubkeys from p-tags. When empty,
     // the loop below is a no-op and no `await` runs before the sync writes.
@@ -188,24 +192,21 @@ describe('ResourceFormWizard edit-mode prefill effect', () => {
     harness.cleanup();
   });
 
-  it('without the guard: same event triggers effect_update_depth_exceeded (proves the test is meaningful)', () => {
+  it('without the guard: the effect re-triggers itself (proves the guard is load-bearing)', () => {
     const editEvent = makeEditEventWithoutCreatorPTags();
 
-    // Without the guard, Svelte should either throw or log
-    // effect_update_depth_exceeded. Either is acceptable evidence that the
-    // bug exists and that the guard is load-bearing.
-    let threw = false;
-    try {
-      const harness = runPrefillPattern({ guarded: false, editEvent });
-      flushSync();
-      harness.cleanup();
-    } catch {
-      threw = true;
-    }
+    // Unguarded, the effect reads and writes formData in one tracked run, so
+    // every write schedules another run — the loop Svelte ends with
+    // effect_update_depth_exceeded. Stopping the writes after a few runs
+    // shows the re-triggering itself, without depending on how long Svelte
+    // takes to hit its depth limit (that made this test fail under the
+    // load of the full suite).
+    const harness = runPrefillPattern({ guarded: false, editEvent, stopAfter: 3 });
+    flushSync();
 
-    const loopErrors = getSvelteRuntimeErrors();
-    expect(threw || loopErrors.length > 0).toBe(true);
-    // Svelte (5.55, dev mode) needs ~5 s to run the 1000 iterations before it
-    // reports effect_update_depth_exceeded — more than the default 5 s timeout.
-  }, 20_000);
+    expect(harness.runs).toBeGreaterThan(1);
+    expect(getSvelteRuntimeErrors()).toEqual([]);
+
+    harness.cleanup();
+  });
 });
