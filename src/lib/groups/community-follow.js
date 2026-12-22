@@ -3,7 +3,7 @@
 // "The root roster holds me, so the follow set should say I'm here."
 //
 // A moderated community's membership lives in its root group's 39001/39002 —
-// that IS the membership (docs/nips/communikey-groups.md). The kind-30000
+// that IS the membership (docs/protocol/communikey-groups.md). The kind-30000
 // `communities` follow set is a separate, client-side list, and nothing joins
 // the two: a 9021 join, an invite-code redemption and an admin-side role grant
 // all leave the follow set untouched. The consequence a user actually sees is

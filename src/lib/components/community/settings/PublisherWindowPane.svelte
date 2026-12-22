@@ -1,6 +1,6 @@
 <!--
   PublisherWindowPane — the Schaufenster manager for concord communities
-  (spec: docs/nips/communikey-groups.md "Publisher window"). Owner-only
+  (spec: docs/protocol/communikey-groups.md "Publisher window"). Owner-only
   (mounted by SettingsView behind isOwner + concord pointer). Two-step by
   design: offering the Publisher role NEVER lists anyone — only a member's
   own kind-3320 acceptance plus the owner's sync writes the public 30000.

@@ -30,7 +30,7 @@
 //
 // What a removal does NOT do: touch the original event. It stays on the
 // relays, in global feeds and on the author's profile — the community simply
-// stops showing it. Spec: docs/nips/communikey-groups.md, "Removing content".
+// stops showing it. Spec: docs/protocol/communikey-groups.md, "Removing content".
 import { deriveCommunityType } from './community-membership.js';
 import { hasModerationRole, moderationPubkeys } from './roles.js';
 import { eventAddress } from '$lib/helpers/event-address.js';

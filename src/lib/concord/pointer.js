@@ -41,7 +41,7 @@ export function parseConcordPointer(event) {
 /**
  * Return a NEW tags array with the concord pointer set (replacing any existing
  * one). Also strips `membership`/`application` pointers: the groups spec
- * (docs/nips/communikey-groups.md) makes concord and membership mutually
+ * (docs/protocol/communikey-groups.md) makes concord and membership mutually
  * exclusive — writing both produces a 10222 that fail-opens to "Offen" while
  * still carrying a dangling roster pointer, so the writer enforces the XOR
  * (journey-test bug #7). Callers surface the demotion to the user BEFORE

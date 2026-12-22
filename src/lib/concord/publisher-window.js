@@ -1,5 +1,5 @@
 // Publisher window (Schaufenster) for concord communities — pure helpers.
-// Spec: docs/nips/communikey-groups.md "Publisher window". A consented public
+// Spec: docs/protocol/communikey-groups.md "Publisher window". A consented public
 // subset of the E2E membership: CORD-04 role 'Publisher' (private grant) +
 // kind 3320 consent rumor in the guestbook plane (private acceptance) →
 // community-signed NIP-51 follow set `30000:d=publishers` (public roster)

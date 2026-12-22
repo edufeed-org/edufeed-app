@@ -1,6 +1,6 @@
 // src/lib/groups/community-membership.js
 //
-// Kind-10222 membership machinery per docs/nips/communikey-groups.md:
+// Kind-10222 membership machinery per docs/protocol/communikey-groups.md:
 //   ["membership", <root-group-id>, <relay>]  — the NIP-29 root group whose
 //     roster/roles ARE the community membership (moderated communities).
 //   ["application", "30168:<pubkey>:<d>", <relay?>] — LEGACY: the optional

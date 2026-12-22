@@ -1,7 +1,7 @@
 /** @vitest-environment node */
 // src/lib/__tests__/content-removal.test.js
 //
-// Removing content from a community (docs/nips/communikey-groups.md,
+// Removing content from a community (docs/protocol/communikey-groups.md,
 // "Removing content"): a NIP-32 label (kind 1985) in the
 // `communikey.moderation` namespace, honoured only when its author is the
 // community key or a current moderation-role holder of the root group.

@@ -7,6 +7,7 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { KINDS, KIND_STATUSES } from '$lib/protocol/kinds.js';
+import { renderKindsDoc } from '$lib/protocol/kinds-doc.js';
 import upstreamSnapshot from '$lib/protocol/upstream-kinds.json';
 
 /** @type {{ sources: typeof upstreamSnapshot.sources, kinds: Record<string, string> }} */
@@ -100,6 +101,13 @@ describe('kind registry', () => {
       ({ kind }) => !files.some(({ text }) => new RegExp(`\\b${kind}\\b`).test(text))
     ).map((e) => e.kind);
     expect(unused, 'remove these entries or the code lost a kind').toEqual([]);
+  });
+});
+
+describe('docs/protocol/kinds.md', () => {
+  it('is generated from the current registry', () => {
+    const committed = readFileSync(join(ROOT, 'docs', 'protocol', 'kinds.md'), 'utf8');
+    expect(committed, 'run: node scripts/generate-kinds-doc.mjs').toBe(renderKindsDoc());
   });
 });
 

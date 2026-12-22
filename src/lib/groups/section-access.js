@@ -1,7 +1,7 @@
 // src/lib/groups/section-access.js
 //
 // Surgical edit of ONE content section's access tier on a live kind-10222
-// tag array (docs/nips/communikey-groups.md `access`). Never rebuilds the
+// tag array (docs/protocol/communikey-groups.md `access`). Never rebuilds the
 // event — sibling sections, pointer tags, and unknown tags pass through
 // verbatim, which is what keeps settings edits free of the
 // preservePointerTags/opts double-tag hazard.

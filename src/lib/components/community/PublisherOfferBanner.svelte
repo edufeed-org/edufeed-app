@@ -1,6 +1,6 @@
 <!--
   PublisherOfferBanner — the member's CONSENT step of the publisher window
-  (spec: docs/nips/communikey-groups.md "Publisher window"). Shown when the
+  (spec: docs/protocol/communikey-groups.md "Publisher window"). Shown when the
   owner granted the active user the Publisher role and no consent rumor
   exists yet. Accepting is the explicit self-disclosure moment: it states
   plainly that the member becomes publicly visible. Declining sends a

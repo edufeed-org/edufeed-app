@@ -489,7 +489,7 @@ function isLive() {
 /**
  * Whether the seat we hold is a guest seat. The relay decides, not the link:
  * a member who opens a guest link gets a member token (the code is ignored
- * for members, docs/nips/nip29-call-passes.md), and only a guest token
+ * for members, docs/protocol/nip29-call-passes.md), and only a guest token
  * carries `{"guest":true}` in the participant metadata. While the Room is
  * not up yet (token in flight) the code is the best available guess.
  * Synchronous on purpose: the dialog must open in the same tick as the

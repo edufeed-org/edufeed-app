@@ -1119,7 +1119,7 @@
   const canStartCall = $derived(isAdmin && !avEnabled && avSupported);
 
   // Guest links: members of an AV channel on a relay that speaks call
-  // passes (docs/nips/nip29-call-passes.md). Probed for every AV channel:
+  // passes (docs/protocol/nip29-call-passes.md). Probed for every AV channel:
   // the in-call invite and the meeting dialog's guest toggle both need it.
   let passesSupported = $state(false);
   let inviteOpen = $state(false);

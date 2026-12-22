@@ -1,4 +1,4 @@
-// NIP-29 AV call passes (docs/nips/nip29-call-passes.md) — the client half.
+// NIP-29 AV call passes (docs/protocol/nip29-call-passes.md) — the client half.
 //
 // A member mints a secret code, publishes only its sha256 (kind 9025, with
 // the code NIP-44 self-encrypted so their other devices can rebuild the

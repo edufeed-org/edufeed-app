@@ -203,7 +203,7 @@ export function fetchPresence(relayConn, ids, opts = {}) {
  * The current kind 39000 of each of the rooms named — alive metadata or the
  * relay's `[deleted]` tombstone. A one-shot resync for a client whose follow
  * subscription may have missed a deletion (the relay sweeps rooms on its
- * own, docs/nips/nip29-ephemeral-groups.md "How one ends"): nothing back
+ * own, docs/protocol/nip29-ephemeral-groups.md "How one ends"): nothing back
  * means nothing is known (a timeout, a relay that keeps no tombstones), not
  * that the rooms are gone.
  * @param {any} relayConn a pool.relay(url) connection

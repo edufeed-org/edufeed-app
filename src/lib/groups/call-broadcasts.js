@@ -1,4 +1,4 @@
-// Call broadcasts — kind 20002 (docs/nips/nip29-ephemeral-groups.md, "Call
+// Call broadcasts — kind 20002 (docs/protocol/nip29-ephemeral-groups.md, "Call
 // broadcasts"): a host tells every breakout room something at once. The
 // rooms are separate LiveKit rooms, so a data message does not reach them,
 // and a kind 9 would show up as chat for everyone; instead the host

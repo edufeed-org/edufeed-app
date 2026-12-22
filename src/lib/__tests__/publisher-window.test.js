@@ -1,6 +1,6 @@
 /**
  * Publisher window (Schaufenster) pure helpers — spec:
- * docs/nips/communikey-groups.md "Publisher window". The load-bearing rule
+ * docs/protocol/communikey-groups.md "Publisher window". The load-bearing rule
  * under test: NOBODY reaches the public list without their own accepted
  * consent (kind 3320), regardless of what the owner granted.
  *

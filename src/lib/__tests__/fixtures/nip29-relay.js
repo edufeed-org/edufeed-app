@@ -29,7 +29,7 @@ const DELETE_GROUP_KIND = 9008;
 const GROUP_METADATA_KIND = 39000;
 const GROUP_ADMINS_KIND = 39001;
 const GROUP_MEMBERS_KIND = 39002;
-// NIP-29 AV extensions (docs/nips/nip29-call-passes.md, nip29-presence.md)
+// NIP-29 AV extensions (docs/protocol/nip29-call-passes.md, nip29-presence.md)
 const CALL_PASS_KIND = 9025;
 const CALL_PRESENCE_KIND = 39004;
 
@@ -126,7 +126,7 @@ function applyMetadataTags(metadata, tags) {
       case 'parent':
         metadata.parent = tag[1] || undefined;
         break;
-      // NIP-29 extension "ephemeral groups" (docs/nips/nip29-ephemeral-groups.md):
+      // NIP-29 extension "ephemeral groups" (docs/protocol/nip29-ephemeral-groups.md):
       // stored and restated verbatim on the 39000, so the `#ephemeral` read
       // and `isBreakoutGroup` work against this mock as against pyramid
       // edufeed-v1.12. `until` may change on a later 9002; `ephemeral` is
@@ -755,7 +755,7 @@ export function startRelay(port, options = {}) {
           res.end('livekit not enabled for this group');
           return;
         }
-        // A call pass (docs/nips/nip29-call-passes.md): a non-member with a
+        // A call pass (docs/protocol/nip29-call-passes.md): a non-member with a
         // `code` tag gets a guest seat when the code's hash names a pass of
         // this group — or, for an ephemeral group, of its parent. A member
         // is a member; the code is ignored.

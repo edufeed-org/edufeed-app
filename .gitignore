@@ -62,7 +62,7 @@ screenshots/
 # Local tooling
 .superpowers/
 docs/*
-!docs/nips/
+!docs/protocol/
 !docs/guides/
 
 # scripts/termi-eval-models.sh output
