@@ -7,7 +7,7 @@
  * helpers/third-party-credits.js) restricted to the flag code points.
  *
  * The font is served from OUR origin (Vite asset, hashed) — never the
- * package's jsDelivr default: fonts are self-hosted (CLAUDE.md, Theming).
+ * package's jsDelivr default: fonts are self-hosted (AGENTS.md, Theming).
  * Every font stack in src/app.css starts with FLAG_FONT_FAMILY; a family
  * that was never injected is simply skipped by the browser.
  *

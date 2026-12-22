@@ -68,7 +68,7 @@
   // the invite-code modal prefilled with it. Redeeming still requires the
   // recipient's explicit submit click below (consent on arrival); this
   // effect never calls handleJoinWithCode itself. Read $page first (so the
-  // effect keeps a dependency even on the early-return path — see CLAUDE.md
+  // effect keeps a dependency even on the early-return path — see AGENTS.md
   // "Svelte effect early-return goes dead"), then strip the param via
   // replaceState so a reload doesn't re-open the modal.
   // Logged-out arrival (invite link / QR scanned without an account): the

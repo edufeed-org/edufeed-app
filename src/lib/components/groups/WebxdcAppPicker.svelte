@@ -4,7 +4,7 @@
   nevent or hex id — via a batched pool.request by id; first entry rendered
   in the prominent "Starten" style) and "Weitere Apps" (a one-shot discovery
   REQ across the educational relays for published kind-1063 webxdc apps,
-  minus anything already curated — see CLAUDE.md's Interactive Resources
+  minus anything already curated — see the kind-1063-media skill's webxdc
   section). Discovery is OFF by default: a normal user sees only the
   deployment's curated apps (the pad); the "Weitere Apps" section and its
   REQ exist only when the per-user setting `webxdcShowAllApps` is on

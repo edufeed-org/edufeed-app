@@ -4,7 +4,7 @@
   import { useUserProfile } from '$lib/stores/user-profile.svelte';
   import { runtimeConfig } from '$lib/stores/config.svelte.js';
   // Directly from the concord submodule, never the $lib/concord barrel —
-  // convention every Concord call site follows (see CLAUDE.md's Concord
+  // convention every Concord call site follows (see AGENTS.md's Concord
   // section) so this stays SSR-clean.
   import {
     useUnlinkedConcordAreas,

@@ -73,7 +73,7 @@ export function useJoinedCommunikeyEvents(isEnabled = () => true, getExtraPubkey
     // replays synchronously when the event is already cached, so a callback
     // reading the $state it also writes would register that state as a
     // dependency of the very effect that's writing it — a self-triggered
-    // infinite re-run (`effect_update_depth_exceeded`; CLAUDE.md's "$state
+    // infinite re-run (`effect_update_depth_exceeded`; AGENTS.md's "$state
     // inside $effect causes re-triggers"). See
     // concord-unlinked-areas-hook.svelte.test.js for the regression test.
     const events = new Array(pubkeys.length);
@@ -81,7 +81,7 @@ export function useJoinedCommunikeyEvents(isEnabled = () => true, getExtraPubkey
     const subs = pubkeys.map((pubkey, index) => {
       if (!requestedPubkeys.has(pubkey)) {
         requestedPubkeys.add(pubkey);
-        // Bounded proactive fetch — CLAUDE.md "addressLoader Relay
+        // Bounded proactive fetch — AGENTS.md "addressLoader Relay
         // Configuration": relays MUST be in the pointer, not just loader
         // config, or nothing gets queried.
         addressLoader({ kind: 10222, pubkey, relays }).subscribe();

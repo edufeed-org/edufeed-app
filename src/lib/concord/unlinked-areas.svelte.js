@@ -1,7 +1,7 @@
 // Reactive hook wrapping the pure unlinkedConcordAreas/linkedConcordIds
 // helpers (unlinked-areas.js) for nav/sidebar components. Imports concord
 // submodules directly (client.svelte.js has no top-level package imports) —
-// the convention every Concord call site follows (see CLAUDE.md's Concord
+// the convention every Concord call site follows (see AGENTS.md's Concord
 // section) — so components stay SSR-clean.
 import { of } from 'rxjs';
 import { map, switchMap } from 'rxjs/operators';

@@ -36,7 +36,7 @@ export function useEffectiveCommunity(getCommunityEvent) {
 
   $effect(() => {
     // Read the reactive dependency BEFORE any early return, or the effect
-    // captures no dependencies and never re-runs (CLAUDE.md: "Svelte effect
+    // captures no dependencies and never re-runs (AGENTS.md: "Svelte effect
     // early-return goes dead").
     const communityEvent = getCommunityEvent();
     const communityPubkey = communityEvent?.pubkey;

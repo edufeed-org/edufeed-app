@@ -8,7 +8,7 @@
  * Built from the deployment's own relays, cached stale-while-revalidate: an
  * old sitemap is served at once and refreshed in the background, never
  * expired into a blocking fetch (see "Store First, Network Second" in
- * CLAUDE.md).
+ * AGENTS.md).
  */
 import { verifyEvent } from 'nostr-tools/pure';
 import { parseArray } from '$lib/server/env-parse.js';

@@ -43,7 +43,7 @@ export function useMyGroupPointers() {
 
   $effect(() => {
     // Read the reactive dependency BEFORE any early return, or the effect
-    // captures nothing and never re-runs (CLAUDE.md: "Svelte effect
+    // captures nothing and never re-runs (AGENTS.md: "Svelte effect
     // early-return goes dead").
     const pubkey = getActiveUser()?.pubkey;
     const signer = /** @type {any} */ (getActiveUser())?.signer;

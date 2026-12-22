@@ -128,7 +128,7 @@
   // only thing standing between that data shape and the contradictory
   // prompt, since the roster itself carries no memory of "removed on
   // purpose". $state.raw + full reassignment (Set, per the project's
-  // $state.raw rule for Set/Map — see CLAUDE.md).
+  // $state.raw rule for Set/Map — see AGENTS.md).
   /** @type {Set<string>} */
   let recentlyRemoved = $state.raw(new Set());
 
@@ -242,7 +242,7 @@
     // every target regardless of outcome, so the repair prompt must not
     // flash on for the successes while the failures are still in flight.
     // Keyed per (pubkey, channel) — see recentlyRemoved's own comment.
-    // eslint-disable-next-line svelte/prefer-svelte-reactivity -- $state.raw + full reassignment, per CLAUDE.md's Set/Map rule
+    // eslint-disable-next-line svelte/prefer-svelte-reactivity -- $state.raw + full reassignment, per AGENTS.md's Set/Map rule
     const nextRemoved = new Set(recentlyRemoved);
     for (const pointer of targets) {
       const key = channelKey(pointer);

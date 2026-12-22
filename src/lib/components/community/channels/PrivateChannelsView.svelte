@@ -1,6 +1,6 @@
 <script>
   // Imports directly from the concord submodule (not the barrel) — the
-  // convention every Concord component follows (see CLAUDE.md's Concord
+  // convention every Concord component follows (see AGENTS.md's Concord
   // section): community.svelte.js has no top-level package imports, so this
   // stays SSR-clean. The c/[pubkey] community route is ssr=false anyway (see
   // src/routes/c/+layout.js), so this is defense-in-depth + consistency with

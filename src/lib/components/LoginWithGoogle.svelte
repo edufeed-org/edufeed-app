@@ -24,7 +24,7 @@
   let errorMessage = $state('');
   let copied = $state(false);
 
-  // Raw refs — Uint8Array must not be deep-proxied (see CLAUDE.md).
+  // Raw refs — Uint8Array must not be deep-proxied (see AGENTS.md).
   let newSecretKey = $state.raw(/** @type {Uint8Array | null} */ (null));
   let newNsec = $state('');
   /** @type {import('$lib/services/pomegranate.js').GoogleToken | null} */

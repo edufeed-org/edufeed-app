@@ -6,7 +6,7 @@
   own kind-3320 acceptance plus the owner's sync writes the public 30000.
 
   Concord submodules imported DIRECTLY (never the barrel) — the convention
-  every Concord component follows (see CLAUDE.md's Concord section).
+  every Concord component follows (see AGENTS.md's Concord section).
 -->
 <script>
   import {

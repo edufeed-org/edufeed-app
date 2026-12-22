@@ -1,7 +1,7 @@
 // @ts-nocheck
 /** @vitest-environment jsdom */
 // CommunityContentView must wire useContentDeletions alongside useProfileMap
-// (CLAUDE.md: any surface listing OTHER people's content). Without it the
+// (AGENTS.md: any surface listing OTHER people's content). Without it the
 // Articles/Wikis/Polls/Boards/Forum tabs never load other authors' kind-5s,
 // so deleted content keeps rendering from a stale local copy — and stays
 // shareable. HomeView/LearningView already follow the convention.

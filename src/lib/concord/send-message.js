@@ -11,7 +11,7 @@
 //
 // Dynamic import: this module is imported by ChannelChat.svelte; a static
 // package import would drag the concord dep tree toward SSR chunks, against
-// the src/lib/concord convention (see CLAUDE.md).
+// the src/lib/concord convention (see AGENTS.md).
 
 /**
  * @param {any} community ConcordCommunity

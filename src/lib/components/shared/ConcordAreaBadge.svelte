@@ -9,7 +9,7 @@
 
   Pure logic (abbreviation + color pick) lives in unlinked-areas.js
   (areaAbbreviation/areaColorClass) — imported directly from the concord
-  submodule, never the $lib/concord barrel, per CLAUDE.md's Concord
+  submodule, never the $lib/concord barrel, per AGENTS.md's Concord
   convention.
 
   Community icons ARE now rendered here (Armada parity follow-up): when

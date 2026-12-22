@@ -578,7 +578,7 @@
 
   // Read the `e` tags directly, not via getGroupDeleteEventInfo — that helper
   // memoizes on the event (getOrComputeCachedValue), which is a mutation
-  // inside $derived (see CLAUDE.md on applesauce functions that mutate).
+  // inside $derived (see AGENTS.md on applesauce functions that mutate).
   const deletedMessageIds = $derived(
     new Set(
       deletionEvents.flatMap((event) =>
@@ -836,7 +836,7 @@
   let settingsOpen = $state(false);
   // Bumps rosterSeq immediately for a snappy UI, then schedules one more
   // bump `delayMs` later into `ref.timer` (a plain mutable holder, not
-  // `$state` — see CLAUDE.md on internal timer refs). Two call sites below
+  // `$state` — see AGENTS.md on internal timer refs). Two call sites below
   // use this with different delays for different reasons, so the delay and
   // the timer handle are both parameters rather than baked in.
   /**

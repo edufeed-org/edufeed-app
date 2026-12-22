@@ -77,7 +77,7 @@
     return pubkeys;
   };
   const getAuthorProfiles = useProfileMap(contentPubkeys);
-  // The same items into the deletion watcher (CLAUDE.md: every surface
+  // The same items into the deletion watcher (AGENTS.md: every surface
   // listing OTHER people's content) — nothing else fetches other authors'
   // kind-5s, so without this a deleted event keeps rendering here.
   useContentDeletions(() => items);

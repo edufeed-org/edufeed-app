@@ -12,7 +12,7 @@
   import { resolve } from '$app/paths';
   import { modalStore } from '$lib/stores/modal.svelte.js';
   // Concord submodules imported DIRECTLY (never the barrel) — the convention
-  // every Concord call site follows (see CLAUDE.md's Concord section).
+  // every Concord call site follows (see AGENTS.md's Concord section).
   import { useConcordCommunity } from '$lib/concord/community.svelte.js';
   import { concordAreaDisplayName } from '$lib/concord/unlinked-areas.js';
   import { detachConcordArea } from '$lib/concord/attach.js';
@@ -271,7 +271,7 @@
   // Pure content read — NOT getProfileContent(): that memoises onto a Symbol
   // on the event, and a cache write from inside a $derived on a Svelte-state
   // proxy throws state_unsafe_mutation (same hazard as getReplaceableAddress /
-  // getPublicGroups — see CLAUDE.md). getCommunityProfileContent is pure AND
+  // getPublicGroups — see AGENTS.md). getCommunityProfileContent is pure AND
   // dual-shape, so it also works on the layout's parsed profile.
   const teardownExpected = $derived.by(() => {
     let name = '';

@@ -115,7 +115,7 @@ export async function wipeConcordData(pubkey) {
  * and unsubscribe. `communityList$`/`inviteList$` are switchMap chains over
  * BehaviorSubjects (see applesauce-concord's client.js), so they replay
  * their current value to a new subscriber — no need to pull in rxjs's
- * firstValueFrom for this. Declared-then-assigned per CLAUDE.md's RxJS
+ * firstValueFrom for this. Declared-then-assigned per AGENTS.md's RxJS
  * subscription ordering rule (a synchronous emission inside `subscribe()`
  * would otherwise read `sub` before it's initialized).
  * @template T

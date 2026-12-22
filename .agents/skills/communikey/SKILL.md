@@ -16,12 +16,12 @@ A standard for creating, managing, and publishing to communities on Nostr using 
 
 ## Event Kinds
 
-| Kind | Type | Purpose |
-|------|------|---------|
-| 10222 | Replaceable | Community definition |
+| Kind  | Type        | Purpose                                                             |
+| ----- | ----------- | ------------------------------------------------------------------- |
+| 10222 | Replaceable | Community definition                                                |
 | 30000 | Addressable | Follow set `d=communities` — the user's joined communities (NIP-51) |
-| 30223 | Addressable | Section override by root-group moderators (moderated communities) |
-| 30222 | Addressable | Targeted publication — **legacy, read-only** |
+| 30223 | Addressable | Section override by root-group moderators (moderated communities)   |
+| 30222 | Addressable | Targeted publication — **legacy, read-only**                        |
 
 Kind 30382 (the original "community relationship" event) is retired: the app migrated to the kind 30000 follow set in commit 71283dba and neither writes nor reads 30382.
 
@@ -64,21 +64,21 @@ A community is created when a keypair publishes a kind 10222 event. The pubkey b
 
 ### Tag Reference
 
-| Tag | Purpose |
-|-----|---------|
-| `r` | Relay URLs (first is main relay); `["r", url, "enforced"]` marks a relay that stores only allowed authors' content, always written to when publishing into the community |
-| `blossom` | Blossom server URLs |
-| `mint` | Cashu mint URL |
-| `content` | Content type section name |
-| `k` | Event kind (within content section) |
-| `strict` | `["strict", "content"]` — content sections are exhaustive (see below) |
-| `fee` | `[kind, amount, "sat"]` admission fee |
-| `exclusive` | `"true"` if content ONLY for this community |
-| `access` | Who may publish in the section (moderated communities, see Publishing Permissions) |
-| `a` | **Legacy:** badge `30009:…` or profile list `30000:…` requirement, read only |
-| `location` | Community location |
-| `g` | Geohash |
-| `description` | Override profile description |
+| Tag           | Purpose                                                                                                                                                                  |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `r`           | Relay URLs (first is main relay); `["r", url, "enforced"]` marks a relay that stores only allowed authors' content, always written to when publishing into the community |
+| `blossom`     | Blossom server URLs                                                                                                                                                      |
+| `mint`        | Cashu mint URL                                                                                                                                                           |
+| `content`     | Content type section name                                                                                                                                                |
+| `k`           | Event kind (within content section)                                                                                                                                      |
+| `strict`      | `["strict", "content"]` — content sections are exhaustive (see below)                                                                                                    |
+| `fee`         | `[kind, amount, "sat"]` admission fee                                                                                                                                    |
+| `exclusive`   | `"true"` if content ONLY for this community                                                                                                                              |
+| `access`      | Who may publish in the section (moderated communities, see Publishing Permissions)                                                                                       |
+| `a`           | **Legacy:** badge `30009:…` or profile list `30000:…` requirement, read only                                                                                             |
+| `location`    | Community location                                                                                                                                                       |
+| `g`           | Geohash                                                                                                                                                                  |
+| `description` | Override profile description                                                                                                                                             |
 
 ### Strict Content Declarations
 
@@ -152,11 +152,13 @@ Targets existing content at one or more communities (max 12).
 ### Reference Types
 
 **Event reference (`e` tag):**
+
 ```json
 ["e", "<event-id>", "<relay-hint>", "<pubkey-hint>"]
 ```
 
 **Addressable reference (`a` tag):**
+
 ```json
 ["a", "<kind>:<pubkey>:<d-tag>", "<relay-hint>"]
 ```
@@ -180,9 +182,7 @@ All new content targets a community with an `h` tag carrying the community pubke
 ```json
 {
   "kind": 9,
-  "tags": [
-    ["h", "<community-pubkey>"]
-  ],
+  "tags": [["h", "<community-pubkey>"]],
   "content": "Hello community!"
 }
 ```

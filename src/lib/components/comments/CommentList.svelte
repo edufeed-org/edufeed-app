@@ -50,7 +50,7 @@
   } = $props();
 
   // $state.raw: comment events carry Symbol-based seen-relays metadata; deep
-  // proxying breaks it (see CLAUDE.md). The array is always replaced wholesale.
+  // proxying breaks it (see AGENTS.md). The array is always replaced wholesale.
   let flatComments = $state.raw(/** @type {any[]} */ ([]));
   let isLoading = $state(true);
   let commentTree = $derived(

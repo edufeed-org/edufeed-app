@@ -3,7 +3,7 @@
 // app-relay-service.svelte.js, never from `runtimeConfig.appRelays`. The raw
 // config is the server default only: reading it skips the user's kind 30002
 // overrides, and pairing it with `runtimeConfig.fallbackRelays` also ignores
-// gated mode. See CLAUDE.md "User Relay Overrides".
+// gated mode. See AGENTS.md "User Relay Overrides".
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { execSync } from 'node:child_process';

@@ -107,7 +107,7 @@
   /**
    * @type {import("$lib/types/calendar.js").CalendarEvent[]}
    * Use $state.raw because events carry Symbol-based seen-relay metadata
-   * that breaks under Svelte 5's deep proxies (see CLAUDE.md).
+   * that breaks under Svelte 5's deep proxies (see AGENTS.md).
    */
   let allCalendarEvents = $state.raw(
     /** @type {import("$lib/types/calendar.js").CalendarEvent[]} */ ([])

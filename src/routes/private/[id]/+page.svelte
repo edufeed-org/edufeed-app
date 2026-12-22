@@ -9,7 +9,7 @@
   owner correctly (material.owner) without a 10222 to compare against.
 
   Imports concord submodules DIRECTLY, never the $lib/concord barrel — the
-  convention every Concord call site follows (see CLAUDE.md's Concord
+  convention every Concord call site follows (see AGENTS.md's Concord
   section): the barrel deliberately never re-exports storage.js (a static
   applesauce-core-concord import) to stay SSR-clean. This route has
   ssr=false, but the import graph is still analyzed at build time, so the

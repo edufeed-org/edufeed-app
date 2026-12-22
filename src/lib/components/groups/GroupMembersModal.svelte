@@ -89,7 +89,7 @@
 
   // The two row actions that need more than a click — a free-text role and a
   // destructive removal — open their own small dialog instead of expanding
-  // inline (CLAUDE.md's modal grammar). Both hold the target pubkey.
+  // inline (AGENTS.md's modal grammar). Both hold the target pubkey.
   /** @type {string | null} */
   let roleDialogPubkey = $state(null);
   /** @type {string | null} */
@@ -206,7 +206,7 @@
   unconditionally into the dropdown (DaisyUI's focus-driven form, as in
   EventContextMenu) rather than behind an {#if open} — a wrapping flex line of
   five text buttons is what made this modal read as unstyled, and btn-xs text
-  labels are ruled out by CLAUDE.md's Buttons section.
+  labels are ruled out by AGENTS.md's Buttons section.
 -->
 {#snippet memberRow(
   /** @type {string} */ pubkey,

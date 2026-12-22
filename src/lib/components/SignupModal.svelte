@@ -69,7 +69,7 @@
 
   // Raw refs — must NOT be deeply proxied. Svelte 5's $state() wraps nested
   // objects in Proxies, which breaks `instanceof Uint8Array` checks inside
-  // @noble/secp256k1 signing (see CLAUDE.md "$state.raw() for Event Arrays
+  // @noble/secp256k1 signing (see AGENTS.md "$state.raw() for Event Arrays
   // with Symbol Data"). Same hazard applies to signer instances whose .key
   // field is a Uint8Array.
   let privateKey = $state.raw(/** @type {Uint8Array | null} */ (null));
@@ -90,7 +90,7 @@
   /** Selected community pubkeys (hex). Lives here so finishSignup can read it. */
   let selected = $state.raw(new SvelteSet());
 
-  /** Network pre-warm subscription (kind 10222). Plain `let` per CLAUDE.md $effect rules. */
+  /** Network pre-warm subscription (kind 10222). Plain `let` per AGENTS.md $effect rules. */
   /** @type {import('rxjs').Subscription | undefined} */
   let prewarmSub;
 

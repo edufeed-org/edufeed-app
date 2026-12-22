@@ -3,7 +3,7 @@
 // cross-client invite links (nostr:naddr…). A plain GET, not applesauce's
 // reactive `information$` (relay-information.svelte.js): this is called
 // from a click handler (invite-message composition), not a component's
-// setup, where hooks are not allowed (see CLAUDE.md "Hooks Cannot Be Called
+// setup, where hooks are not allowed (see AGENTS.md "Hooks Cannot Be Called
 // from Async Handlers").
 import { normalizeURL } from 'applesauce-core/helpers/url';
 

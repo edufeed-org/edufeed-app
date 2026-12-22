@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Publish a webxdc app's kind-1063 event so it can be curated via
- * `WEBXDC_APPS` (see .env.example and CLAUDE.md's Interactive Resources
+ * `WEBXDC_APPS` (see .env.example and the kind-1063-media skill's webxdc
  * section). The event is the same dual-purpose NIP-94 file metadata + NIP-DC
  * discovery shape the resource form's `publishLicenseAttestation` emits for
  * uploaded webxdc packages — this script is the equivalent one-off tool for
