@@ -31,3 +31,16 @@ retired 2026-08-31 (merged into main) — never base new work on it.
 
 CI lives in `.forgejo/workflows/docker-build.yml` (Forgejo Actions only;
 GitHub is a passive mirror).
+
+## Exceptions and conventions
+
+- **Hotfixes may skip the RC.** When main is broken in production, merge the
+  fix and tag `vX.Y.Z` directly; every other release goes through an RC.
+- **The RC commit carries the final version.** `package.json` and the
+  CHANGELOG already say `X.Y.Z` on the RC commit, so promoting the RC is
+  only a new tag on the same commit — no new commit, no rebuild.
+- **Releases are git tags only.** No Nostr release events (kind 30063) are
+  published for the app.
+- **A pushed commit is not a deployed build.** CI builds and publishes
+  images; deploying dev.edufeed.org and production is a separate step.
+  Check the image tag that is actually running before judging a bug report.

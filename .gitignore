@@ -65,6 +65,7 @@ screenshots/
 docs/*
 !docs/protocol/
 !docs/guides/
+!docs/decisions/
 
 # scripts/termi-eval-models.sh output
 /scratch/

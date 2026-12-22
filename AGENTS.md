@@ -1,6 +1,6 @@
 # Edufeed-App — instructions for coding agents
 
-This file is the project's agent instructions (agents.md convention). `CLAUDE.md` only imports it, so Claude Code reads the same text. Topic skills live in `.agents/skills/` (`.claude/skills` is a symlink to it); load the one a task names. The protocol side — every event kind, our spec drafts, where we differ from a spec — is in `docs/protocol/`.
+This file is the project's agent instructions (agents.md convention). `CLAUDE.md` only imports it, so Claude Code reads the same text. Topic skills live in `.agents/skills/` (`.claude/skills` is a symlink to it); load the one a task names. The protocol side — every event kind, our spec drafts, where we differ from a spec — is in `docs/protocol/`. Product and protocol decisions with their reasons are in `docs/decisions/`: read the record before changing behaviour it covers.
 
 ## Project Overview
 
@@ -528,6 +528,14 @@ Worktrees live next to the checkout in `../edufeed-app-wt/<slug>` on a `pr/<slug
 - The pre-push hook (`pnpm check`) runs once **per push destination** — pushing to all three via `origin` triggers svelte-check 3×. A real push can take 1-2+ minutes.
 - This repo has multiple nostr maintainers, each with their own storage bucket across `relay.ngit.dev` / `gitnostr.com` / `ngit.danconwaydev.com` — one `git push origin` can fan out to 6+ underlying targets. Run `ngit repo` to see current maintainers/servers.
 
+PR events are immutable once published, so get them right on the first push:
+
+- Push a PR with explicit, ASCII-only options: `git push -u origin pr/<slug> -o 'title=…' -o 'description=…'` (literal `\n\n` between paragraphs). Without them a cached title or description from an earlier push can be reused; non-ASCII characters arrive mangled.
+- The PR's branch name comes from the **checked-out** branch, not the pushed ref: check out (or work in the worktree of) each branch before pushing it. A closed PR keeps its branch name; a later push of that name updates the closed PR, so use a new name.
+- A revision (force-push) never updates title or description: use `ngit pr set-subject <nevent> --subject …` and `ngit pr set-cover-note <nevent> --body …`. Check the result with `ngit pr view <nevent>`.
+- `git push -d` means `--delete`, not ngit's `--defaults`.
+- When starting on an issue, label it `in-progress` (`ngit issue label <nevent> --label in-progress`) and put open questions on the issue (`ngit issue comment`), not only in a chat.
+
 ## Testing
 
 This project uses **Test-Driven Development (TDD)** — write failing tests first, then implement.
@@ -556,6 +564,17 @@ Before changing existing behavior, always follow this sequence:
 5. **Verify** — Re-run all related tests, then check the flow in a real browser
 
 For refactors that preserve behavior (like extracting a shared hook), add tests **before** the refactor to lock in the expected behavior, then verify they still pass after. Use component/unit tests for this.
+
+### Working rules
+
+How a change is verified before anyone is told it is done:
+
+- **Plan, then simplify.** Before presenting a plan, check every new piece against existing applesauce actions and helpers, count the new files and components and reduce them, drop speculative options, and name the failing test first for each step.
+- **Every UI state.** Screenshot default, hover, focus, selected/active and at least one unusual data shape (URL instead of text, a wrapping label, a missing field) — global CSS overrides hide regressions in non-default states.
+- **Nostr against a live relay.** Run anything that queries or publishes before saying it works, and read published events back (`docs/decisions/0002-relay-ok-is-not-proof-of-storage.md`). Use `nak` for ad-hoc work (`nak req -k <kind> … </dev/null`: without stdin redirected it waits for input and prints nothing).
+- **Test identities are recorded and removed.** Record every key, community or group created for a test before publishing anything, and delete what was created when done (kind 5, kind 9008 for groups, checked on the relay).
+- **Related tests locally, the full suite in CI.** Run the tests that cover the change before pushing; the pre-push hook type-checks once. CI (`ci/test.Dockerfile`) runs check, lint and the full suite on every push to `main` and `pr/**`, and no image is built for a red commit. Do not merge a PR whose CI run failed; report failures that already exist on `main` as such, with the commit that caused them.
+- **Subagents' claims are re-run.** A delegated "tests pass" or "check is clean" counts only after the same command was run again by whoever reports it.
 
 ## Design Principles
 
