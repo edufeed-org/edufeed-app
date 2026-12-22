@@ -1,6 +1,6 @@
 // Every Nostr event kind the app reads or writes, and where its definition
 // lives. src/lib/__tests__/protocol-kinds.test.js keeps this list in step
-// with the code and with the upstream kind tables (upstream-kinds.json,
+// with the code and with the upstream kind registry (upstream-kinds.json,
 // refreshed by scripts/update-upstream-kinds.mjs).
 //
 // Adding a kind: add the entry here first. Picking a NEW kind number for
@@ -9,7 +9,7 @@
 //
 // status:
 //   nip        defined in a merged NIP (spec = the NIP)
-//   registered named in the upstream tables, defined outside the NIPs repo
+//   registered named in the upstream kind registry, defined outside the NIPs repo
 //   draft      defined by a spec outside the NIPs repo that is not registered
 //   app        defined only by this app (spec = where we wrote it down)
 // legacy: read (and deleted) only; the app no longer writes it.

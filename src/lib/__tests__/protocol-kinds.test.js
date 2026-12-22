@@ -10,7 +10,10 @@ import { KINDS, KIND_STATUSES } from '$lib/protocol/kinds.js';
 import { renderKindsDoc } from '$lib/protocol/kinds-doc.js';
 import upstreamSnapshot from '$lib/protocol/upstream-kinds.json';
 
-/** @type {{ sources: typeof upstreamSnapshot.sources, kinds: Record<string, string> }} */
+/**
+ * @typedef {{ url: string, commit: string }} UpstreamSource
+ * @type {{ sources: { registryOfKinds: UpstreamSource, nips?: UpstreamSource }, kinds: Record<string, string> }}
+ */
 const upstream = upstreamSnapshot;
 
 const ROOT = join(import.meta.dirname, '..', '..', '..');
@@ -111,10 +114,11 @@ describe('docs/protocol/kinds.md', () => {
   });
 });
 
-describe('kind registry against the upstream tables', () => {
+describe('kind registry against upstream (registry-of-kinds)', () => {
   it('names the upstream sources it was compared with', () => {
     expect(upstream.sources.registryOfKinds.commit).toMatch(/^[0-9a-f]{40}$/);
-    expect(upstream.sources.nips.commit).toMatch(/^[0-9a-f]{40}$/);
+    // the nips README is a source only while it still has a kind table
+    if (upstream.sources.nips) expect(upstream.sources.nips.commit).toMatch(/^[0-9a-f]{40}$/);
     expect(Object.keys(upstream.kinds).length).toBeGreaterThan(200);
   });
 
@@ -125,7 +129,7 @@ describe('kind registry against the upstream tables', () => {
     expect(collisions).toEqual([]);
   });
 
-  it('marks a kind registered only when the upstream tables have it', () => {
+  it('marks a kind registered only when registry-of-kinds has it', () => {
     const wrong = KINDS.filter(
       (e) => e.status === 'registered' && !(String(e.kind) in upstream.kinds)
     ).map((e) => e.kind);

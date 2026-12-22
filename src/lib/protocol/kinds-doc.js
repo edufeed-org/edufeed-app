@@ -5,7 +5,7 @@ import { KINDS } from './kinds.js';
 
 const STATUS_TEXT = {
   nip: 'Defined in a merged NIP',
-  registered: 'Named in the upstream kind tables, defined outside the NIPs repo',
+  registered: 'Named in the upstream kind registry, defined outside the NIPs repo',
   draft: 'Defined by a spec outside the NIPs repo, not registered upstream',
   app: 'Defined only by this app'
 };
