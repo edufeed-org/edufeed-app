@@ -8,15 +8,25 @@ FROM node:22-alpine
 
 WORKDIR /app
 
+# Tests read CI to give time limits room on the slower runner (vitest.setup.js).
+ENV CI=true
+
 RUN apk add --no-cache git && corepack enable && corepack prepare pnpm@10.28.0 --activate
 
 COPY package.json pnpm-lock.yaml ./
 COPY patches/ ./patches/
-RUN pnpm install --frozen-lockfile
+RUN pnpm install --frozen-lockfile --reporter=append-only
 
 COPY . .
 
-# svelte-check over ~11k files needs more than node's default heap.
-RUN NODE_OPTIONS=--max-old-space-size=6144 pnpm run check
+# The log shows what needs action: errors, not the svelte-check warnings
+# (774 lines; they stay visible in a local `pnpm check`), and the console
+# output of failing tests only (passing tests logged ~4000 lines of expected
+# errors). A failure is then near the end of the log.
+#
+# svelte-check over ~11k files needs more than node's default heap; it peaks
+# at ~3.4 GB. The runner VM has 6 GB in all; a 6 GB cap could let the heap
+# grow into swap before collecting.
+RUN NODE_OPTIONS=--max-old-space-size=4096 pnpm run check --threshold error
 RUN pnpm run lint
-RUN pnpm test
+RUN pnpm test --reporter=dot --silent=passed-only

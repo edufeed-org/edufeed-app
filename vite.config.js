@@ -51,6 +51,8 @@ export default defineConfig({
     // process.env.TZ themselves and restore it.
     env: { TZ: 'Europe/Berlin' },
     hookTimeout: 30000,
+    // CI runs on a 4-core VM under full parallel load (see vitest.setup.js).
+    testTimeout: process.env.CI ? 20000 : 5000,
     // SvelteKit's vite plugin puts 'browser' ahead of 'node'/'require' in the
     // client resolve.conditions list, and vitest's node-environment tests
     // still go through that same resolver — so a bare `import ... from 'ws'`
