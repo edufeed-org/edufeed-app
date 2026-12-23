@@ -1,6 +1,6 @@
 ---
 name: amb-educational
-description: AMB educational resources (kind 30142): NIP-50 search via pool.request (a ranked search is one response per relay, never a feed window or a cached one-shot), SKOS concept-ID filters, and the resource form variant registry with NIP-32 labeling. Use when working on educational search, amb-search.js, searchQueryBuilder.js, ResourceFormWizard, or resource-form-variants.js.
+description: 'AMB educational resources (kind 30142): NIP-50 search via pool.request (a ranked search is one response per relay, never a feed window or a cached one-shot), SKOS concept-ID filters, and the resource form variant registry with NIP-32 labeling. Use when working on educational search, amb-search.js, searchQueryBuilder.js, ResourceFormWizard, or resource-form-variants.js.'
 ---
 
 ## Educational Content (AMB - kind 30142)

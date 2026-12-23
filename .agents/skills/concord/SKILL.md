@@ -1,6 +1,6 @@
 ---
 name: concord
-description: Concord (CORD) private channels inside communities via applesauce-concord: wrapper-module import rules, lockstep pins, relay sets, kind 1059/13302/13303 sync, notifications and read-state, reply sending. Use for any Concord, CORD, Kanäle, private-channel, kind-1059 gift-wrap stream, or applesauce-concord bump work.
+description: 'Concord (CORD) private channels inside communities via applesauce-concord: wrapper-module import rules, lockstep pins, relay sets, kind 1059/13302/13303 sync, notifications and read-state, reply sending. Use for any Concord, CORD, Kanäle, private-channel, kind-1059 gift-wrap stream, or applesauce-concord bump work.'
 ---
 
 ## Concord Private Channels (CORD, Beta)
