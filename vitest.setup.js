@@ -66,3 +66,13 @@ if (typeof Blob !== 'undefined' && typeof Blob.prototype.arrayBuffer !== 'functi
     });
   };
 }
+
+// CI runs the suite on a 4-core runner VM under full parallel load, where a
+// component test that takes 0.5 s here can take several seconds. The limits
+// that encode "this should be quick" stay strict locally and get room in CI
+// (vite.config.js raises testTimeout the same way). They are generous on
+// purpose: they catch a hang or a blow-up, not a slow machine.
+if (process.env.CI && typeof window !== 'undefined') {
+  const { configure } = await import('@testing-library/svelte');
+  configure({ asyncUtilTimeout: 5000 });
+}

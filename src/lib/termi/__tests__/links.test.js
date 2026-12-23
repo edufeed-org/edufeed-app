@@ -614,8 +614,10 @@ describe('fix round 4: canonical links, comment rule, linear time', () => {
     const t = performance.now();
     kit.safe(md);
     kit.exported(md);
-    // marked's own lexer takes ~200 ms of this on a 100k input; the rest is linear
-    expect(performance.now() - t).toBeLessThan(1500);
+    // marked's own lexer takes ~200 ms of this on a 100k input; the rest is
+    // linear. A backtracking blow-up takes minutes, so CI's slower runner gets
+    // four times the budget without hiding one.
+    expect(performance.now() - t).toBeLessThan(process.env.CI ? 6000 : 1500);
   });
 
   it('round-trips a whole allowed document byte for byte, and safe is idempotent', () => {
