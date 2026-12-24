@@ -1,6 +1,9 @@
 #!/usr/bin/env node
 // Refresh src/lib/protocol/upstream-kinds.json: the kinds upstream Nostr has
-// a name for, used by the kind-registry test to find collisions.
+// a name for, used by the kind-registry test to find collisions; and
+// src/lib/protocol/registry-schema.json: the registry-of-kinds schema of the
+// kinds the app uses (kinds.js), used by protocol-schema.test.js to check
+// the tags the app writes.
 //
 // Usage:
 //   node scripts/update-upstream-kinds.mjs <registry-of-kinds checkout> [<nips checkout>]
@@ -14,6 +17,8 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
+import { parse } from 'yaml';
+import { KINDS } from '../src/lib/protocol/kinds.js';
 
 const [registryDir, nipsDir] = process.argv.slice(2);
 if (!registryDir) {
@@ -79,3 +84,36 @@ const snapshot = {
 const out = new URL('../src/lib/protocol/upstream-kinds.json', import.meta.url);
 writeFileSync(out, JSON.stringify(snapshot, null, 2) + '\n');
 console.log(`${Object.keys(sorted).length} kinds written to ${out.pathname}`);
+
+// The schema of our kinds, anchors resolved, descriptions dropped.
+const registry = parse(readFileSync(join(registryDir, 'schema.yaml'), 'utf8'), {
+  maxAliasCount: -1
+});
+/** @param {any} spec */
+const stripDescriptions = (spec) =>
+  JSON.parse(JSON.stringify(spec, (key, value) => (key === 'description' ? undefined : value)));
+/** @type {Record<string, any>} */
+const ourKinds = {};
+for (const { kind } of [...KINDS].sort((a, b) => a.kind - b.kind)) {
+  const spec = registry.kinds[kind];
+  if (!spec) continue;
+  const { content, required, tags } = spec;
+  ourKinds[kind] = stripDescriptions({ content, required, tags });
+}
+const schemaOut = new URL('../src/lib/protocol/registry-schema.json', import.meta.url);
+writeFileSync(
+  schemaOut,
+  JSON.stringify(
+    {
+      source: {
+        url: 'https://github.com/nostr-protocol/registry-of-kinds',
+        commit: commitOf(registryDir)
+      },
+      generic_tags: stripDescriptions(registry.generic_tags),
+      kinds: ourKinds
+    },
+    null,
+    1
+  ) + '\n'
+);
+console.log(`${Object.keys(ourKinds).length} kind schemas written to ${schemaOut.pathname}`);

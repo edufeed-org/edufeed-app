@@ -8,6 +8,31 @@ Add an entry when you write a tag, kind or meaning that no spec defines,
 and remove it when the spec or the code catches up. Kinds that are ours
 alone are listed in `kinds.md` (status "Defined only by this app").
 
+This file is the index for developers of this app. What other clients and
+publishers need in order to write and read the same data (a NIP extension
+too small for a NIP of its own, how an edufeed or NOPE service behaves) is
+documented as an article in the [edufeed/wikis](https://git.edufeed.org/edufeed/wikis)
+repo (`articles/<d-tag>.md`, published as kind 30818); the entry here links
+to it.
+
+Tag shapes are checked against the registry-of-kinds schema with
+`nak-dev validate --all --schema <registry-of-kinds>/schema.yaml` on events
+read back from a relay (patched nak, see [upstream-issues.md](upstream-issues.md)).
+
+## Rules of a spec the app does not follow
+
+### `t` tags keep the typed spelling (NIP-24)
+
+NIP-24: the value of a `t` tag "MUST be a lowercase string". The app writes
+hashtags as the user typed them (`Gamification`, `social media`) and
+dedupes them case-insensitively, because the calendar clients we checked
+(Plektos, Flockstr, Formstr, Coracle) and most calendar events on public
+relays do the same (commit 7fc058e84, kept on 2026-12-24 by laoc). Readers
+match case-insensitively; queries ask for the spellings that occur
+(`tagVariants`).
+
+Code: `src/lib/helpers/hashtags.js` (`normalizeHashtag`).
+
 ## Meanings the spec does not give
 
 ### `h` outside NIP-29 groups
@@ -39,6 +64,15 @@ NIP-52 names participants with `p` tags. People without a Nostr account are
 written as `["participant", <name>, "", <role>]`, the same slot layout.
 
 Code: `src/lib/helpers/calendar.js`.
+
+### Educational attributes on calendar events (NIP-52)
+
+Kinds 31922/31923 carry `registrationRequired`, `price`,
+`eventAttendanceMode` and the flattened `educationalLevel:*` triples, and
+`p` roles. Specified for other publishers in the wiki article
+[edufeed-calendar-event-tags](https://git.edufeed.org/edufeed/wikis/src/branch/main/articles/edufeed-calendar-event-tags.md).
+
+Code: `src/lib/helpers/calendar-attributes.js`.
 
 ### Group meetings (NIP-52 inside NIP-29)
 

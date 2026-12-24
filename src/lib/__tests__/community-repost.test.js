@@ -15,7 +15,19 @@ vi.mock('$lib/services/publish-service.js', () => ({
   publishEventOptimistic: (/** @type {any[]} */ ...args) => mockPublishEventOptimistic(...args)
 }));
 
-import { createCommunityRepost, createCommunityReposts } from '$lib/helpers/communityRepost.js';
+vi.mock('$lib/services/relay-service.svelte.js', async (importOriginal) => ({
+  ...(await importOriginal()),
+  getPrimaryWriteRelay: vi.fn(async () => 'wss://author-outbox.example/')
+}));
+
+import { addSeenRelay } from 'applesauce-core/helpers';
+import { validateAgainstRegistry } from '$lib/protocol/registry-validator.js';
+import registrySchema from '$lib/protocol/registry-schema.json';
+import {
+  createCommunityRepost,
+  createCommunityReposts,
+  createRepost
+} from '$lib/helpers/communityRepost.js';
 
 /** @type {any} */
 let lastSignedEvent = null;
@@ -239,5 +251,51 @@ describe('createRepost (plain, no community)', () => {
     const { createRepost } = await import('$lib/helpers/communityRepost.js');
     await createRepost({ ...fakeNonReplaceableEvent, id: 'event789', tags: [['-']] }, fakeSigner);
     expect(fakeSigner.signEvent.mock.calls[0][0].content).toBe('');
+  });
+});
+
+describe('relay hints (NIP-18: the e tag MUST name a relay)', () => {
+  /** @param {string[][]} tags @param {string} name */
+  const tag = (tags, name) => tags.find((t) => t[0] === name);
+
+  it('points e and a at a relay the event was seen on, p at the author outbox', async () => {
+    const seen = { ...fakeEvent, id: 'seen-event' };
+    addSeenRelay(seen, 'wss://relay.edufeed.org/');
+
+    await createCommunityRepost(seen, 'comm-a', fakeSigner);
+
+    const { tags } = fakeSigner.signEvent.mock.calls[0][0];
+    expect(tag(tags, 'e')).toEqual(['e', 'seen-event', 'wss://relay.edufeed.org/']);
+    expect(tag(tags, 'a')).toEqual([
+      'a',
+      '30023:author-pubkey:my-article',
+      'wss://relay.edufeed.org/'
+    ]);
+    expect(tag(tags, 'p')).toEqual(['p', 'author-pubkey', 'wss://author-outbox.example/']);
+  });
+
+  it('fits the registry-of-kinds schema, apart from its content rule', async () => {
+    const PK = 'c'.repeat(64);
+    const article = { ...fakeEvent, id: 'f'.repeat(64), pubkey: PK };
+    addSeenRelay(article, 'wss://relay.edufeed.org/');
+
+    await createCommunityRepost(article, 'e'.repeat(64), fakeSigner);
+
+    // The schema wants JSON content on every kind 16; NIP-18 allows it empty
+    // when an a tag is present (docs/protocol/upstream-issues.md). When this
+    // fails because the list is empty, upstream fixed it: remove the entry.
+    expect(
+      validateAgainstRegistry(
+        fakeSigner.signEvent.mock.calls[0][0],
+        /** @type {any} */ (registrySchema)
+      )
+    ).toEqual(['content: invalid json']);
+  });
+
+  it("falls back to the author's outbox when the event has no seen relay", async () => {
+    await createRepost({ ...fakeNonReplaceableEvent, id: 'unseen' }, fakeSigner);
+
+    const { tags } = fakeSigner.signEvent.mock.calls[0][0];
+    expect(tag(tags, 'e')).toEqual(['e', 'unseen', 'wss://author-outbox.example/']);
   });
 });

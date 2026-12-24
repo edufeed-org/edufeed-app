@@ -122,3 +122,17 @@ export function customEmojisIn(text, customSets) {
   }
   return [...found.values()];
 }
+
+/**
+ * Emojis of a kind 30030 pack as we write them into `emoji` tags: trimmed
+ * (packs exist with a trailing space in the url, which every reaction then
+ * copied), entries without shortcode or url dropped.
+ *
+ * @param {{ shortcode: string, url: string }[]} emojis
+ * @returns {{ shortcode: string, url: string }[]}
+ */
+export function cleanPackEmojis(emojis) {
+  return emojis
+    .map((emoji) => ({ shortcode: emoji.shortcode?.trim() ?? '', url: emoji.url?.trim() ?? '' }))
+    .filter((emoji) => emoji.shortcode && emoji.url);
+}

@@ -1,5 +1,8 @@
 import { ShareFactory } from 'applesauce-common/factories';
+import { setShareTags } from 'applesauce-common/operations/share';
+import { getSeenRelays } from 'applesauce-core/helpers';
 import { isProtectedEvent } from 'applesauce-core/helpers/event';
+import { getPrimaryWriteRelay } from '$lib/services/relay-service.svelte.js';
 import { finalizeDraft } from '$lib/helpers/event-factory.js';
 import { publishEventOptimistic } from '$lib/services/publish-service.js';
 import {
@@ -110,7 +113,15 @@ async function share(event, communityPubkeys, signer) {
   // Checked here rather than only in the dialog so every caller is covered.
   if (isDeletedEvent(event)) return false;
 
-  const template = await finalizeDraft(ShareFactory.share(event));
+  // ShareFactory.share() writes the e/a/p tags without relay hints; NIP-18
+  // requires one on the e tag. setShareTags fills them into those tags.
+  const authorRelay = () => getPrimaryWriteRelay(event.pubkey);
+  const eventRelay = async () => getSeenRelays(event)?.values().next().value ?? authorRelay();
+  const template = await setShareTags(
+    event,
+    eventRelay,
+    authorRelay
+  )(await finalizeDraft(ShareFactory.share(event)));
 
   // Add h-tag for each community — single event, multiple targets
   for (const pubkey of communityPubkeys) {

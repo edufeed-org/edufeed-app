@@ -8,6 +8,7 @@ import { getCalendarRelays } from '$lib/helpers/relay-helper.js';
 import { getSeenRelays, normalizeURL } from 'applesauce-core/helpers';
 import { activeDateLocale, formatDate } from '$lib/helpers/dates.js';
 import { normalizeHashtags } from '$lib/helpers/hashtags.js';
+import { unique } from '$lib/helpers/unique.js';
 import * as m from '$lib/paraglide/messages';
 import {
   parseCalendarTimestamp,
@@ -1252,7 +1253,7 @@ export function buildCalendarEventTags(formData, eventData, dTag, hTag) {
   // h-tag(s) for community targeting (Communikey spec)
   if (hTag) {
     const hTags = Array.isArray(hTag) ? hTag : [hTag];
-    for (const h of hTags) {
+    for (const h of unique(hTags)) {
       if (h) tags.push(['h', h]);
     }
   }

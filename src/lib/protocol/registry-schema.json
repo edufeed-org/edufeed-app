@@ -1,0 +1,3234 @@
+{
+ "source": {
+  "url": "https://github.com/nostr-protocol/registry-of-kinds",
+  "commit": "c3fb60fe13e9015f118f1f8df20c527cc51f9075"
+ },
+ "generic_tags": {
+  "t": {
+   "type": "lowercase",
+   "required": true
+  },
+  "L": {
+   "type": "free",
+   "required": true
+  },
+  "l": {
+   "type": "lowercase",
+   "required": true,
+   "next": {
+    "type": "free",
+    "required": true
+   }
+  },
+  "expiration": {
+   "type": "timestamp",
+   "required": true
+  },
+  "h": {
+   "type": "free",
+   "required": true
+  }
+ },
+ "kinds": {
+  "0": {
+   "content": {
+    "type": "json"
+   },
+   "tags": [
+    {
+     "name": "emoji",
+     "next": {
+      "type": "free",
+      "required": true,
+      "next": {
+       "type": "url",
+       "required": true
+      }
+     }
+    }
+   ]
+  },
+  "1": {
+   "content": {
+    "type": "free"
+   },
+   "tags": [
+    {
+     "name": "e",
+     "next": {
+      "type": "id",
+      "required": true,
+      "next": {
+       "type": "relay",
+       "next": {
+        "type": "constrained",
+        "either": [
+         "reply",
+         "root"
+        ],
+        "next": {
+         "type": "pubkey"
+        }
+       }
+      }
+     }
+    },
+    {
+     "name": "q",
+     "next": {
+      "type": "id",
+      "required": true,
+      "next": {
+       "type": "relay",
+       "next": {
+        "type": "pubkey"
+       }
+      }
+     }
+    },
+    {
+     "name": "q",
+     "next": {
+      "type": "addr",
+      "required": true,
+      "next": {
+       "type": "relay"
+      }
+     }
+    },
+    {
+     "name": "p",
+     "next": {
+      "type": "pubkey",
+      "required": true,
+      "next": {
+       "type": "relay",
+       "next": {
+        "type": "free"
+       }
+      }
+     }
+    },
+    {
+     "name": "a",
+     "next": {
+      "type": "addr",
+      "required": true,
+      "next": {
+       "type": "relay"
+      }
+     }
+    },
+    {
+     "name": "subject",
+     "next": {
+      "type": "free",
+      "required": true
+     }
+    },
+    {
+     "name": "emoji",
+     "next": {
+      "type": "free",
+      "required": true,
+      "next": {
+       "type": "url",
+       "required": true
+      }
+     }
+    },
+    {
+     "name": "imeta",
+     "next": {
+      "type": "imeta",
+      "required": true,
+      "variadic": true
+     }
+    }
+   ]
+  },
+  "3": {
+   "content": {
+    "type": "free"
+   },
+   "tags": [
+    {
+     "name": "p",
+     "next": {
+      "type": "pubkey",
+      "required": true,
+      "next": {
+       "type": "relay",
+       "next": {
+        "type": "free"
+       }
+      }
+     }
+    }
+   ]
+  },
+  "4": {
+   "content": {
+    "type": "free"
+   },
+   "tags": [
+    {
+     "name": "p",
+     "next": {
+      "type": "pubkey",
+      "required": true,
+      "next": {
+       "type": "relay",
+       "next": {
+        "type": "free"
+       }
+      }
+     }
+    }
+   ]
+  },
+  "5": {
+   "content": {
+    "type": "free"
+   },
+   "tags": [
+    {
+     "name": "e",
+     "next": {
+      "type": "id",
+      "required": true
+     }
+    },
+    {
+     "name": "a",
+     "next": {
+      "type": "addr",
+      "required": true
+     }
+    },
+    {
+     "name": "k",
+     "next": {
+      "type": "kind",
+      "required": true
+     }
+    },
+    {
+     "name": "channel",
+     "next": {
+      "type": "hex",
+      "min": 64,
+      "max": 64
+     }
+    },
+    {
+     "name": "epoch",
+     "next": {
+      "type": "free"
+     }
+    },
+    {
+     "name": "ms",
+     "next": {
+      "type": "free"
+     }
+    }
+   ]
+  },
+  "6": {
+   "content": {
+    "type": "json"
+   },
+   "tags": [
+    {
+     "name": "e",
+     "next": {
+      "type": "id",
+      "required": true,
+      "next": {
+       "type": "relay",
+       "next": {
+        "type": "pubkey"
+       }
+      }
+     }
+    },
+    {
+     "name": "p",
+     "next": {
+      "type": "pubkey",
+      "required": true,
+      "next": {
+       "type": "relay",
+       "next": {
+        "type": "free"
+       }
+      }
+     }
+    }
+   ]
+  },
+  "7": {
+   "content": {
+    "type": "free"
+   },
+   "tags": [
+    {
+     "name": "e",
+     "next": {
+      "type": "id",
+      "required": true,
+      "next": {
+       "type": "relay",
+       "next": {
+        "type": "pubkey"
+       }
+      }
+     }
+    },
+    {
+     "name": "p",
+     "next": {
+      "type": "pubkey",
+      "required": true,
+      "next": {
+       "type": "relay",
+       "next": {
+        "type": "free"
+       }
+      }
+     }
+    },
+    {
+     "name": "k",
+     "next": {
+      "type": "kind",
+      "required": true
+     }
+    },
+    {
+     "name": "emoji",
+     "next": {
+      "type": "free",
+      "required": true,
+      "next": {
+       "type": "url",
+       "required": true
+      }
+     }
+    },
+    {
+     "name": "channel",
+     "next": {
+      "type": "hex",
+      "min": 64,
+      "max": 64
+     }
+    },
+    {
+     "name": "epoch",
+     "next": {
+      "type": "free"
+     }
+    },
+    {
+     "name": "ms",
+     "next": {
+      "type": "free"
+     }
+    },
+    {
+     "name": "h",
+     "next": {
+      "type": "hex",
+      "min": 64,
+      "max": 64
+     }
+    },
+    {
+     "name": "invited_at",
+     "next": {
+      "type": "timestamp"
+     }
+    },
+    {
+     "name": "invitation_proof",
+     "next": {
+      "type": "hex",
+      "min": 128,
+      "max": 128
+     }
+    }
+   ]
+  },
+  "8": {
+   "content": {
+    "type": "empty"
+   },
+   "tags": [
+    {
+     "name": "a",
+     "next": {
+      "type": "addr",
+      "required": true,
+      "next": {
+       "type": "relay"
+      }
+     }
+    },
+    {
+     "name": "p",
+     "next": {
+      "type": "pubkey",
+      "required": true,
+      "next": {
+       "type": "relay",
+       "next": {
+        "type": "free"
+       }
+      }
+     }
+    }
+   ]
+  },
+  "9": {
+   "content": {
+    "type": "free"
+   },
+   "tags": [
+    {
+     "name": "e",
+     "next": {
+      "type": "id",
+      "required": true,
+      "next": {
+       "type": "relay",
+       "next": {
+        "type": "constrained",
+        "either": [
+         "root"
+        ],
+        "next": {
+         "type": "pubkey"
+        }
+       }
+      }
+     }
+    },
+    {
+     "name": "q",
+     "next": {
+      "type": "id",
+      "required": true,
+      "next": {
+       "type": "relay",
+       "next": {
+        "type": "pubkey"
+       }
+      }
+     }
+    },
+    {
+     "name": "q",
+     "next": {
+      "type": "addr",
+      "required": true,
+      "next": {
+       "type": "relay"
+      }
+     }
+    },
+    {
+     "name": "p",
+     "next": {
+      "type": "pubkey",
+      "required": true,
+      "next": {
+       "type": "relay",
+       "next": {
+        "type": "free"
+       }
+      }
+     }
+    },
+    {
+     "name": "channel",
+     "next": {
+      "type": "hex",
+      "min": 64,
+      "max": 64
+     }
+    },
+    {
+     "name": "epoch",
+     "next": {
+      "type": "free"
+     }
+    },
+    {
+     "name": "ms",
+     "next": {
+      "type": "free"
+     }
+    }
+   ]
+  },
+  "11": {
+   "content": {
+    "type": "free"
+   },
+   "tags": [
+    {
+     "name": "title",
+     "next": {
+      "type": "free"
+     }
+    },
+    {
+     "name": "p",
+     "next": {
+      "type": "pubkey",
+      "required": true,
+      "next": {
+       "type": "relay",
+       "next": {
+        "type": "free"
+       }
+      }
+     }
+    },
+    {
+     "name": "q",
+     "next": {
+      "type": "id",
+      "required": true,
+      "next": {
+       "type": "relay",
+       "next": {
+        "type": "pubkey"
+       }
+      }
+     }
+    }
+   ]
+  },
+  "13": {
+   "content": {
+    "type": "free"
+   },
+   "tags": []
+  },
+  "14": {
+   "content": {
+    "type": "free"
+   },
+   "tags": [
+    {
+     "name": "p",
+     "next": {
+      "type": "pubkey",
+      "required": true,
+      "next": {
+       "type": "relay",
+       "next": {
+        "type": "free"
+       }
+      }
+     }
+    },
+    {
+     "name": "e",
+     "next": {
+      "type": "id",
+      "required": true,
+      "next": {
+       "type": "relay",
+       "next": {
+        "type": "pubkey"
+       }
+      }
+     }
+    },
+    {
+     "name": "q",
+     "next": {
+      "type": "id",
+      "required": true,
+      "next": {
+       "type": "relay",
+       "next": {
+        "type": "pubkey"
+       }
+      }
+     }
+    },
+    {
+     "name": "member",
+     "next": {
+      "type": "pubkey",
+      "required": true
+     }
+    },
+    {
+     "name": "subject",
+     "next": {
+      "type": "free",
+      "required": true
+     }
+    },
+    {
+     "name": "h",
+     "next": {
+      "type": "hex",
+      "min": 64,
+      "max": 64
+     }
+    },
+    {
+     "name": "epoch",
+     "next": {
+      "type": "free"
+     }
+    },
+    {
+     "name": "invited_at",
+     "next": {
+      "type": "timestamp"
+     }
+    },
+    {
+     "name": "invitation_proof",
+     "next": {
+      "type": "hex",
+      "min": 128,
+      "max": 128
+     }
+    }
+   ]
+  },
+  "15": {
+   "content": {
+    "type": "url"
+   },
+   "required": [
+    "p",
+    "file-type",
+    "encryption-algorithm",
+    "decryption-key",
+    "decryption-nonce",
+    "x"
+   ],
+   "tags": [
+    {
+     "name": "p",
+     "next": {
+      "type": "pubkey",
+      "required": true,
+      "next": {
+       "type": "relay",
+       "next": {
+        "type": "free"
+       }
+      }
+     }
+    },
+    {
+     "name": "e",
+     "next": {
+      "type": "id",
+      "required": true,
+      "next": {
+       "type": "relay",
+       "next": {
+        "type": "constrained",
+        "either": [
+         "reply"
+        ]
+       }
+      }
+     }
+    },
+    {
+     "name": "subject",
+     "next": {
+      "type": "free",
+      "required": true
+     }
+    },
+    {
+     "name": "file-type",
+     "next": {
+      "type": "free",
+      "required": true
+     }
+    },
+    {
+     "name": "encryption-algorithm",
+     "next": {
+      "type": "constrained",
+      "either": [
+       "aes-gcm"
+      ],
+      "required": true
+     }
+    },
+    {
+     "name": "decryption-key",
+     "next": {
+      "type": "free",
+      "required": true
+     }
+    },
+    {
+     "name": "decryption-nonce",
+     "next": {
+      "type": "free",
+      "required": true
+     }
+    },
+    {
+     "name": "x",
+     "next": {
+      "type": "hex",
+      "min": 64,
+      "max": 64,
+      "required": true
+     }
+    },
+    {
+     "name": "ox",
+     "next": {
+      "type": "hex",
+      "min": 64,
+      "max": 64
+     }
+    },
+    {
+     "name": "size",
+     "next": {
+      "type": "free"
+     }
+    },
+    {
+     "name": "dim",
+     "next": {
+      "type": "free"
+     }
+    },
+    {
+     "name": "thumbhash",
+     "next": {
+      "type": "free"
+     }
+    },
+    {
+     "name": "blurhash",
+     "next": {
+      "type": "free"
+     }
+    },
+    {
+     "name": "thumb",
+     "next": {
+      "type": "url"
+     }
+    },
+    {
+     "name": "fallback",
+     "next": {
+      "type": "url"
+     }
+    },
+    {
+     "name": "h",
+     "next": {
+      "type": "hex",
+      "min": 64,
+      "max": 64
+     }
+    },
+    {
+     "name": "epoch",
+     "next": {
+      "type": "free"
+     }
+    },
+    {
+     "name": "invited_at",
+     "next": {
+      "type": "timestamp"
+     }
+    },
+    {
+     "name": "invitation_proof",
+     "next": {
+      "type": "hex",
+      "min": 128,
+      "max": 128
+     }
+    }
+   ]
+  },
+  "16": {
+   "content": {
+    "type": "json"
+   },
+   "tags": [
+    {
+     "name": "e",
+     "next": {
+      "type": "id",
+      "required": true,
+      "next": {
+       "type": "relay",
+       "next": {
+        "type": "pubkey"
+       }
+      }
+     }
+    },
+    {
+     "name": "p",
+     "next": {
+      "type": "pubkey",
+      "required": true,
+      "next": {
+       "type": "relay",
+       "next": {
+        "type": "free"
+       }
+      }
+     }
+    },
+    {
+     "name": "k",
+     "next": {
+      "type": "kind",
+      "required": true
+     }
+    }
+   ]
+  },
+  "17": {
+   "content": {
+    "type": "free"
+   },
+   "required": [
+    "r"
+   ],
+   "tags": [
+    {
+     "name": "r",
+     "next": {
+      "type": "url",
+      "required": true
+     }
+    }
+   ]
+  },
+  "1018": {
+   "content": {
+    "type": "empty"
+   },
+   "tags": [
+    {
+     "name": "e",
+     "next": {
+      "type": "id",
+      "required": true,
+      "next": {
+       "type": "relay",
+       "next": {
+        "type": "pubkey"
+       }
+      }
+     }
+    },
+    {
+     "name": "response",
+     "next": {
+      "type": "free",
+      "required": true
+     }
+    }
+   ]
+  },
+  "1059": {
+   "content": {
+    "type": "free"
+   },
+   "tags": [
+    {
+     "name": "p",
+     "next": {
+      "type": "pubkey",
+      "required": true,
+      "next": {
+       "type": "relay",
+       "next": {
+        "type": "free"
+       }
+      }
+     }
+    },
+    {
+     "name": "k",
+     "next": {
+      "type": "kind",
+      "required": true
+     }
+    }
+   ]
+  },
+  "1063": {
+   "content": {
+    "type": "free"
+   },
+   "tags": [
+    {
+     "name": "url",
+     "next": {
+      "type": "url",
+      "required": true
+     }
+    },
+    {
+     "name": "m",
+     "next": {
+      "type": "free",
+      "required": true
+     }
+    },
+    {
+     "name": "x",
+     "next": {
+      "type": "free",
+      "required": true
+     }
+    },
+    {
+     "name": "ox",
+     "next": {
+      "type": "free",
+      "required": true
+     }
+    },
+    {
+     "name": "size",
+     "next": {
+      "type": "free",
+      "required": true
+     }
+    },
+    {
+     "name": "dim",
+     "next": {
+      "type": "free",
+      "required": true
+     }
+    },
+    {
+     "name": "magnet",
+     "next": {
+      "type": "url",
+      "required": true
+     }
+    },
+    {
+     "name": "i",
+     "next": {
+      "type": "free",
+      "required": true
+     }
+    },
+    {
+     "name": "blurhash",
+     "next": {
+      "type": "free",
+      "required": true
+     }
+    },
+    {
+     "name": "thumb",
+     "next": {
+      "type": "url",
+      "required": true
+     }
+    },
+    {
+     "name": "image",
+     "next": {
+      "type": "url",
+      "required": true
+     }
+    },
+    {
+     "name": "summary",
+     "next": {
+      "type": "free",
+      "required": true
+     }
+    },
+    {
+     "name": "fallback",
+     "next": {
+      "type": "url",
+      "required": true
+     }
+    },
+    {
+     "name": "service",
+     "next": {
+      "type": "free",
+      "required": true
+     }
+    }
+   ]
+  },
+  "1068": {
+   "content": {
+    "type": "free"
+   },
+   "required": [
+    "option"
+   ],
+   "tags": [
+    {
+     "name": "option",
+     "next": {
+      "type": "free",
+      "required": true,
+      "next": {
+       "type": "free",
+       "required": true
+      }
+     }
+    },
+    {
+     "name": "relay",
+     "next": {
+      "type": "relay",
+      "required": true
+     }
+    },
+    {
+     "name": "polltype",
+     "next": {
+      "type": "constrained",
+      "either": [
+       "singlechoice",
+       "multiplechoice"
+      ]
+     }
+    },
+    {
+     "name": "endsAt",
+     "next": {
+      "type": "free",
+      "required": true
+     }
+    }
+   ]
+  },
+  "1111": {
+   "content": {
+    "type": "free"
+   },
+   "required": [
+    "p"
+   ],
+   "tags": [
+    {
+     "name": "A",
+     "next": {
+      "type": "addr",
+      "required": true,
+      "next": {
+       "type": "relay"
+      }
+     }
+    },
+    {
+     "name": "a",
+     "next": {
+      "type": "addr",
+      "required": true,
+      "next": {
+       "type": "relay"
+      }
+     }
+    },
+    {
+     "name": "E",
+     "next": {
+      "type": "id",
+      "required": true,
+      "next": {
+       "type": "relay",
+       "next": {
+        "type": "pubkey"
+       }
+      }
+     }
+    },
+    {
+     "name": "e",
+     "next": {
+      "type": "id",
+      "required": true,
+      "next": {
+       "type": "relay",
+       "next": {
+        "type": "pubkey"
+       }
+      }
+     }
+    },
+    {
+     "name": "I",
+     "next": {
+      "type": "free",
+      "required": true,
+      "next": {
+       "type": "url"
+      }
+     }
+    },
+    {
+     "name": "K",
+     "next": {
+      "type": "kind",
+      "required": true
+     }
+    },
+    {
+     "name": "K",
+     "next": {
+      "required": true,
+      "type": "constrained",
+      "either": [
+       "web",
+       "isbn",
+       "geo",
+       "iso3166",
+       "isan",
+       "doi",
+       "#",
+       "podcast:guid",
+       "podcast:item:guid",
+       "podcast:publisher:guid",
+       "bitcoin:tx",
+       "bitcoin:address",
+       "ethereum:tx",
+       "ethereum:address"
+      ]
+     }
+    },
+    {
+     "name": "k",
+     "next": {
+      "type": "kind",
+      "required": true
+     }
+    },
+    {
+     "name": "P",
+     "next": {
+      "type": "pubkey",
+      "required": true,
+      "next": {
+       "type": "relay",
+       "next": {
+        "type": "free"
+       }
+      }
+     }
+    },
+    {
+     "name": "p",
+     "next": {
+      "type": "pubkey",
+      "required": true,
+      "next": {
+       "type": "relay",
+       "next": {
+        "type": "free"
+       }
+      }
+     }
+    },
+    {
+     "name": "emoji",
+     "next": {
+      "type": "free",
+      "required": true,
+      "next": {
+       "type": "url",
+       "required": true
+      }
+     }
+    },
+    {
+     "name": "channel",
+     "next": {
+      "type": "hex",
+      "min": 64,
+      "max": 64
+     }
+    },
+    {
+     "name": "epoch",
+     "next": {
+      "type": "free"
+     }
+    },
+    {
+     "name": "ms",
+     "next": {
+      "type": "free"
+     }
+    }
+   ]
+  },
+  "1621": {
+   "content": {
+    "type": "free"
+   },
+   "required": [
+    "subject",
+    "a"
+   ],
+   "tags": [
+    {
+     "name": "a",
+     "next": {
+      "type": "addr",
+      "required": true,
+      "next": {
+       "type": "relay"
+      }
+     }
+    },
+    {
+     "name": "p",
+     "next": {
+      "type": "pubkey",
+      "required": true,
+      "next": {
+       "type": "relay",
+       "next": {
+        "type": "free"
+       }
+      }
+     }
+    },
+    {
+     "name": "subject",
+     "next": {
+      "type": "free",
+      "required": true
+     }
+    }
+   ]
+  },
+  "1985": {
+   "content": {
+    "type": "free"
+   },
+   "tags": [
+    {
+     "name": "p",
+     "next": {
+      "type": "pubkey",
+      "required": true,
+      "next": {
+       "type": "relay",
+       "next": {
+        "type": "free"
+       }
+      }
+     }
+    },
+    {
+     "name": "e",
+     "next": {
+      "type": "id",
+      "required": true,
+      "next": {
+       "type": "relay",
+       "next": {
+        "type": "pubkey"
+       }
+      }
+     }
+    },
+    {
+     "name": "a",
+     "next": {
+      "type": "addr",
+      "required": true,
+      "next": {
+       "type": "relay"
+      }
+     }
+    }
+   ]
+  },
+  "3308": {
+   "content": {
+    "type": "free"
+   },
+   "required": [
+    "vsk",
+    "eid"
+   ],
+   "tags": [
+    {
+     "name": "vsk",
+     "next": {
+      "type": "constrained",
+      "either": [
+       "0",
+       "1",
+       "2",
+       "3",
+       "4",
+       "8",
+       "10",
+       "11"
+      ],
+      "required": true
+     }
+    },
+    {
+     "name": "eid",
+     "next": {
+      "type": "hex",
+      "min": 64,
+      "max": 64,
+      "required": true
+     }
+    },
+    {
+     "name": "ev",
+     "next": {
+      "type": "free"
+     }
+    },
+    {
+     "name": "ep",
+     "next": {
+      "type": "hex",
+      "min": 64,
+      "max": 64
+     }
+    },
+    {
+     "name": "vac",
+     "next": {
+      "type": "hex",
+      "min": 64,
+      "max": 64,
+      "required": true,
+      "next": {
+       "type": "free",
+       "required": true,
+       "next": {
+        "type": "hex",
+        "min": 64,
+        "max": 64,
+        "required": true
+       }
+      }
+     }
+    }
+   ]
+  },
+  "3313": {
+   "content": {
+    "type": "json"
+   },
+   "tags": []
+  },
+  "8333": {
+   "content": {
+    "type": "free"
+   },
+   "required": [
+    "i",
+    "p",
+    "amount"
+   ],
+   "tags": [
+    {
+     "name": "i",
+     "next": {
+      "type": "free",
+      "required": true
+     }
+    },
+    {
+     "name": "p",
+     "next": {
+      "type": "pubkey",
+      "required": true,
+      "next": {
+       "type": "relay",
+       "next": {
+        "type": "free"
+       }
+      }
+     }
+    },
+    {
+     "name": "e",
+     "next": {
+      "type": "id",
+      "required": true,
+      "next": {
+       "type": "relay",
+       "next": {
+        "type": "pubkey"
+       }
+      }
+     }
+    },
+    {
+     "name": "a",
+     "next": {
+      "type": "addr",
+      "required": true,
+      "next": {
+       "type": "relay"
+      }
+     }
+    },
+    {
+     "name": "k",
+     "next": {
+      "type": "kind",
+      "required": true
+     }
+    },
+    {
+     "name": "amount",
+     "next": {
+      "type": "free",
+      "required": true
+     }
+    }
+   ]
+  },
+  "9000": {
+   "content": {
+    "type": "empty"
+   },
+   "required": [
+    "h",
+    "p"
+   ],
+   "tags": [
+    {
+     "name": "h",
+     "next": {
+      "type": "free",
+      "required": true
+     }
+    },
+    {
+     "name": "p",
+     "next": {
+      "type": "pubkey",
+      "required": true,
+      "next": {
+       "type": "free",
+       "variadic": true
+      }
+     }
+    }
+   ]
+  },
+  "9001": {
+   "content": {
+    "type": "empty"
+   },
+   "required": [
+    "h",
+    "p"
+   ],
+   "tags": [
+    {
+     "name": "h",
+     "next": {
+      "type": "free",
+      "required": true
+     }
+    },
+    {
+     "name": "p",
+     "next": {
+      "type": "pubkey",
+      "required": true
+     }
+    }
+   ]
+  },
+  "9005": {
+   "content": {
+    "type": "empty"
+   },
+   "required": [
+    "h",
+    "e"
+   ],
+   "tags": [
+    {
+     "name": "h",
+     "next": {
+      "type": "free",
+      "required": true
+     }
+    },
+    {
+     "name": "e",
+     "next": {
+      "type": "id",
+      "required": true
+     }
+    }
+   ]
+  },
+  "9007": {
+   "content": {
+    "type": "empty"
+   },
+   "required": [
+    "h"
+   ],
+   "tags": [
+    {
+     "name": "h",
+     "next": {
+      "type": "free",
+      "required": true
+     }
+    }
+   ]
+  },
+  "9008": {
+   "content": {
+    "type": "empty"
+   },
+   "required": [
+    "h"
+   ],
+   "tags": [
+    {
+     "name": "h",
+     "next": {
+      "type": "free",
+      "required": true
+     }
+    }
+   ]
+  },
+  "9009": {
+   "content": {
+    "type": "empty"
+   },
+   "required": [
+    "h"
+   ],
+   "tags": [
+    {
+     "name": "h",
+     "next": {
+      "type": "free",
+      "required": true
+     }
+    }
+   ]
+  },
+  "9021": {
+   "content": {
+    "type": "empty"
+   },
+   "required": [
+    "h"
+   ],
+   "tags": [
+    {
+     "name": "h",
+     "next": {
+      "type": "free",
+      "required": true
+     }
+    },
+    {
+     "name": "code",
+     "next": {
+      "type": "free",
+      "required": true
+     }
+    }
+   ]
+  },
+  "9022": {
+   "content": {
+    "type": "empty"
+   },
+   "required": [
+    "h"
+   ],
+   "tags": [
+    {
+     "name": "h",
+     "next": {
+      "type": "free",
+      "required": true
+     }
+    }
+   ]
+  },
+  "9735": {
+   "content": {
+    "type": "empty"
+   },
+   "tags": [
+    {
+     "name": "p",
+     "next": {
+      "type": "pubkey",
+      "required": true,
+      "next": {
+       "type": "relay",
+       "next": {
+        "type": "free"
+       }
+      }
+     }
+    },
+    {
+     "name": "P",
+     "next": {
+      "type": "pubkey",
+      "required": true,
+      "next": {
+       "type": "relay",
+       "next": {
+        "type": "free"
+       }
+      }
+     }
+    },
+    {
+     "name": "e",
+     "next": {
+      "type": "id",
+      "required": true,
+      "next": {
+       "type": "relay",
+       "next": {
+        "type": "pubkey"
+       }
+      }
+     }
+    },
+    {
+     "name": "k",
+     "next": {
+      "type": "kind",
+      "required": true
+     }
+    },
+    {
+     "name": "bolt11",
+     "next": {
+      "type": "free",
+      "required": true
+     }
+    },
+    {
+     "name": "description",
+     "next": {
+      "type": "json",
+      "required": true
+     }
+    },
+    {
+     "name": "preimage",
+     "next": {
+      "type": "free"
+     }
+    }
+   ]
+  },
+  "9802": {
+   "content": {
+    "type": "free"
+   },
+   "tags": [
+    {
+     "name": "p",
+     "next": {
+      "type": "pubkey",
+      "required": true,
+      "next": {
+       "type": "relay",
+       "next": {
+        "type": "free"
+       }
+      }
+     }
+    },
+    {
+     "name": "e",
+     "next": {
+      "type": "id",
+      "required": true,
+      "next": {
+       "type": "relay",
+       "next": {
+        "type": "pubkey"
+       }
+      }
+     }
+    },
+    {
+     "name": "a",
+     "next": {
+      "type": "addr",
+      "required": true,
+      "next": {
+       "type": "relay"
+      }
+     }
+    },
+    {
+     "name": "r",
+     "next": {
+      "type": "url",
+      "required": true
+     }
+    },
+    {
+     "name": "context",
+     "next": {
+      "type": "free"
+     }
+    },
+    {
+     "name": "comment",
+     "next": {
+      "type": "free"
+     }
+    }
+   ]
+  },
+  "10000": {
+   "content": {
+    "type": "free"
+   },
+   "tags": [
+    {
+     "name": "p",
+     "next": {
+      "type": "pubkey",
+      "required": true,
+      "next": {
+       "type": "relay",
+       "next": {
+        "type": "free"
+       }
+      }
+     }
+    },
+    {
+     "name": "word",
+     "next": {
+      "type": "free",
+      "required": true
+     }
+    },
+    {
+     "name": "e",
+     "next": {
+      "type": "id",
+      "required": true,
+      "next": {
+       "type": "relay",
+       "next": {
+        "type": "pubkey"
+       }
+      }
+     }
+    }
+   ]
+  },
+  "10001": {
+   "content": {
+    "type": "empty"
+   },
+   "tags": [
+    {
+     "name": "e",
+     "next": {
+      "type": "id",
+      "required": true,
+      "next": {
+       "type": "relay",
+       "next": {
+        "type": "pubkey"
+       }
+      }
+     }
+    }
+   ]
+  },
+  "10002": {
+   "content": {
+    "type": "empty"
+   },
+   "tags": [
+    {
+     "name": "r",
+     "next": {
+      "type": "relay",
+      "required": true,
+      "next": {
+       "type": "constrained",
+       "either": [
+        "read",
+        "write"
+       ]
+      }
+     }
+    }
+   ]
+  },
+  "10003": {
+   "content": {
+    "type": "free"
+   },
+   "tags": [
+    {
+     "name": "e",
+     "next": {
+      "type": "id",
+      "required": true,
+      "next": {
+       "type": "relay",
+       "next": {
+        "type": "pubkey"
+       }
+      }
+     }
+    },
+    {
+     "name": "a",
+     "next": {
+      "type": "addr",
+      "required": true,
+      "next": {
+       "type": "relay"
+      }
+     }
+    }
+   ]
+  },
+  "10004": {
+   "content": {
+    "type": "free"
+   },
+   "tags": [
+    {
+     "name": "a",
+     "next": {
+      "type": "addr",
+      "required": true,
+      "next": {
+       "type": "relay"
+      }
+     }
+    }
+   ]
+  },
+  "10005": {
+   "content": {
+    "type": "free"
+   },
+   "tags": [
+    {
+     "name": "e",
+     "next": {
+      "type": "id",
+      "required": true,
+      "next": {
+       "type": "relay",
+       "next": {
+        "type": "pubkey"
+       }
+      }
+     }
+    }
+   ]
+  },
+  "10006": {
+   "content": {
+    "type": "free"
+   },
+   "tags": [
+    {
+     "name": "relay",
+     "next": {
+      "type": "relay",
+      "required": true
+     }
+    }
+   ]
+  },
+  "10007": {
+   "content": {
+    "type": "free"
+   },
+   "tags": [
+    {
+     "name": "relay",
+     "next": {
+      "type": "relay",
+      "required": true
+     }
+    }
+   ]
+  },
+  "10009": {
+   "content": {
+    "type": "empty"
+   },
+   "tags": [
+    {
+     "name": "group",
+     "next": {
+      "type": "free",
+      "required": true,
+      "next": {
+       "type": "relay",
+       "next": {
+        "type": "free"
+       }
+      }
+     }
+    }
+   ]
+  },
+  "10015": {
+   "content": {
+    "type": "free"
+   },
+   "tags": [
+    {
+     "name": "a",
+     "next": {
+      "type": "addr",
+      "required": true,
+      "next": {
+       "type": "relay"
+      }
+     }
+    }
+   ]
+  },
+  "10030": {
+   "content": {
+    "type": "free"
+   },
+   "tags": [
+    {
+     "name": "emoji",
+     "next": {
+      "type": "free",
+      "required": true,
+      "next": {
+       "type": "url",
+       "required": true
+      }
+     }
+    },
+    {
+     "name": "a",
+     "next": {
+      "type": "addr",
+      "required": true,
+      "next": {
+       "type": "relay"
+      }
+     }
+    }
+   ]
+  },
+  "10050": {
+   "content": {
+    "type": "empty"
+   },
+   "tags": [
+    {
+     "name": "relay",
+     "next": {
+      "type": "relay",
+      "required": true
+     }
+    }
+   ]
+  },
+  "10063": {
+   "content": {
+    "type": "empty"
+   },
+   "tags": [
+    {
+     "name": "server",
+     "next": {
+      "type": "url",
+      "required": true
+     }
+    }
+   ]
+  },
+  "13303": {
+   "content": {
+    "type": "free"
+   },
+   "tags": []
+  },
+  "22242": {
+   "content": {
+    "type": "free"
+   },
+   "tags": [
+    {
+     "name": "relay",
+     "next": {
+      "type": "relay",
+      "required": true
+     }
+    },
+    {
+     "name": "challenge",
+     "next": {
+      "type": "free",
+      "required": true
+     }
+    }
+   ]
+  },
+  "24133": {
+   "content": {
+    "type": "free"
+   },
+   "tags": []
+  },
+  "24242": {
+   "content": {
+    "type": "free"
+   },
+   "tags": []
+  },
+  "27235": {
+   "content": {
+    "type": "free"
+   },
+   "tags": [
+    {
+     "name": "u",
+     "next": {
+      "type": "url",
+      "required": true
+     }
+    },
+    {
+     "name": "Method",
+     "next": {
+      "type": "constrained",
+      "either": [
+       "GET",
+       "POST",
+       "PUT",
+       "DELETE",
+       "PATCH"
+      ],
+      "required": true
+     }
+    },
+    {
+     "name": "payload",
+     "next": {
+      "type": "free"
+     }
+    }
+   ]
+  },
+  "30000": {
+   "content": {
+    "type": "empty"
+   },
+   "tags": [
+    {
+     "name": "p",
+     "next": {
+      "type": "pubkey",
+      "required": true,
+      "next": {
+       "type": "relay",
+       "next": {
+        "type": "free"
+       }
+      }
+     }
+    },
+    {
+     "name": "title",
+     "next": {
+      "type": "free"
+     }
+    },
+    {
+     "name": "image",
+     "next": {
+      "type": "url",
+      "required": true
+     }
+    },
+    {
+     "name": "description",
+     "next": {
+      "type": "free",
+      "required": true
+     }
+    }
+   ]
+  },
+  "30002": {
+   "content": {
+    "type": "empty"
+   },
+   "tags": [
+    {
+     "name": "relay",
+     "next": {
+      "type": "relay",
+      "required": true
+     }
+    },
+    {
+     "name": "title",
+     "next": {
+      "type": "free"
+     }
+    },
+    {
+     "name": "image",
+     "next": {
+      "type": "url",
+      "required": true
+     }
+    },
+    {
+     "name": "description",
+     "next": {
+      "type": "free",
+      "required": true
+     }
+    }
+   ]
+  },
+  "30003": {
+   "content": {
+    "type": "empty"
+   },
+   "tags": [
+    {
+     "name": "e",
+     "next": {
+      "type": "id",
+      "required": true,
+      "next": {
+       "type": "relay",
+       "next": {
+        "type": "pubkey"
+       }
+      }
+     }
+    },
+    {
+     "name": "a",
+     "next": {
+      "type": "addr",
+      "required": true,
+      "next": {
+       "type": "relay"
+      }
+     }
+    },
+    {
+     "name": "title",
+     "next": {
+      "type": "free"
+     }
+    },
+    {
+     "name": "image",
+     "next": {
+      "type": "url",
+      "required": true
+     }
+    },
+    {
+     "name": "description",
+     "next": {
+      "type": "free",
+      "required": true
+     }
+    }
+   ]
+  },
+  "30004": {
+   "content": {
+    "type": "empty"
+   },
+   "tags": [
+    {
+     "name": "a",
+     "next": {
+      "type": "addr",
+      "required": true,
+      "next": {
+       "type": "relay"
+      }
+     }
+    },
+    {
+     "name": "e",
+     "next": {
+      "type": "id",
+      "required": true,
+      "next": {
+       "type": "relay",
+       "next": {
+        "type": "pubkey"
+       }
+      }
+     }
+    },
+    {
+     "name": "title",
+     "next": {
+      "type": "free"
+     }
+    },
+    {
+     "name": "image",
+     "next": {
+      "type": "url",
+      "required": true
+     }
+    },
+    {
+     "name": "description",
+     "next": {
+      "type": "free",
+      "required": true
+     }
+    }
+   ]
+  },
+  "30008": {
+   "content": {
+    "type": "empty"
+   },
+   "tags": [
+    {
+     "name": "a",
+     "next": {
+      "type": "addr",
+      "required": true,
+      "next": {
+       "type": "relay"
+      }
+     }
+    },
+    {
+     "name": "e",
+     "next": {
+      "type": "id",
+      "required": true,
+      "next": {
+       "type": "relay",
+       "next": {
+        "type": "pubkey"
+       }
+      }
+     }
+    }
+   ]
+  },
+  "30009": {
+   "content": {
+    "type": "free"
+   },
+   "tags": [
+    {
+     "name": "name",
+     "next": {
+      "type": "free",
+      "required": true
+     }
+    },
+    {
+     "name": "description",
+     "next": {
+      "type": "free",
+      "required": true
+     }
+    },
+    {
+     "name": "image",
+     "next": {
+      "type": "url",
+      "required": true
+     }
+    },
+    {
+     "name": "thumb",
+     "next": {
+      "type": "url",
+      "next": {
+       "type": "free"
+      }
+     }
+    }
+   ]
+  },
+  "30015": {
+   "content": {
+    "type": "empty"
+   },
+   "tags": [
+    {
+     "name": "title",
+     "next": {
+      "type": "free"
+     }
+    },
+    {
+     "name": "image",
+     "next": {
+      "type": "url",
+      "required": true
+     }
+    },
+    {
+     "name": "description",
+     "next": {
+      "type": "free",
+      "required": true
+     }
+    }
+   ]
+  },
+  "30023": {
+   "content": {
+    "type": "free"
+   },
+   "tags": [
+    {
+     "name": "title",
+     "next": {
+      "type": "free"
+     }
+    },
+    {
+     "name": "image",
+     "next": {
+      "type": "url",
+      "required": true
+     }
+    },
+    {
+     "name": "summary",
+     "next": {
+      "type": "free",
+      "required": true
+     }
+    },
+    {
+     "name": "published_at",
+     "next": {
+      "type": "timestamp",
+      "required": true
+     }
+    },
+    {
+     "name": "q",
+     "next": {
+      "type": "id",
+      "required": true,
+      "next": {
+       "type": "relay",
+       "next": {
+        "type": "pubkey"
+       }
+      }
+     }
+    },
+    {
+     "name": "a",
+     "next": {
+      "type": "addr",
+      "required": true,
+      "next": {
+       "type": "relay"
+      }
+     }
+    },
+    {
+     "name": "p",
+     "next": {
+      "type": "pubkey",
+      "required": true,
+      "next": {
+       "type": "relay",
+       "next": {
+        "type": "free"
+       }
+      }
+     }
+    }
+   ]
+  },
+  "30024": {
+   "content": {
+    "type": "free"
+   },
+   "tags": [
+    {
+     "name": "title",
+     "next": {
+      "type": "free"
+     }
+    },
+    {
+     "name": "image",
+     "next": {
+      "type": "url",
+      "required": true
+     }
+    },
+    {
+     "name": "summary",
+     "next": {
+      "type": "free",
+      "required": true
+     }
+    },
+    {
+     "name": "published_at",
+     "next": {
+      "type": "timestamp",
+      "required": true
+     }
+    },
+    {
+     "name": "q",
+     "next": {
+      "type": "id",
+      "required": true,
+      "next": {
+       "type": "relay",
+       "next": {
+        "type": "pubkey"
+       }
+      }
+     }
+    },
+    {
+     "name": "a",
+     "next": {
+      "type": "addr",
+      "required": true,
+      "next": {
+       "type": "relay"
+      }
+     }
+    },
+    {
+     "name": "p",
+     "next": {
+      "type": "pubkey",
+      "required": true,
+      "next": {
+       "type": "relay",
+       "next": {
+        "type": "free"
+       }
+      }
+     }
+    }
+   ]
+  },
+  "30030": {
+   "content": {
+    "type": "empty"
+   },
+   "tags": [
+    {
+     "name": "emoji",
+     "next": {
+      "type": "free",
+      "required": true,
+      "next": {
+       "type": "url",
+       "required": true
+      }
+     }
+    },
+    {
+     "name": "title",
+     "next": {
+      "type": "free"
+     }
+    },
+    {
+     "name": "image",
+     "next": {
+      "type": "url",
+      "required": true
+     }
+    },
+    {
+     "name": "description",
+     "next": {
+      "type": "free",
+      "required": true
+     }
+    }
+   ]
+  },
+  "30040": {
+   "content": {
+    "type": "free"
+   },
+   "tags": []
+  },
+  "30041": {
+   "content": {
+    "type": "free"
+   },
+   "tags": []
+  },
+  "30078": {
+   "content": {
+    "type": "free"
+   },
+   "tags": []
+  },
+  "30312": {
+   "content": {
+    "type": "free"
+   },
+   "tags": []
+  },
+  "30313": {
+   "content": {
+    "type": "free"
+   },
+   "tags": []
+  },
+  "30382": {
+   "content": {
+    "type": "json"
+   },
+   "tags": [
+    {
+     "name": "d",
+     "next": {
+      "type": "pubkey",
+      "required": true
+     }
+    }
+   ]
+  },
+  "30617": {
+   "content": {
+    "type": "empty"
+   },
+   "required": [
+    "clone"
+   ],
+   "tags": [
+    {
+     "name": "name",
+     "next": {
+      "type": "free",
+      "required": true
+     }
+    },
+    {
+     "name": "description",
+     "next": {
+      "type": "free",
+      "required": true
+     }
+    },
+    {
+     "name": "web",
+     "next": {
+      "type": "url",
+      "required": true
+     }
+    },
+    {
+     "name": "clone",
+     "next": {
+      "type": "giturl",
+      "required": true
+     }
+    },
+    {
+     "name": "relays",
+     "next": {
+      "type": "relay",
+      "variadic": true
+     }
+    },
+    {
+     "name": "r",
+     "next": {
+      "type": "hex",
+      "min": 40,
+      "max": 40,
+      "required": true,
+      "next": {
+       "type": "constrained",
+       "either": [
+        "euc"
+       ],
+       "required": true
+      }
+     }
+    },
+    {
+     "name": "maintainers",
+     "next": {
+      "type": "pubkey",
+      "variadic": true
+     }
+    },
+    {
+     "name": "t"
+    }
+   ]
+  },
+  "30818": {
+   "content": {
+    "type": "free"
+   },
+   "tags": [
+    {
+     "name": "title",
+     "next": {
+      "type": "free"
+     }
+    },
+    {
+     "name": "summary",
+     "next": {
+      "type": "free",
+      "required": true
+     }
+    },
+    {
+     "name": "a",
+     "next": {
+      "type": "addr",
+      "required": true,
+      "next": {
+       "type": "relay"
+      }
+     }
+    },
+    {
+     "name": "e",
+     "next": {
+      "type": "id",
+      "required": true,
+      "next": {
+       "type": "relay",
+       "next": {
+        "type": "pubkey"
+       }
+      }
+     }
+    }
+   ]
+  },
+  "31234": {
+   "content": {
+    "type": "free"
+   },
+   "tags": []
+  },
+  "31922": {
+   "content": {
+    "type": "free"
+   },
+   "required": [
+    "title",
+    "start",
+    "location"
+   ],
+   "tags": [
+    {
+     "name": "title",
+     "next": {
+      "type": "free"
+     }
+    },
+    {
+     "name": "summary",
+     "next": {
+      "type": "free",
+      "required": true
+     }
+    },
+    {
+     "name": "image",
+     "next": {
+      "type": "url",
+      "required": true
+     }
+    },
+    {
+     "name": "location",
+     "next": {
+      "type": "free",
+      "required": true
+     }
+    },
+    {
+     "name": "g",
+     "next": {
+      "type": "geohash",
+      "required": true
+     }
+    },
+    {
+     "name": "p",
+     "next": {
+      "type": "pubkey",
+      "required": true,
+      "next": {
+       "type": "relay",
+       "next": {
+        "type": "free"
+       }
+      }
+     }
+    },
+    {
+     "name": "start",
+     "next": {
+      "type": "date",
+      "required": true
+     }
+    },
+    {
+     "name": "end",
+     "next": {
+      "type": "date",
+      "required": true
+     }
+    }
+   ]
+  },
+  "31923": {
+   "content": {
+    "type": "free"
+   },
+   "required": [
+    "title",
+    "start",
+    "location"
+   ],
+   "tags": [
+    {
+     "name": "title",
+     "next": {
+      "type": "free"
+     }
+    },
+    {
+     "name": "summary",
+     "next": {
+      "type": "free",
+      "required": true
+     }
+    },
+    {
+     "name": "image",
+     "next": {
+      "type": "url",
+      "required": true
+     }
+    },
+    {
+     "name": "location",
+     "next": {
+      "type": "free"
+     }
+    },
+    {
+     "name": "g",
+     "next": {
+      "type": "geohash",
+      "required": true
+     }
+    },
+    {
+     "name": "p",
+     "next": {
+      "type": "pubkey",
+      "required": true,
+      "next": {
+       "type": "relay",
+       "next": {
+        "type": "free"
+       }
+      }
+     }
+    },
+    {
+     "name": "start",
+     "next": {
+      "type": "timestamp",
+      "required": true
+     }
+    },
+    {
+     "name": "end",
+     "next": {
+      "type": "timestamp",
+      "required": true
+     }
+    },
+    {
+     "name": "start_tzid",
+     "next": {
+      "type": "free",
+      "required": true
+     }
+    },
+    {
+     "name": "end_tzid",
+     "next": {
+      "type": "free",
+      "required": true
+     }
+    }
+   ]
+  },
+  "31924": {
+   "content": {
+    "type": "free"
+   },
+   "required": [
+    "title"
+   ],
+   "tags": [
+    {
+     "name": "title",
+     "next": {
+      "type": "free"
+     }
+    },
+    {
+     "name": "a",
+     "next": {
+      "type": "addr",
+      "required": true,
+      "next": {
+       "type": "relay"
+      }
+     }
+    },
+    {
+     "name": "image",
+     "next": {
+      "type": "url",
+      "required": true
+     }
+    },
+    {
+     "name": "description",
+     "next": {
+      "type": "free",
+      "required": true
+     }
+    }
+   ]
+  },
+  "31925": {
+   "content": {
+    "type": "free"
+   },
+   "required": [
+    "a",
+    "status"
+   ],
+   "tags": [
+    {
+     "name": "e",
+     "next": {
+      "type": "id",
+      "required": true,
+      "next": {
+       "type": "relay",
+       "next": {
+        "type": "pubkey"
+       }
+      }
+     }
+    },
+    {
+     "name": "a",
+     "next": {
+      "type": "addr",
+      "required": true,
+      "next": {
+       "type": "relay"
+      }
+     }
+    },
+    {
+     "name": "status",
+     "next": {
+      "type": "constrained",
+      "either": [
+       "accepted",
+       "declined",
+       "tentative"
+      ],
+      "required": true
+     }
+    },
+    {
+     "name": "fb",
+     "next": {
+      "type": "constrained",
+      "either": [
+       "free",
+       "busy"
+      ]
+     }
+    },
+    {
+     "name": "p",
+     "next": {
+      "type": "pubkey",
+      "required": true,
+      "next": {
+       "type": "relay",
+       "next": {
+        "type": "free"
+       }
+      }
+     }
+    }
+   ]
+  },
+  "31989": {
+   "content": {
+    "type": "empty"
+   },
+   "tags": [
+    {
+     "name": "a",
+     "next": {
+      "type": "addr",
+      "required": true,
+      "next": {
+       "type": "relay"
+      }
+     }
+    }
+   ]
+  },
+  "31990": {
+   "content": {
+    "type": "json"
+   },
+   "tags": [
+    {
+     "name": "k",
+     "next": {
+      "type": "kind",
+      "required": true
+     }
+    },
+    {
+     "name": "web",
+     "next": {
+      "type": "url",
+      "required": true,
+      "next": {
+       "type": "constrained",
+       "either": [
+        "nevent",
+        "nprofile"
+       ]
+      }
+     }
+    },
+    {
+     "name": "ios",
+     "next": {
+      "type": "free",
+      "required": true
+     }
+    }
+   ]
+  },
+  "33301": {
+   "content": {
+    "type": "free"
+   },
+   "required": [
+    "d",
+    "vsk"
+   ],
+   "tags": [
+    {
+     "name": "d",
+     "next": {
+      "type": "free",
+      "required": true
+     }
+    },
+    {
+     "name": "vsk",
+     "next": {
+      "type": "constrained",
+      "either": [
+       "6",
+       "9"
+      ],
+      "required": true
+     }
+    }
+   ]
+  },
+  "39000": {
+   "content": {
+    "type": "empty"
+   },
+   "tags": [
+    {
+     "name": "title",
+     "next": {
+      "type": "free"
+     }
+    },
+    {
+     "name": "image",
+     "next": {
+      "type": "url",
+      "required": true
+     }
+    },
+    {
+     "name": "description",
+     "next": {
+      "type": "free",
+      "required": true
+     }
+    },
+    {
+     "name": "private"
+    },
+    {
+     "name": "restricted"
+    },
+    {
+     "name": "hidden"
+    },
+    {
+     "name": "closed"
+    }
+   ]
+  },
+  "39001": {
+   "content": {
+    "type": "empty"
+   },
+   "tags": [
+    {
+     "name": "p",
+     "next": {
+      "type": "pubkey",
+      "required": true,
+      "next": {
+       "type": "free",
+       "variadic": true
+      }
+     }
+    }
+   ]
+  },
+  "39002": {
+   "content": {
+    "type": "empty"
+   },
+   "tags": [
+    {
+     "name": "p",
+     "next": {
+      "type": "pubkey",
+      "required": true
+     }
+    }
+   ]
+  },
+  "39003": {
+   "content": {
+    "type": "empty"
+   },
+   "tags": [
+    {
+     "name": "role",
+     "next": {
+      "type": "free",
+      "required": true,
+      "next": {
+       "type": "free",
+       "variadic": true
+      }
+     }
+    }
+   ]
+  },
+  "39004": {
+   "content": {
+    "type": "empty"
+   },
+   "required": [
+    "d"
+   ],
+   "tags": [
+    {
+     "name": "d",
+     "next": {
+      "type": "free",
+      "required": true
+     }
+    },
+    {
+     "name": "participant",
+     "next": {
+      "type": "pubkey",
+      "required": true
+     }
+    }
+   ]
+  },
+  "39005": {
+   "content": {
+    "type": "empty"
+   },
+   "required": [
+    "d"
+   ],
+   "tags": [
+    {
+     "name": "d",
+     "next": {
+      "type": "free",
+      "required": true
+     }
+    },
+    {
+     "name": "e",
+     "next": {
+      "type": "id",
+      "required": true
+     }
+    },
+    {
+     "name": "a",
+     "next": {
+      "type": "addr",
+      "required": true
+     }
+    }
+   ]
+  },
+  "39089": {
+   "content": {
+    "type": "empty"
+   },
+   "tags": [
+    {
+     "name": "p",
+     "next": {
+      "type": "pubkey",
+      "required": true,
+      "next": {
+       "type": "relay",
+       "next": {
+        "type": "free"
+       }
+      }
+     }
+    },
+    {
+     "name": "title",
+     "next": {
+      "type": "free"
+     }
+    },
+    {
+     "name": "image",
+     "next": {
+      "type": "url",
+      "required": true
+     }
+    },
+    {
+     "name": "description",
+     "next": {
+      "type": "free",
+      "required": true
+     }
+    }
+   ]
+  },
+  "39701": {
+   "content": {
+    "type": "free"
+   },
+   "tags": [
+    {
+     "name": "published_at",
+     "next": {
+      "type": "timestamp",
+      "required": true
+     }
+    },
+    {
+     "name": "title",
+     "next": {
+      "type": "free"
+     }
+    }
+   ]
+  }
+ }
+}

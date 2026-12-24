@@ -2,7 +2,7 @@
   "sources": {
     "registryOfKinds": {
       "url": "https://github.com/nostr-protocol/registry-of-kinds",
-      "commit": "07f597a47fc211d22978c866dc80cf4b66aa8232"
+      "commit": "c3fb60fe13e9015f118f1f8df20c527cc51f9075"
     }
   },
   "kinds": {
@@ -128,6 +128,8 @@
     "9733": "Private Zap",
     "9734": "Zap Request",
     "9735": "Zap",
+    "9738": "Tip Intent",
+    "9739": "Tip Receipt",
     "9802": "Highlights",
     "10000": "Mute List",
     "10001": "Pin List",
@@ -147,6 +149,8 @@
     "10021": "Favorite Follow Sets",
     "10030": "User Emoji List",
     "10031": "User sticker pack list",
+    "10037": "Monero Payment Info",
+    "10038": "Monero Watcher Status",
     "10044": "Decoupled Key Announcement",
     "10050": "Relay List to Receive DMs",
     "10054": "Favorite Podcasts",
