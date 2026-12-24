@@ -960,3 +960,20 @@ describe('convertFormDataToEvent hashtags (GitHub #6)', () => {
     ]);
   });
 });
+
+describe('buildCalendarEventTags community targeting', () => {
+  it('writes one h tag per community, even when the list names one twice', () => {
+    // seen on relay.edufeed.org: a 31923 carrying the same h tag twice
+    const formData = /** @type {any} */ ({ title: 'Fortbildung', startDate: '2024-06-15' });
+    const tags = buildCalendarEventTags(formData, convertFormDataToEvent(formData, ''), 'd1', [
+      'comm-a',
+      'comm-b',
+      'comm-a',
+      ''
+    ]);
+    expect(findTags(tags, 'h')).toEqual([
+      ['h', 'comm-a'],
+      ['h', 'comm-b']
+    ]);
+  });
+});

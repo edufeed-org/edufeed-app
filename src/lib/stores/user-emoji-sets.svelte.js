@@ -4,6 +4,7 @@ import { addressLoader } from '$lib/loaders/base.js';
 import { getAllLookupRelays } from '$lib/helpers/relay-helper.js';
 import { getWriteRelays } from '$lib/services/relay-service.svelte.js';
 import { getEmojiPackEmojis, getEmojiPackName } from 'applesauce-common/helpers';
+import { cleanPackEmojis } from '$lib/helpers/emoji-autocomplete.js';
 
 /**
  * @typedef {{ shortcode: string, url: string }} Emoji
@@ -215,7 +216,7 @@ export function useUserEmojiSets() {
         sub.unsubscribe();
 
         if (packEvent) {
-          const emojis = getEmojiPackEmojis(packEvent);
+          const emojis = cleanPackEmojis(getEmojiPackEmojis(packEvent));
           const packName = getEmojiPackName(packEvent) || identifier || 'Unnamed';
           if (emojis.length > 0) {
             packs.push({ packName, emojis });

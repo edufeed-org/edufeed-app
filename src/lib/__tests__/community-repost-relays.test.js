@@ -39,6 +39,9 @@ vi.mock('$lib/loaders/base.js', async () => {
   const { EMPTY } = await import('rxjs');
   return { addressLoader: () => EMPTY };
 });
+vi.mock('$lib/services/relay-service.svelte.js', () => ({
+  getPrimaryWriteRelay: async () => 'wss://author-outbox.example/'
+}));
 vi.mock('$lib/helpers/relay-helper.js', () => ({ getAllLookupRelays: () => [] }));
 const getReplaceable = vi.fn();
 vi.mock('$lib/stores/nostr-infrastructure.svelte.js', () => ({

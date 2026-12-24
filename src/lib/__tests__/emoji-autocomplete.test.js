@@ -11,7 +11,8 @@ import {
   detectEmojiQuery,
   searchEmojis,
   applyEmoji,
-  customEmojisIn
+  customEmojisIn,
+  cleanPackEmojis
 } from '$lib/helpers/emoji-autocomplete.js';
 
 const DOGE = { shortcode: 'dogedance_sm', url: 'https://x/doge.gif' };
@@ -142,5 +143,24 @@ describe('customEmojisIn', () => {
 
   it('is empty without matches', () => {
     expect(customEmojisIn('nur text', SETS)).toEqual([]);
+  });
+});
+
+describe('cleanPackEmojis', () => {
+  it('trims shortcode and url, so emoji tags we write carry no dangling space', () => {
+    // seen in a kind 30030 pack on relay.edufeed.org, copied into our reactions
+    expect(cleanPackEmojis([{ shortcode: 'love', url: 'https://m.primal.net/NSkw.gif ' }])).toEqual(
+      [{ shortcode: 'love', url: 'https://m.primal.net/NSkw.gif' }]
+    );
+  });
+
+  it('drops entries left without a shortcode or url', () => {
+    expect(
+      cleanPackEmojis([
+        { shortcode: ' ', url: 'https://x/a.png' },
+        { shortcode: 'b', url: '' },
+        CAT
+      ])
+    ).toEqual([CAT]);
   });
 });
