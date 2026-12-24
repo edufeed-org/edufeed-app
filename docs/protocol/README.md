@@ -6,11 +6,17 @@ What edufeed-app sends and expects on Nostr, beyond the merged NIPs.
 | ------------------------------------------------------ | --------------------------------------------------------------------- |
 | [kinds.md](kinds.md)                                   | Every event kind the app reads or writes, with its spec (generated)   |
 | [deviations.md](deviations.md)                         | Where the app knowingly differs from a spec                           |
+| [upstream-issues.md](upstream-issues.md)               | Bugs found in applesauce, registry-of-kinds, nak; our workarounds     |
 | [communikey-groups.md](communikey-groups.md)           | Communikey community types, roster gating, section access, kind 30223 |
 | [nip29-call-passes.md](nip29-call-passes.md)           | NIP-29 AV extension: call passes (kind 9025)                          |
 | [nip29-ephemeral-groups.md](nip29-ephemeral-groups.md) | NIP-29 extension: ephemeral groups and call broadcasts (kind 20002)   |
 | [nip29-presence.md](nip29-presence.md)                 | NIP-29 extension: online presence (not implemented)                   |
 | [kind-30146-handler.md](kind-30146-handler.md)         | NIP-89 handler for learning modules (kind 30146)                      |
+
+Extensions that other clients and publishers need to follow (a NIP addition
+too small for a NIP of its own, how an edufeed or NOPE service behaves) are
+articles in the [edufeed/wikis](https://git.edufeed.org/edufeed/wikis) repo,
+published as kind 30818; `deviations.md` links to them.
 
 ## Checking against upstream
 

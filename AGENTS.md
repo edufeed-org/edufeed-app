@@ -243,7 +243,7 @@ async function handleClick() {
 
 ## Event Kinds
 
-`docs/protocol/kinds.md` lists every kind the app reads or writes, grouped by where its definition lives, with usage notes; it is generated from the registry `src/lib/protocol/kinds.js` (`node scripts/generate-kinds-doc.mjs`). `protocol-kinds.test.js` fails when code names a kind without an entry, when an entry is no longer used, when a kind we call our own is taken upstream (`upstream-kinds.json`, refreshed by `scripts/update-upstream-kinds.mjs`), or when `kinds.md` is stale. Before picking a new kind number for something of our own, check `upstream-kinds.json` and prefer an existing kind. Where the app knowingly differs from a spec: `docs/protocol/deviations.md` — add an entry when you write a tag or meaning no spec defines.
+`docs/protocol/kinds.md` lists every kind the app reads or writes, grouped by where its definition lives, with usage notes; it is generated from the registry `src/lib/protocol/kinds.js` (`node scripts/generate-kinds-doc.mjs`). `protocol-kinds.test.js` fails when code names a kind without an entry, when an entry is no longer used, when a kind we call our own is taken upstream (`upstream-kinds.json`, refreshed by `scripts/update-upstream-kinds.mjs`), or when `kinds.md` is stale. Before picking a new kind number for something of our own, check `upstream-kinds.json` and prefer an existing kind. Where the app knowingly differs from a spec: `docs/protocol/deviations.md` — add an entry when you write a tag or meaning no spec defines. An extension other clients must follow (a NIP addition too small for a NIP, how an edufeed or NOPE service behaves) is documented as an article in the `edufeed/wikis` repo (`git.edufeed.org/edufeed/wikis`, `articles/<d-tag>.md`, merge publishes it as kind 30818); the deviations entry links to it. Bugs found in applesauce, registry-of-kinds or nak go into `docs/protocol/upstream-issues.md`, with the workaround.
 
 ## Media Attestations (kind 1063) & webxdc
 
@@ -584,15 +584,17 @@ Verify applesauce APIs before writing new loader/model/subscription code, in the
 
 Which source answers which question; prefer them over memory or older notes.
 
-| Question                                       | Source                                                                                                           |
-| ---------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| An upstream NIP, a kind, a tag                 | the `nostrbook` MCP server (reads the official NIPs repo live, kinds and tags from nostrbook.dev)                |
-| Our own NIPs (AMB, VOCAB, DIDACTIC, WORKSHEET) | the `edufeed/nips` repo, branch `edufeed-amb`, only those files: its copies of upstream NIPs lag behind upstream |
-| App-level extensions and deviations            | `docs/protocol/` in this repo                                                                                    |
-| Every kind this app uses                       | `src/lib/protocol/kinds.js` (generated overview `docs/protocol/kinds.md`)                                        |
-| applesauce APIs                                | `node_modules/applesauce-*/dist` (see Design Principles)                                                         |
-| Curricula (Lehrpläne)                          | the `mem-mcp` server                                                                                             |
-| What a relay actually stores                   | `nak req … </dev/null` against the relay                                                                         |
+| Question                                       | Source                                                                                                              |
+| ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| An upstream NIP, a kind, a tag                 | the `nostrbook` MCP server (reads the official NIPs repo live, kinds and tags from nostrbook.dev)                   |
+| Our own NIPs (AMB, VOCAB, DIDACTIC, WORKSHEET) | the `edufeed/nips` repo, branch `edufeed-amb`, only those files: its copies of upstream NIPs lag behind upstream    |
+| App-level extensions and deviations            | `docs/protocol/` in this repo                                                                                       |
+| Extensions documented for other clients        | the `edufeed/wikis` repo (`articles/`), e.g. `edufeed-calendar-event-tags.md`                                       |
+| Whether an event's tags fit the registry       | `nak-dev validate --all --schema <registry-of-kinds>/schema.yaml` (patched nak, `docs/protocol/upstream-issues.md`) |
+| Every kind this app uses                       | `src/lib/protocol/kinds.js` (generated overview `docs/protocol/kinds.md`)                                           |
+| applesauce APIs                                | `node_modules/applesauce-*/dist` (see Design Principles)                                                            |
+| Curricula (Lehrpläne)                          | the `mem-mcp` server                                                                                                |
+| What a relay actually stores                   | `nak req … </dev/null` against the relay                                                                            |
 
 MCP servers the project needs are configured in `.pi/mcp.json` (pi; read once the project is trusted): `nostrbook` and `playwright` (Chromium from the nix dev shell, which therefore prints nothing on stdout), and `applesauce` (disabled while its server does not answer). Servers that need credentials or are personal belong in the user configuration (`~/.pi/agent/mcp.json`; Claude Code: the untracked `.mcp.json`). Pin server versions; `@latest` changes under you.
 
