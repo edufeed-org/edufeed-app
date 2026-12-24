@@ -78,7 +78,8 @@
     "unpdf": "^1.6.0",
     "vite": "^7.3.8",
     "vitest": "^4.1.12",
-    "ws": "^8.23.0"
+    "ws": "^8.23.0",
+    "yaml": "2.9.1"
   },
   "dependencies": {
     "@ai-sdk/anthropic": "^4.0.107",

@@ -44,7 +44,8 @@ fail validation:
 | 1111  | `p` required; `k` only a kind number | NIP-22: `p` only when the parent has an author; `k` takes NIP-73 values (`web`) for external items |
 | 7     | `h` must be 64 hex characters        | NIP-29: a group id is any string                                                                   |
 
-Not reported yet.
+In our tests: `KNOWN_REGISTRY_BUGS` in `protocol-schema.test.js` (31922, 31923) and the kind 16 case in `community-repost.test.js`; both fail when
+upstream fixed the entry. Not reported yet.
 
 ## nak / fiatjaf.com/nostr `schema`
 

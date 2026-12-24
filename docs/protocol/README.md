@@ -33,6 +33,14 @@ node scripts/update-upstream-kinds.mjs <registry-of-kinds dir> [<nips dir>]
 pnpm exec vitest run src/lib/__tests__/protocol-kinds.test.js
 ```
 
+The same run writes `src/lib/protocol/registry-schema.json`, the
+registry's schema of the kinds we use. `protocol-schema.test.js` runs the
+app's tag builders through `registry-validator.js` (a port of nak's
+validator, see [upstream-issues.md](upstream-issues.md)) and fails when a
+builder writes a tag the schema rejects. Where the schema contradicts the
+NIP, the test allows the error, and fails once it no longer occurs (fixed
+upstream: remove the entry). A new builder gets a case there.
+
 After changing `kinds.js`, regenerate the overview:
 
 ```sh

@@ -21,6 +21,8 @@ vi.mock('$lib/services/relay-service.svelte.js', async (importOriginal) => ({
 }));
 
 import { addSeenRelay } from 'applesauce-core/helpers';
+import { validateAgainstRegistry } from '$lib/protocol/registry-validator.js';
+import registrySchema from '$lib/protocol/registry-schema.json';
 import {
   createCommunityRepost,
   createCommunityReposts,
@@ -270,6 +272,24 @@ describe('relay hints (NIP-18: the e tag MUST name a relay)', () => {
       'wss://relay.edufeed.org/'
     ]);
     expect(tag(tags, 'p')).toEqual(['p', 'author-pubkey', 'wss://author-outbox.example/']);
+  });
+
+  it('fits the registry-of-kinds schema, apart from its content rule', async () => {
+    const PK = 'c'.repeat(64);
+    const article = { ...fakeEvent, id: 'f'.repeat(64), pubkey: PK };
+    addSeenRelay(article, 'wss://relay.edufeed.org/');
+
+    await createCommunityRepost(article, 'e'.repeat(64), fakeSigner);
+
+    // The schema wants JSON content on every kind 16; NIP-18 allows it empty
+    // when an a tag is present (docs/protocol/upstream-issues.md). When this
+    // fails because the list is empty, upstream fixed it: remove the entry.
+    expect(
+      validateAgainstRegistry(
+        fakeSigner.signEvent.mock.calls[0][0],
+        /** @type {any} */ (registrySchema)
+      )
+    ).toEqual(['content: invalid json']);
   });
 
   it("falls back to the author's outbox when the event has no seen relay", async () => {
