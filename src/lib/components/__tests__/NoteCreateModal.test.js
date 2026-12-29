@@ -66,6 +66,17 @@ vi.mock('$lib/stores/profile-map.svelte.js', () => ({
   useProfileMap: () => () => new Map()
 }));
 
+vi.mock('$lib/stores/user-emoji-sets.svelte.js', () => ({
+  useUserEmojiSets: () => () => [
+    { packName: 'Pack', emojis: [{ shortcode: 'party', url: 'https://e.example/party.png' }] }
+  ]
+}));
+
+vi.mock(
+  '$lib/components/shared/EmojiPicker.svelte',
+  () => import('../chat/__tests__/fixtures/EmojiPickerStub.svelte')
+);
+
 vi.mock(
   '$lib/stores/mention-candidates.svelte.js',
   () => import('./fixtures/mention-candidates-mock.svelte.js')
@@ -344,5 +355,28 @@ describe('NoteCreateModal', () => {
     expect(spies.publishSpy).not.toHaveBeenCalled();
     const submit = /** @type {HTMLButtonElement} */ (screen.getByTestId('note-publish-button'));
     expect(submit.disabled).toBe(false);
+  });
+
+  it('inserts an emoji picked from the emoji picker and closes the picker', async () => {
+    render(NoteCreateModal);
+    expect(screen.queryByTestId('emoji-picker-stub')).toBeNull();
+    await fireEvent.click(screen.getByTestId('note-emoji-button'));
+    await fireEvent.click(screen.getByTestId('emoji-picker-stub'));
+
+    expect(screen.getByTestId('note-content-input').textContent).toContain('🔥');
+    expect(screen.queryByTestId('emoji-picker-stub')).toBeNull();
+  });
+
+  it('publishes a NIP-30 emoji tag for a custom emoji in the text', async () => {
+    render(NoteCreateModal);
+    await typeInto(screen.getByTestId('note-content-input'), 'Yay :party:');
+    await fireEvent.click(screen.getByTestId('note-publish-button'));
+
+    await waitFor(() => expect(spies.signEventSpy).toHaveBeenCalled());
+    expect(spies.signEventSpy.mock.calls[0][0].tags).toContainEqual([
+      'emoji',
+      'party',
+      'https://e.example/party.png'
+    ]);
   });
 });

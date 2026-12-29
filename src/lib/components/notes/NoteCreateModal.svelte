@@ -20,7 +20,10 @@
   import LicensedImageInput from '$lib/components/shared/LicensedImageInput.svelte';
   import ImageWithFallback from '$lib/components/shared/ImageWithFallback.svelte';
   import LicenseBadge from '$lib/components/shared/LicenseBadge.svelte';
-  import { CloseIcon } from '$lib/components/icons';
+  import EmojiPicker from '$lib/components/shared/EmojiPicker.svelte';
+  import { CloseIcon, SmilePlusIcon } from '$lib/components/icons';
+  import { customEmojisIn } from '$lib/helpers/emoji-autocomplete.js';
+  import { useUserEmojiSets } from '$lib/stores/user-emoji-sets.svelte.js';
   import {
     insertImageUrl,
     removeImageUrl,
@@ -57,8 +60,45 @@
   /** @type {import('$lib/helpers/noteImages.js').NoteImage[]} */
   let images = $state.raw([]);
   const shownImages = $derived(imagesInText(content, images));
-  /** @type {{ getSelection: () => { start: number, end: number } } | undefined} */
+  /** @type {import('$lib/components/shared/ComposerInput.svelte').default | undefined} */
   let composer = $state();
+
+  const getUserEmojiSets = useUserEmojiSets();
+  const customEmojiSets = $derived(getUserEmojiSets());
+  let pickerOpen = $state(false);
+  /** @type {HTMLButtonElement | undefined} */
+  let emojiButton = $state();
+  // When the picker last closed by a click outside: that same click may be on
+  // the emoji button, which must then not reopen it.
+  let pickerClosedAt = 0;
+
+  /**
+   * Float the picker in the top layer, next to the emoji button: the modal
+   * box scrolls and would clip it, and in the flow it resizes the dialog.
+   * Without the Popover API the picker simply stays in the flow.
+   * @param {HTMLElement} node
+   */
+  function floatPicker(node) {
+    if (typeof node.showPopover !== 'function' || !emojiButton) return;
+    const anchor = emojiButton.getBoundingClientRect();
+    node.showPopover();
+    const { width, height } = node.getBoundingClientRect();
+    // below the button when it fits, else on the side with more room, shrunk
+    // to that room so it never covers the button
+    const roomBelow = window.innerHeight - anchor.bottom - 12;
+    const roomAbove = anchor.top - 12;
+    const above = height > roomBelow && roomAbove > roomBelow;
+    const fitted = Math.min(height, above ? roomAbove : roomBelow);
+    node.style.height = `${fitted}px`;
+    node.style.top = `${above ? anchor.top - 4 - fitted : anchor.bottom + 4}px`;
+    node.style.left = `${Math.max(8, Math.min(anchor.left, window.innerWidth - width - 8))}px`;
+  }
+
+  /** @param {string | { shortcode: string, url: string }} emoji */
+  function pickEmoji(emoji) {
+    composer?.insert(emoji);
+    pickerOpen = false;
+  }
   // Where the cursor was when "choose image" was pressed: the chooser and
   // the license dialog take the selection away before the image arrives.
   /** @type {number | undefined} */
@@ -94,7 +134,10 @@
     return {
       kind: 1,
       content,
-      tags: noteImetaTags(content, images),
+      tags: [
+        ...noteImetaTags(content, images),
+        ...customEmojisIn(content, customEmojiSets).map((e) => ['emoji', e.shortcode, e.url])
+      ],
       pubkey: getActiveUser()?.pubkey ?? '',
       created_at: Math.floor(Date.now() / 1000),
       id: '',
@@ -127,7 +170,10 @@
         communityEvent = eventStore.getReplaceable(10222, communityPubkey) || null;
       }
 
-      const draft = await finalizeDraft(NoteFactory.create(content.trim()));
+      const draft = await finalizeDraft(
+        // NIP-30: custom emojis the text still references become emoji tags
+        NoteFactory.create(content.trim(), { emojis: customEmojisIn(content, customEmojiSets) })
+      );
       draft.tags.push(...noteImetaTags(content, images));
 
       // NoteFactory doesn't add h-tags; append for community targeting.
@@ -207,7 +253,35 @@
         class="textarea-bordered textarea w-full"
         placeholder={m.note_create_modal_content_placeholder()}
         testid="note-content-input"
+        {customEmojiSets}
       />
+      <button
+        type="button"
+        class="btn mt-1 btn-circle btn-ghost btn-sm"
+        data-testid="note-emoji-button"
+        title={m.chat_emoji_button()}
+        aria-label={m.chat_emoji_button()}
+        aria-expanded={pickerOpen}
+        bind:this={emojiButton}
+        onclick={() => {
+          if (Date.now() - pickerClosedAt > 300) pickerOpen = !pickerOpen;
+        }}><SmilePlusIcon class="h-5 w-5" /></button
+      >
+      {#if pickerOpen}
+        <div
+          popover="auto"
+          class="note-emoji-picker mt-1 flex h-80 w-72 max-w-full flex-col rounded-lg border border-base-300 bg-base-100 shadow-xl"
+          use:floatPicker
+          onbeforetoggle={(/** @type {ToggleEvent} */ e) => {
+            if (e.newState === 'closed') {
+              pickerOpen = false;
+              pickerClosedAt = Date.now();
+            }
+          }}
+        >
+          <EmojiPicker onSelect={pickEmoji} {customEmojiSets} onSelectCustom={pickEmoji} />
+        </div>
+      {/if}
     {:else}
       <div
         class="min-h-32 rounded-lg border border-base-300 bg-base-200/30 p-3"
@@ -304,3 +378,12 @@
     onclick={() => modalStore.closeModal()}
   ></button>
 </dialog>
+
+<style>
+  /* the browser centres a popover; floatPicker sets top/left instead */
+  .note-emoji-picker:popover-open {
+    position: fixed;
+    inset: auto;
+    margin: 0;
+  }
+</style>
