@@ -2,6 +2,8 @@
 
 This file is the project's agent instructions (agents.md convention). `CLAUDE.md` only imports it, so Claude Code reads the same text. Topic skills live in `.agents/skills/` (`.claude/skills` is a symlink to it); load the one a task names. The protocol side — every event kind, our spec drafts, where we differ from a spec — is in `docs/protocol/`. Product and protocol decisions with their reasons are in `docs/decisions/`: read the record before changing behaviour it covers.
 
+An agent-facing guide to the NIP-05 membership flow (config, form template, kind 1069 application, approval, Blossom) is in `docs/guides/agent-nip05.md`; its public short copy is served at `/llms.txt`.
+
 ## Project Overview
 
 Edufeed-App (formerly ComCal / Communikey Calendar; the display name is deployment-configurable via `APP_NAME`, default `Edufeed`) is a decentralized social education platform built on the Nostr protocol using SvelteKit..
