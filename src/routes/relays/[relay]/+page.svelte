@@ -14,6 +14,7 @@
   changes the pane and leaves the navigation where it was.
 -->
 <script>
+  import { HOST_SECTION_LABELS, HOST_SECTION_ICONS } from '$lib/groups/host-section-meta.js';
   import { isValidRelayUrl } from '$lib/groups/groups.js';
   import { relayLabel, relayDisplayName, relayIconUrl } from '$lib/groups/relay-directory.js';
   import { useHostChannels } from '$lib/groups/host-channels.svelte.js';
@@ -21,6 +22,11 @@
   import { announcesNip29 } from '$lib/groups/relay-directory.js';
   import ChannelOverview from '$lib/components/community/channels/ChannelOverview.svelte';
   import HostChannelSidebar from '$lib/components/groups/HostChannelSidebar.svelte';
+  import HostContentView from '$lib/components/groups/HostContentView.svelte';
+  import { hostSectionOf, hostSectionHref } from '$lib/groups/host-content.js';
+  import { useHostSections } from '$lib/groups/host-content.svelte.js';
+  import { relayHref } from '$lib/groups/relay-directory.js';
+  import { page } from '$app/state';
   import GroupCreateModal from '$lib/components/groups/GroupCreateModal.svelte';
   import { useActiveUser } from '$lib/stores/accounts.svelte';
   import { setContext } from 'svelte';
@@ -45,6 +51,10 @@
   });
 
   const relay = $derived(isValidRelayUrl(data.rawRelay) ? data.rawRelay : null);
+
+  // `?section=` shows what the relay stores beside its channels.
+  const section = $derived(hostSectionOf(page.url.searchParams.get('section')));
+  const getContentSections = useHostSections(() => relay);
 
   // The three sources, the NIP-42 handling and the merge into rows all live in
   // useHostChannels — shared with the sidebar, so the page and the column
@@ -76,12 +86,32 @@
   <div class="flex h-[calc(100vh-4rem)] min-h-0 overflow-hidden">
     <!-- The page already holds this host's channels, so the column reads
            them instead of opening a second identical subscription. -->
-    <HostChannelSidebar {relay} {host} />
+    <HostChannelSidebar {relay} {host} activeSection={section} />
     <div class="flex min-w-0 flex-1 flex-col">
+      <!-- The sidebar is desktop-only; below `lg` these tabs are the way in. -->
+      {#if getContentSections().length > 0}
+        <div class="flex flex-wrap gap-2 px-4 pt-4 lg:hidden" data-testid="host-content-tabs">
+          <a href={relayHref(relay)} class="btn btn-sm {section ? 'btn-ghost' : 'btn-primary'}"
+            >{m.host_content_channels()}</a
+          >
+          {#each getContentSections() as id (id)}
+            {@const Icon = HOST_SECTION_ICONS[id]}
+            <a
+              href={hostSectionHref(relay, id)}
+              class="btn btn-sm {section === id ? 'btn-primary' : 'btn-ghost'}"
+            >
+              <Icon class_="h-4 w-4" />
+              {HOST_SECTION_LABELS[id]()}
+            </a>
+          {/each}
+        </div>
+      {/if}
       <!-- A refusal is the relay's own sentence and says more than ours would;
            "sign in" is only right when nobody has tried yet. Both beat a
            spinner that can never end: a gated request emits nothing at all. -->
-      {#if host.authRefused && rows.length === 0}
+      {#if section}
+        <HostContentView {relay} {section} />
+      {:else if host.authRefused && rows.length === 0}
         <p class="p-8 text-center text-sm opacity-70" data-testid="relay-directory-auth-refused">
           {m.relay_directory_auth_refused({ reason: host.authRefused })}
         </p>

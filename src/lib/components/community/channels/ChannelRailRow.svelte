@@ -18,6 +18,7 @@
   /**
    * @type {{
    *   symbol?: string,
+   *   icon?: any,
    *   name?: string,
    *   href?: string | null,
    *   onclick?: (() => void) | null,
@@ -33,6 +34,8 @@
    */
   let {
     symbol = '#',
+    // a content row (not a channel): an icon component instead of the glyph
+    icon: Icon = null,
     name = '',
     href = null,
     onclick = null,
@@ -67,9 +70,15 @@
 </script>
 
 {#snippet body()}
-  <span aria-hidden="true" title={glyphTitle} class="flex w-5 shrink-0 justify-center"
-    >{symbol}</span
-  >
+  {#if Icon}
+    <span aria-hidden="true" class="flex w-5 shrink-0 justify-center"
+      ><Icon class_="h-5 w-5" /></span
+    >
+  {:else}
+    <span aria-hidden="true" title={glyphTitle} class="flex w-5 shrink-0 justify-center"
+      >{symbol}</span
+    >
+  {/if}
   <span class={nameClass}>{name}</span>
   {#if trailing}
     <!-- Fixed-width slot: a dot that arrives late must land in space the row

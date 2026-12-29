@@ -19,7 +19,8 @@ const h = vi.hoisted(() => ({
   events: [],
   pageUrl: 'http://localhost/c/npub1community?view=calendar',
   replaceState: /** @type {any} */ (null),
-  searchLoader: /** @type {any} */ (null)
+  searchLoader: /** @type {any} */ (null),
+  loadByCommunity: /** @type {any} */ (null)
 }));
 
 /** A child-component stub that records the props object it was mounted with. */
@@ -106,6 +107,7 @@ vi.mock('$lib/loaders/calendar-event-loader.svelte.js', async (orig) => ({
   ...(await orig()),
   useCalendarEventLoader: (/** @type {any} */ opts) => ({
     loadByCommunity: () => {
+      h.loadByCommunity?.();
       opts.onEventsUpdate(h.events);
       opts.onLoadingChange(false);
     },
@@ -267,5 +269,25 @@ describe('CalendarView global mode keeps the relay picker', () => {
     flushSync();
     expect(h.captured.CalendarFilterBar.showRelays).toBe(true);
     expect(h.captured.CalendarDropdown).toBeDefined();
+  });
+});
+
+describe('CalendarView with events handed in (a NIP-29 host calendar)', () => {
+  beforeEach(() => {
+    for (const key of Object.keys(h.captured)) delete h.captured[key];
+    h.pageUrl = 'http://localhost/relays/wss%3A%2F%2Fhost.example?section=calendar';
+    h.loadByCommunity = vi.fn();
+    calendarFilters.reset();
+  });
+
+  it('shows the given events under the given title and loads nothing itself', () => {
+    const { getByText } = render(CalendarView, {
+      props: { communityMode: true, events: [yoga, meetup], title: 'Host calendar' }
+    });
+    flushSync();
+    expect(listedTitles()).toEqual(['Yoga im Park', 'Nostr Meetup']);
+    expect(getByText('Host calendar')).toBeTruthy();
+    expect(h.loadByCommunity).not.toHaveBeenCalled();
+    expect(h.captured.AddToCalendarButton).toBeUndefined();
   });
 });
