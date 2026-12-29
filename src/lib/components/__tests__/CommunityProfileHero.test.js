@@ -591,3 +591,25 @@ describe('CommunityProfileHero — image licenses (issue 1ff3b524)', () => {
     expect(container.querySelector('[data-testid="license-caution"]')).toBeFalsy();
   });
 });
+
+describe('CommunityProfileHero — banner', () => {
+  // A fixed h-24/h-32 box cropped a 3:1 banner to a 13:1 strip on a wide
+  // screen (2026-12-29): the box follows the banner's usual 3:1 shape instead.
+  it('sizes the banner box by aspect ratio, not by a fixed height', () => {
+    const { container } = render(CommunityProfileHero, {
+      props: {
+        communityId: 'x'.repeat(64),
+        communikeyEvent: OPEN_EVENT,
+        profileEvent: { ...PROFILE_EVENT, banner: 'https://example.org/banner.jpg' },
+        onNavigateToAbout: vi.fn(),
+        onMembersClick: vi.fn()
+      }
+    });
+
+    const box = /** @type {HTMLElement} */ (
+      container.querySelector('img[src="https://example.org/banner.jpg"]')?.parentElement
+    );
+    expect(box.classList.contains('aspect-[3/1]')).toBe(true);
+    expect([...box.classList].some((c) => /^(md:)?h-\d+$/.test(c))).toBe(false);
+  });
+});
