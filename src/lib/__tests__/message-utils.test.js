@@ -129,6 +129,21 @@ describe('groupMessagesByDate', () => {
     expect(messageItems[0].message.id).toBe('1');
     expect(messageItems[1].message.id).toBe('2');
   });
+
+  // A keyed {#each} re-runs a row whose item object changed: fresh objects on
+  // every new message re-rendered the whole thread (~600 ms per update for
+  // 400 DMs, 2026-12-29).
+  it('hands out the same item object for the same message on every call', () => {
+    const now = Math.floor(Date.now() / 1000);
+    const first = { id: '1', created_at: now - 60, content: 'first' };
+    const second = { id: '2', created_at: now, content: 'second' };
+
+    const before = groupMessagesByDate([first]).filter((item) => item.type === 'message');
+    const after = groupMessagesByDate([first, second]).filter((item) => item.type === 'message');
+
+    expect(after[0]).toBe(before[0]);
+    expect(after[1].message).toBe(second);
+  });
 });
 
 describe('firstUnreadId', () => {

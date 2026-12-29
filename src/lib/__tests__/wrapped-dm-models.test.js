@@ -6,8 +6,8 @@
  * in the list, and a private reaction must reach the thread without becoming
  * a message bubble.
  */
-import { describe, it, expect, vi } from 'vitest';
-import { firstValueFrom, of } from 'rxjs';
+import { describe, it, expect, vi, afterEach } from 'vitest';
+import { firstValueFrom, of, Subject } from 'rxjs';
 
 const rumors = new Map();
 vi.mock('applesauce-common/helpers/gift-wrap', () => ({
@@ -127,5 +127,69 @@ describe('DmThreadModel', () => {
     const store = storeWith([wrap('w1', 14, 100)]);
     const out = await firstValueFrom(DmThreadModel(ME, [ME, OTHER])(store));
     expect(out.messages).toEqual([]);
+  });
+});
+
+// Every add and every unlock re-emits the whole wrap timeline. 1500 wraps
+// unlocking with an open thread re-rendered it thousands of times (2026-12-29).
+describe('bursts of store emissions', () => {
+  afterEach(() => vi.useRealTimers());
+
+  /** store stub whose timeline is pushed by hand */
+  const liveStore = () => {
+    const timeline$ = new Subject();
+    const store = {
+      timeline: () => timeline$,
+      model: (factory, ...args) => factory(...args)(store)
+    };
+    return { store, timeline$ };
+  };
+
+  it('passes the first emission at once and folds the rest of a burst into one', () => {
+    vi.useFakeTimers();
+    rumors.clear();
+    const { store, timeline$ } = liveStore();
+    const seen = [];
+    const sub = DmRumorsModel(ME)(store).subscribe((out) => seen.push(out.length));
+
+    const w1 = wrap('w1', 14, 100);
+    const w2 = wrap('w2', 14, 200);
+    const w3 = wrap('w3', 14, 300);
+    timeline$.next([w1]);
+    expect(seen).toEqual([1]);
+
+    timeline$.next([w1, w2]);
+    timeline$.next([w1, w2, w3]);
+    expect(seen).toEqual([1]);
+
+    vi.advanceTimersByTime(100);
+    expect(seen).toEqual([1, 3]);
+    sub.unsubscribe();
+  });
+
+  it('keeps a thread silent while only other conversations change', () => {
+    vi.useFakeTimers();
+    rumors.clear();
+    const OTHER = 'c'.repeat(64);
+    const { store, timeline$ } = liveStore();
+    const seen = [];
+    const sub = DmThreadModel(ME, [ME, PEER])(store).subscribe((out) => seen.push(out));
+
+    const mine = wrap('w1', 14, 100);
+    const elsewhere = wrap('w2', 14, 200);
+    rumors.get('w2').tags = [['p', OTHER]];
+    const reaction = wrap('w3', 7, 300, [['e', 'r-w1']], '+');
+
+    timeline$.next([mine]);
+    vi.advanceTimersByTime(100);
+    timeline$.next([mine, elsewhere]);
+    vi.advanceTimersByTime(100);
+    expect(seen).toHaveLength(1);
+
+    timeline$.next([mine, elsewhere, reaction]);
+    vi.advanceTimersByTime(100);
+    expect(seen).toHaveLength(2);
+    expect(seen[1].reactionsByTarget.get('r-w1')).toHaveLength(1);
+    sub.unsubscribe();
   });
 });

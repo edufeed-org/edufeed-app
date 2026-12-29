@@ -14,8 +14,8 @@
 import { mapEventsToStore } from 'applesauce-core/observable';
 import { filter, firstValueFrom, take } from 'rxjs';
 import { GiftWrapsModel } from 'applesauce-common/models';
-import { WrappedMessagesModel } from 'applesauce-common/models';
-import { DmConversationsModel } from '$lib/models/wrapped-dm.js';
+import { DmConversationsModel, DmRumorsModel } from '$lib/models/wrapped-dm.js';
+import { isDmMessageRumor } from '$lib/helpers/dm-rumors.js';
 import { unlockGiftWrap, isGiftWrapUnlocked } from 'applesauce-common/helpers/gift-wrap';
 import {
   unlockLegacyMessage,
@@ -707,14 +707,18 @@ export function initializeDMs(pubkey, signer) {
   // A user with no contact list at all would otherwise never shelve a request.
   followsSettleTimer = setTimeout(() => settleFollows(pubkey), FOLLOWS_SETTLE_MS);
 
-  // Wrapped rumors the user authored mark their recipients as replied-to
-  // peers (an answered request is a known conversation from then on).
-  const outboundSub = eventStore.model(WrappedMessagesModel, pubkey).subscribe((rumors) => {
+  // Wrapped messages (text or file, not reactions) the user authored mark
+  // their recipients as replied-to peers (an answered request is a known
+  // conversation from then on). Read from the shared, throttled DmRumorsModel:
+  // a second full model over every gift wrap re-ran on each unlock update.
+  const outboundSub = /** @type {import('rxjs').Observable<any[]>} */ (
+    eventStore.model(DmRumorsModel, pubkey)
+  ).subscribe((rumors) => {
     /** @type {Set<string>} */
     // eslint-disable-next-line svelte/prefer-svelte-reactivity -- built locally, assigned to $state.raw
     const peers = new Set();
     for (const rumor of rumors || []) {
-      if (rumor.pubkey !== pubkey) continue;
+      if (rumor.pubkey !== pubkey || !isDmMessageRumor(rumor)) continue;
       for (const tag of rumor.tags || []) {
         if (tag[0] === 'p' && tag[1] && tag[1] !== pubkey) peers.add(tag[1]);
       }

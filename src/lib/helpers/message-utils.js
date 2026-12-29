@@ -45,6 +45,12 @@ export function getReplyParentId(message) {
   return eTag?.[1] || null;
 }
 
+// One item object per message, reused across calls: a keyed {#each} over
+// fresh item objects re-runs every row on every new message (a 400-message
+// DM thread spent ~600 ms per update re-rendering unchanged rows).
+/** @type {WeakMap<object, { type: 'message', message: any }>} */
+const messageItems = new WeakMap();
+
 /**
  * Group an array of messages by date, inserting separator items.
  * Messages should already be in chronological order (oldest first).
@@ -67,7 +73,9 @@ export function groupMessagesByDate(messages) {
       items.push({ type: 'separator', date: dateStr });
       lastDate = dateStr;
     }
-    items.push({ type: 'message', message });
+    let item = messageItems.get(message);
+    if (!item) messageItems.set(message, (item = { type: 'message', message }));
+    items.push(item);
   }
   return items;
 }

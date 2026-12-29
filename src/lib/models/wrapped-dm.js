@@ -6,7 +6,7 @@
 // getConversationIdentifierFromMessage also THROWS on those kinds, hence the
 // local identity maths in helpers/dm-rumors.js.
 import { kinds } from 'nostr-tools';
-import { map } from 'rxjs';
+import { asyncScheduler, distinctUntilChanged, map, throttleTime } from 'rxjs';
 import { watchEventsUpdates } from 'applesauce-core/observable';
 import { getGiftWrapRumor } from 'applesauce-common/helpers/gift-wrap';
 import {
@@ -20,6 +20,22 @@ import { uniqueBy } from '$lib/helpers/unique.js';
 
 const KEPT = [kinds.PrivateDirectMessage, kinds.FileMessage, kinds.Reaction];
 
+// Every add and every unlock (two update$ events per wrap: seal, then wrap)
+// re-emits the whole wrap timeline, and each emission re-maps and re-sorts all
+// of it. 1500 wraps unlocking with a thread open were 144 s of blocked main
+// thread (2026-12-29). The first emission passes at once (a sent message still
+// shows instantly); a burst after it is folded into one trailing emission.
+const BURST_MS = 100;
+
+/**
+ * Same elements in the same order.
+ * @param {any[]} a
+ * @param {any[]} b
+ */
+function sameItems(a, b) {
+  return a.length === b.length && a.every((item, i) => item === b[i]);
+}
+
 /**
  * Every unlocked rumor we care about, newest first.
  * @param {string} self
@@ -32,6 +48,7 @@ export function DmRumorsModel(self) {
   return (/** @type {any} */ store) =>
     store.timeline({ kinds: [kinds.GiftWrap], '#p': [self] }).pipe(
       watchEventsUpdates(store),
+      throttleTime(BURST_MS, asyncScheduler, { leading: true, trailing: true }),
       map((/** @type {import('nostr-tools').Event[]} */ wraps) =>
         wraps
           // getGiftWrapRumor returns applesauce's internal `Rumor | undefined` type,
@@ -109,6 +126,16 @@ export function DmThreadModel(self, participants) {
           reactionsByTarget.set(target, [...(reactionsByTarget.get(target) ?? []), rumor]);
         }
         return { messages, reactionsByTarget };
-      })
+      }),
+      // A wrap of another conversation changes nothing here: no new emission,
+      // so the thread does not re-render its rows.
+      distinctUntilChanged(
+        (/** @type {any} */ a, /** @type {any} */ b) =>
+          sameItems(a.messages, b.messages) &&
+          a.reactionsByTarget.size === b.reactionsByTarget.size &&
+          [...a.reactionsByTarget].every(([target, list]) =>
+            sameItems(list, b.reactionsByTarget.get(target) ?? [])
+          )
+      )
     );
 }
