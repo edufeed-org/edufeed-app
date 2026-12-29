@@ -12,6 +12,7 @@
   import { useUserProfile } from '$lib/stores/user-profile.svelte.js';
   import ImageWithFallback from '$lib/components/shared/ImageWithFallback.svelte';
   import * as m from '$lib/paraglide/messages';
+  import { runtimeConfig } from '$lib/stores/config.svelte.js';
 
   const getProfile = useUserProfile(() => account.pubkey);
 
@@ -52,7 +53,7 @@
     {/if}
     {#if account.metadata?.pomegranateCentral}
       <span class="ml-1 badge badge-outline badge-sm badge-info"
-        >{m.auth_google_account_badge()}</span
+        >{m.auth_google_account_badge({ name: runtimeConfig.googleLogin?.label })}</span
       >
     {/if}
     {#if account === activeAccount}

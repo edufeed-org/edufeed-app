@@ -274,6 +274,8 @@ const defaultConfig = {
   googleLogin: {
     enabled: false,
     centralUrl: 'https://auth.njump.me',
+    provider: 'google',
+    label: 'Google',
     /** @type {string[]} */
     operatorUrls: [
       'https://po.jumble.social',

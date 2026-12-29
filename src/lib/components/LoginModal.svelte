@@ -17,6 +17,7 @@
     GoogleIcon,
     KeyIcon,
     PuzzleIcon,
+    SchoolIcon,
     SmartphoneIcon,
     UserIcon
   } from '$lib/components/icons';
@@ -245,8 +246,8 @@
         {#if runtimeConfig.googleLogin?.enabled}
           {@render methodRow(
             'login-method-google',
-            GoogleIcon,
-            m.auth_login_modal_google(),
+            runtimeConfig.googleLogin.provider === 'google' ? GoogleIcon : SchoolIcon,
+            m.auth_login_modal_google({ name: runtimeConfig.googleLogin.label }),
             m.auth_login_modal_row_google_sub(),
             () => onGoogleTransition?.()
           )}
