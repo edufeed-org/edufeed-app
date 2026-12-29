@@ -421,9 +421,15 @@
 
 <style>
   /* ── banner ── */
+  /* A 3:1 box, the shape most Nostr banners are made for, never lower than
+     172px (phones) and capped on wide screens. A fixed 172px cropped a 3:1
+     banner to 7:1 at 1280px and 11:1 at 1920px: faces were cut off. */
   .pf-banner {
     position: relative;
-    height: 172px;
+    width: 100%;
+    aspect-ratio: 3 / 1;
+    min-height: 172px;
+    max-height: min(400px, 45vh);
     overflow: hidden;
     border-bottom: 1px solid var(--c-rule);
   }
@@ -431,6 +437,8 @@
     width: 100%;
     height: 100%;
     object-fit: cover;
+    /* where the cap still crops, keep the upper part, where faces usually are */
+    object-position: center 30%;
     display: block;
   }
   .pf-banner.pattern {

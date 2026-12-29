@@ -228,7 +228,8 @@
      no-banner variant leaves it out and the header sits in flow) -->
 {#if bannerUrl}
   <div class="relative overflow-hidden rounded-t-xl">
-    <div class="h-24 md:h-32">
+    <!-- 3:1 like the profile banner: a fixed h-24/h-32 cropped it to a thin strip -->
+    <div class="aspect-[3/1] max-h-[min(400px,45vh)] min-h-24 w-full">
       <img
         src={bannerUrl}
         alt=""
