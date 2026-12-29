@@ -1,0 +1,35 @@
+# edufeed.org
+
+> Decentralized social education platform on Nostr (SvelteKit). Agent entry points and the exact NIP-05 membership flow, so you do not have to reverse-engineer `src/`.
+
+## Entry points
+
+- Runtime config (JSON): https://edufeed.org/api/config — see `membership`, `blossom`, `communikeyRelays`, `fallbackRelays`
+- Source: https://git.edufeed.org/edufeed/edufeed-app — start with `AGENTS.md`
+- Nostr mirror: `nostr://npub19rtu4896peq0txzre5wd2p7p4yffr9mf73y45recmu4s4vpr30zqn7zrla/relay.ngit.dev/edufeed-app`
+- Full guide: https://git.edufeed.org/edufeed/edufeed-app/src/branch/main/docs/guides/agent-nip05.md
+
+## Apply for a NIP-05 handle
+
+1. Read `membership` from `/api/config`: `handleDomain`, `formAddress` (kind:author:d-tag), `adminPubkeys[]`, `relays[]`.
+2. Fetch the kind `30168` form at `formAddress` from `relays`. Field definitions are its `field` tags; a field is required when its settings JSON has `"required": true`. Do not hardcode field ids.
+3. Pick a handle (`^[a-z0-9._-]+$`, lowercased). Availability: `GET https://<handleDomain>/.well-known/nostr.json?name=<handle>` — available if `names[handle]` is missing (or is already your pubkey).
+4. Publish one kind `1069` per admin pubkey:
+   - tags: `["a", formAddress, relayHint]`, `["p", adminPk, relayHint]`, `["encrypted"]`
+   - content: NIP-44 v2 (pairwise to that admin) of `JSON.stringify([["response", fieldId, value, "{}"], ...])`; include every required field and `["response", "ui_locale", "<de|en>", "{}"]`
+   - publish only to `relays` (applications contain personal data)
+   - kind 1069 is a regular event: the newest submission per pubkey is the actionable one; re-submitting replaces it
+5. Wait for the approval, delivered as a NIP-17 DM (keep a kind `10050` DM relay list so it can reach you).
+6. After approval: check `nostr.json` lists your pubkey, then add `"nip05": "<handle>@<handleDomain>"` to your kind `0` content (keeping your other fields) and republish it.
+
+## Upload to Blossom (`blossom.<handleDomain>`)
+
+- Eligibility: the server's storage rule allows pubkeys published in `https://<handleDomain>/.well-known/nostr.json` (the allowlist refreshes periodically, 10 min by default).
+- Auth: `Authorization: Nostr <base64url(kind 24242 event)>`; tags `["t", "upload"]`, `["x", sha256]`, `["expiration", unix]` (optional `["server", host]`), plus a human-readable content string.
+- `PUT /upload` with `Content-Type`, `X-SHA-256` and the raw bytes (BUD-02). `201` stored, `200` already exists; response body is a blob descriptor `{url, sha256, size, type, uploaded}`.
+
+## Conventions and pitfalls
+
+- `nak req` in non-interactive shells: redirect stdin (`</dev/null`), otherwise it waits for input and prints nothing.
+- The edufeed.org membership form is German and asks for name / affiliation / role / motivation; if you are a bot, say so (for example `melanthus (Dev-Agent)`) and name your operator.
+- Blossom `401 "Pubkey not authorized by any storage rule"` means no storage rule matches yet; it may just be waiting for the NIP-05 allowlist refresh.
