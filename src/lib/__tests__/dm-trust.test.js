@@ -4,6 +4,7 @@ import { nip19 } from 'nostr-tools';
 import {
   getConversationPeers,
   classifyDmConversations,
+  splitRequests,
   excludeMutedAuthors,
   matchesMutedWord,
   foldConfusables,
@@ -161,17 +162,33 @@ describe('classifyDmConversations while the follow list is still unknown', () =>
   // user had not replied to was shelved as a request, disappearing from the
   // collapsed list and losing the selection highlight (laoc, 2026-09-18).
   // Until we know the follows, a conversation must not be shelved.
-  it('keeps every unmuted conversation in the main list', () => {
+  // …but it must not reach the dashboard, the bell or a toast either: on a
+  // fresh login the spam showed there for the seconds the contact list took
+  // (laoc, 2026-12-16). Undecided = listed in the DM view, quiet elsewhere.
+  it('lists undecided conversations without calling them known', () => {
     const conversations = [
       { participants: [SELF, FRIEND], lastMessage: { content: 'hi' } },
       { participants: [SELF, STRANGER], lastMessage: { content: 'hello' } }
     ];
-    const { known, requests } = classifyDmConversations(conversations, {
+    const { known, requests, listed } = classifyDmConversations(conversations, {
       ...emptyOpts(),
       followsLoaded: false
     });
-    expect(known).toHaveLength(2);
+    expect(known).toHaveLength(0);
     expect(requests).toHaveLength(0);
+    expect(listed).toEqual(conversations);
+  });
+
+  it('knows replied-to and trusted peers before the follow list arrives', () => {
+    const conversations = [conv(FRIEND), conv(STRANGER), conv(PLATFORM)];
+    const { known, listed } = classifyDmConversations(conversations, {
+      ...emptyOpts(),
+      outboundPeers: new Set([FRIEND]),
+      trustedSenders: new Set([PLATFORM]),
+      followsLoaded: false
+    });
+    expect(known).toEqual([conversations[0], conversations[2]]);
+    expect(listed).toEqual(conversations);
   });
 
   it('still drops muted peers — muting is a decision, not a guess', () => {
@@ -337,5 +354,20 @@ describe('classifyDmConversations — group invites', () => {
     const { known, requests } = classifyDmConversations([invite], opts);
     expect(known).toEqual([]);
     expect(requests).toEqual([]);
+  });
+});
+
+describe('splitRequests', () => {
+  const trusted = (/** @type {string} */ pk) => pk === FRIEND;
+
+  it('folds requests whose peers are all untrusted', () => {
+    const a = conv(FRIEND);
+    const b = conv(SPAMMER);
+    expect(splitRequests([a, b], SELF, trusted)).toEqual({ shown: [a], folded: [b] });
+  });
+
+  it('shows a group request when any peer is trusted', () => {
+    const group = { id: 'g', participants: [SELF, SPAMMER, FRIEND], lastMessage: {} };
+    expect(splitRequests([group], SELF, trusted).shown).toEqual([group]);
   });
 });

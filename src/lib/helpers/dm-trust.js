@@ -34,7 +34,8 @@ export function getConversationPeers(participants, selfPubkey) {
  *   mutedWords?: Set<string>,
  *   followsLoaded?: boolean
  * }} opts
- * @returns {{ known: T[], requests: T[] }}
+ * @returns {{ known: T[], requests: T[], listed: T[] }} listed = the DM view's
+ *   main list: known plus the conversations nobody can judge yet
  */
 export function classifyDmConversations(conversations, opts) {
   const {
@@ -48,33 +49,39 @@ export function classifyDmConversations(conversations, opts) {
     // peer looks like a stranger — which shelved real conversations into the
     // collapsed requests section and took the selection highlight with them
     // (laoc, 2026-09-18). Not knowing is not the same as knowing they are
-    // strangers: show them until we do. Muting still applies, because that
-    // one IS a decision the user made.
+    // strangers: the DM view lists them until we do. Only there — `known`
+    // feeds the dashboard, the bell and the toasts, where spam showed for the
+    // seconds the list took on a fresh login (laoc, 2026-12-16). Muting still
+    // applies, because that one IS a decision the user made.
     followsLoaded = true
   } = opts;
   /** @type {T[]} */
   const known = [];
   /** @type {T[]} */
   const requests = [];
+  /** @type {T[]} */
+  const listed = [];
 
   for (const conv of conversations || []) {
     const peers = getConversationPeers(conv.participants, selfPubkey);
     // Note-to-self threads have no peers and are always known.
     if (peers.length === 0) {
       known.push(conv);
+      listed.push(conv);
       continue;
     }
     const unmuted = peers.filter((p) => !mutedPubkeys.has(p));
     if (unmuted.length === 0) continue; // every peer muted — drop entirely
-    if (!followsLoaded) {
-      known.push(conv);
-      continue;
-    }
     const isKnown = unmuted.some(
       (p) => follows.has(p) || outboundPeers.has(p) || trustedSenders.has(p)
     );
     if (isKnown) {
       known.push(conv);
+      listed.push(conv);
+      continue;
+    }
+    if (!followsLoaded) {
+      listed.push(conv);
       continue;
     }
     // Muted words apply to strangers only — a campaign that rotates pubkeys
@@ -87,12 +94,37 @@ export function classifyDmConversations(conversations, opts) {
     // unshelves, and the muted-word check above still applies to it.
     if (parseGroupInvite(conv.lastMessage?.content)) {
       known.push(conv);
+      listed.push(conv);
       continue;
     }
     requests.push(conv);
   }
 
-  return { known, requests };
+  return { known, requests, listed };
+}
+
+/**
+ * Split message requests into the ones worth a row and the ones folded into
+ * a count: a request is shown when any peer is trusted (in the viewer's
+ * network or scored by a NIP-85 provider). Bots write to every new account
+ * within minutes of signup from throwaway keys nobody vouches for (laoc,
+ * 2026-12-16). Folded, never dropped.
+ * @template {{ participants: string[] }} T
+ * @param {T[]} requests
+ * @param {string} selfPubkey
+ * @param {(pubkey: string) => boolean} isTrusted
+ * @returns {{ shown: T[], folded: T[] }}
+ */
+export function splitRequests(requests, selfPubkey, isTrusted) {
+  /** @type {T[]} */
+  const shown = [];
+  /** @type {T[]} */
+  const folded = [];
+  for (const conv of requests) {
+    const trusted = getConversationPeers(conv.participants, selfPubkey).some(isTrusted);
+    (trusted ? shown : folded).push(conv);
+  }
+  return { shown, folded };
 }
 
 /**

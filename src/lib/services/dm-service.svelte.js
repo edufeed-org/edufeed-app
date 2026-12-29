@@ -99,7 +99,7 @@ let wrappedOutboundPeers = $state.raw(new Set());
 let trustedSenders = $derived(new Set(parseDirectPubkeys(runtimeConfig.dmTrustedSenders || [])));
 
 let conversationBuckets = $derived.by(() => {
-  if (!selfPubkey) return { known: dmConversations, requests: [] };
+  if (!selfPubkey) return { known: dmConversations, requests: [], listed: dmConversations };
   return classifyDmConversations(dmConversations, {
     selfPubkey,
     follows: followsPubkeys,
@@ -480,6 +480,16 @@ export function getDmConversations() {
  */
 export function getKnownDmConversations() {
   return conversationBuckets.known;
+}
+
+/**
+ * The DM view's main list: known conversations plus, until the contact list
+ * has loaded, the ones nobody can judge yet. The DM view only — every quiet
+ * surface reads getKnownDmConversations().
+ * @returns {{ id: string, participants: string[], lastMessage: any, legacy?: boolean }[]}
+ */
+export function getListedDmConversations() {
+  return conversationBuckets.listed;
 }
 
 /**
