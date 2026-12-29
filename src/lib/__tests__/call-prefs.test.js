@@ -15,6 +15,11 @@ import {
   setAudioProcessing,
   micCaptureOptions,
   cameraCaptureOptions,
+  cameraPublishOptions,
+  getCameraQuality,
+  setCameraQuality,
+  CAMERA_QUALITIES,
+  screenSharePublishOptions,
   getParticipantVolume,
   setParticipantVolume,
   getScreenShareQuality,
@@ -102,9 +107,9 @@ describe('audio processing', () => {
 
   it('leaves the device out of the capture options when none is remembered', () => {
     expect(micCaptureOptions().deviceId).toBeUndefined();
-    expect(cameraCaptureOptions()).toEqual({});
+    expect(cameraCaptureOptions().deviceId).toBeUndefined();
     rememberDevice('videoinput', 'cam-2');
-    expect(cameraCaptureOptions()).toEqual({ deviceId: 'cam-2' });
+    expect(cameraCaptureOptions().deviceId).toBe('cam-2');
   });
 });
 
@@ -128,14 +133,76 @@ describe('per-person volume', () => {
   });
 });
 
+// Video latency: an upload larger than the line carries queues up, and the
+// picture (and the voice on the same connection) arrives late. The camera
+// therefore sends 540p by default instead of livekit's implicit 720p30, and
+// every preset carries a bitrate cap for the top layer.
+describe('camera quality', () => {
+  it('defaults to 540p and only accepts known presets', () => {
+    expect(getCameraQuality()).toBe('540p');
+    setCameraQuality('360p');
+    expect(getCameraQuality()).toBe('360p');
+    setCameraQuality('4k');
+    expect(getCameraQuality()).toBe('360p');
+    expect(Object.keys(CAMERA_QUALITIES)).toEqual(['360p', '540p', '720p']);
+  });
+
+  it('asks the camera for the chosen resolution and frame rate', () => {
+    expect(cameraCaptureOptions().resolution).toEqual({ width: 960, height: 540, frameRate: 25 });
+    setCameraQuality('720p');
+    expect(cameraCaptureOptions().resolution).toEqual({ width: 1280, height: 720, frameRate: 30 });
+  });
+
+  it('caps the top layer at the preset bitrate', () => {
+    expect(cameraPublishOptions()).toEqual({
+      videoEncoding: { maxBitrate: 800_000, maxFramerate: 25 }
+    });
+    setCameraQuality('360p');
+    expect(cameraPublishOptions()).toEqual({
+      videoEncoding: { maxBitrate: 450_000, maxFramerate: 20 }
+    });
+  });
+
+  it('falls back to the default when storage throws', () => {
+    vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+      throw new Error('blocked');
+    });
+    expect(getCameraQuality()).toBe('540p');
+  });
+});
+
 describe('screen share quality', () => {
-  it('defaults to 1080p at 30 fps and only accepts known presets', () => {
-    expect(getScreenShareQuality()).toBe('1080p30');
+  it('defaults to 1080p at 15 fps and only accepts known presets', () => {
+    expect(getScreenShareQuality()).toBe('1080p15');
     setScreenShareQuality('720p15');
     expect(getScreenShareQuality()).toBe('720p15');
     setScreenShareQuality('8k240');
     expect(getScreenShareQuality()).toBe('720p15');
     expect(Object.keys(SCREEN_SHARE_QUALITIES)).toContain('1440p30');
+  });
+
+  // livekit encodes every share at its default 1080p15 / 2.5 Mbit/s unless
+  // told otherwise: a 30 fps pick captured frames the encoder then dropped.
+  it('encodes the share at the chosen frame rate and bitrate', () => {
+    expect(screenSharePublishOptions()).toEqual({
+      screenShareEncoding: { maxBitrate: 2_500_000, maxFramerate: 15 }
+    });
+    setScreenShareQuality('1080p30');
+    expect(screenSharePublishOptions()).toEqual({
+      screenShareEncoding: { maxBitrate: 5_000_000, maxFramerate: 30 }
+    });
+    setScreenShareQuality('720p15');
+    expect(screenSharePublishOptions().screenShareEncoding.maxBitrate).toBe(1_500_000);
+  });
+
+  // A data-saving share that keeps text readable: full 720p, few frames
+  // (livekit's ScreenSharePresets.h720fps5).
+  it('offers a 5 fps preset for weak connections, listed first', () => {
+    expect(Object.keys(SCREEN_SHARE_QUALITIES)[0]).toBe('720p5');
+    setScreenShareQuality('720p5');
+    expect(screenSharePublishOptions()).toEqual({
+      screenShareEncoding: { maxBitrate: 800_000, maxFramerate: 5 }
+    });
   });
 });
 

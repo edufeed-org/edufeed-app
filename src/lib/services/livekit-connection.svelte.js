@@ -5,17 +5,20 @@
 import { SvelteSet } from 'svelte/reactivity';
 import { DisconnectReason, Room, RoomEvent, Track } from 'livekit-client';
 import {
-  SCREEN_SHARE_QUALITIES,
   cameraCaptureOptions,
+  cameraPublishOptions,
   getBackgroundEffect,
+  getCameraQuality,
   getParticipantVolume,
   getPreferredDevice,
-  getScreenShareQuality,
   getScreenShareAudio,
   micCaptureOptions,
   rememberDevice,
+  screenSharePublishOptions,
+  screenShareResolution,
   setAudioProcessing,
   setBackgroundEffect,
+  setCameraQuality as storeCameraQuality,
   setParticipantVolume as storeParticipantVolume
 } from './call-prefs.js';
 import { dedupeDevices } from '$lib/helpers/media-devices.js';
@@ -65,6 +68,8 @@ let isConnected = $state(false);
 let isConnecting = $state(false);
 let isMuted = $state(false);
 let isCameraOff = $state(true);
+// The camera preset (call-prefs CAMERA_QUALITIES), remembered per device.
+let cameraQuality = $state(getCameraQuality());
 let isScreenSharing = $state(false);
 // The running share asked for sound ("Ton teilen") but the browser gave
 // none: Firefox/Safari never do, Chrome only when the picker's "share
@@ -1291,7 +1296,11 @@ export async function connectToRoom(token, url, opts = {}) {
     }
     if (canPublish && opts.video) {
       try {
-        await newRoom.localParticipant.setCameraEnabled(true, cameraCaptureOptions());
+        await newRoom.localParticipant.setCameraEnabled(
+          true,
+          cameraCaptureOptions(),
+          cameraPublishOptions()
+        );
         isCameraOff = false;
       } catch (err) {
         console.warn('Camera not available:', err);
@@ -1425,7 +1434,11 @@ export async function toggleMute() {
 export async function toggleCamera() {
   if (!room || !canPublish) return;
   if (isCameraOff) {
-    await room.localParticipant.setCameraEnabled(true, cameraCaptureOptions());
+    await room.localParticipant.setCameraEnabled(
+      true,
+      cameraCaptureOptions(),
+      cameraPublishOptions()
+    );
     isCameraOff = false;
     await applyBackgroundSafely();
   } else {
@@ -1433,6 +1446,36 @@ export async function toggleCamera() {
     isCameraOff = true;
   }
   noteLiveMedia();
+}
+
+/**
+ * Choose the camera preset ('360p' | '540p' | '720p'). Remembered on this
+ * device; with the camera on it applies right away. livekit fixes a track's
+ * encodings when it is published, so the running camera track is
+ * unpublished and a fresh one published with the new size and bitrate cap
+ * (the background effect goes onto the new track). A camera that does not
+ * come back throws and is reported off.
+ * @param {string} quality
+ */
+export async function setCameraQuality(quality) {
+  storeCameraQuality(quality);
+  cameraQuality = getCameraQuality();
+  if (!room || !canPublish || isCameraOff) return;
+  const target = room;
+  const track = target.localParticipant.getTrackPublication(Track.Source.Camera)?.track;
+  if (track) await target.localParticipant.unpublishTrack(track, true);
+  try {
+    await target.localParticipant.setCameraEnabled(
+      true,
+      cameraCaptureOptions(),
+      cameraPublishOptions()
+    );
+  } catch (err) {
+    isCameraOff = true;
+    noteLiveMedia();
+    throw err;
+  }
+  await applyBackgroundSafely();
 }
 
 /**
@@ -1461,10 +1504,8 @@ export async function toggleScreenShare() {
       const audio = getScreenShareAudio();
       await room.localParticipant.setScreenShareEnabled(
         true,
-        screenShareCaptureOptions({
-          resolution: SCREEN_SHARE_QUALITIES[getScreenShareQuality()],
-          audio
-        })
+        screenShareCaptureOptions({ resolution: screenShareResolution(), audio }),
+        screenSharePublishOptions()
       );
       screenShareAudioMissing = screenShareAudioMissingIn(
         audio,
@@ -1485,7 +1526,7 @@ export async function toggleScreenShare() {
 
 /**
  * Get reactive connection state.
- * @returns {{ isConnected: boolean, isConnecting: boolean, isMuted: boolean, isCameraOff: boolean, isScreenSharing: boolean, screenShareAudioMissing: boolean, canPublish: boolean, canSignal: boolean, connectionState: 'connected' | 'reconnecting' | 'disconnected', joinedAt: number, disconnectReason: import('livekit-client').DisconnectReason | null, mutedIdentities: Set<string>, raisedHands: Set<string>, timer: {end: number, label: string} | null, reactions: Array<{id: string, identity: string, emoji: string, url?: string}>, callChat: CallChatMessage[], localParticipant: import('livekit-client').LocalParticipant | null, remoteParticipants: import('livekit-client').RemoteParticipant[], participantMetadataVersion: number, room: Room | null, speakingParticipantIds: Set<string>, audioInputDevices: MediaDeviceInfo[], activeAudioDeviceId: string, audioOutputDevices: MediaDeviceInfo[], activeAudioOutputDeviceId: string, videoInputDevices: MediaDeviceInfo[], activeVideoDeviceId: string, backgroundEffect: string }}
+ * @returns {{ isConnected: boolean, isConnecting: boolean, isMuted: boolean, isCameraOff: boolean, cameraQuality: import('./call-prefs.js').CameraQuality, isScreenSharing: boolean, screenShareAudioMissing: boolean, canPublish: boolean, canSignal: boolean, connectionState: 'connected' | 'reconnecting' | 'disconnected', joinedAt: number, disconnectReason: import('livekit-client').DisconnectReason | null, mutedIdentities: Set<string>, raisedHands: Set<string>, timer: {end: number, label: string} | null, reactions: Array<{id: string, identity: string, emoji: string, url?: string}>, callChat: CallChatMessage[], localParticipant: import('livekit-client').LocalParticipant | null, remoteParticipants: import('livekit-client').RemoteParticipant[], participantMetadataVersion: number, room: Room | null, speakingParticipantIds: Set<string>, audioInputDevices: MediaDeviceInfo[], activeAudioDeviceId: string, audioOutputDevices: MediaDeviceInfo[], activeAudioOutputDeviceId: string, videoInputDevices: MediaDeviceInfo[], activeVideoDeviceId: string, backgroundEffect: string }}
  */
 export function getLiveKitState() {
   return {
@@ -1500,6 +1541,9 @@ export function getLiveKitState() {
     },
     get isCameraOff() {
       return isCameraOff;
+    },
+    get cameraQuality() {
+      return cameraQuality;
     },
     get isScreenSharing() {
       return isScreenSharing;

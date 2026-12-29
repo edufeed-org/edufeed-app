@@ -65,6 +65,7 @@ vi.mock('livekit-client', () => {
       setMicrophoneEnabled: vi.fn(async () => {}),
       setCameraEnabled: vi.fn(async () => {}),
       setScreenShareEnabled: vi.fn(async () => {}),
+      unpublishTrack: vi.fn(async () => {}),
       getTrackPublication: vi.fn(() => undefined),
       activeDeviceMap: new Map()
     };
@@ -120,7 +121,10 @@ describe('join', () => {
     expect(options.audioCaptureDefaults).toEqual(
       expect.objectContaining({ deviceId: 'mic-1', echoCancellation: false, channelCount: 1 })
     );
-    expect(options.videoCaptureDefaults).toEqual({ deviceId: 'cam-2' });
+    expect(options.videoCaptureDefaults).toEqual({
+      deviceId: 'cam-2',
+      resolution: { width: 960, height: 540, frameRate: 25 }
+    });
   });
 
   it('switches to the remembered speaker after connecting', async () => {
@@ -169,6 +173,72 @@ describe('camera and screen share', () => {
     });
     room.localParticipant.setCameraEnabled.mockRejectedValueOnce(busy);
     await expect(svc.toggleCamera()).rejects.toBe(busy);
+    expect(svc.getLiveKitState().isCameraOff).toBe(true);
+  });
+
+  // Video latency: the camera publishes the chosen quality with its bitrate
+  // cap, not livekit's implicit 720p30 (call-prefs CAMERA_QUALITIES).
+  it('turns the camera on with the chosen resolution and bitrate cap', async () => {
+    prefs.setCameraQuality('360p');
+    await svc.connectToRoom('t', 'wss://lk');
+    const room = rooms[0];
+    await svc.toggleCamera();
+    expect(room.localParticipant.setCameraEnabled).toHaveBeenCalledWith(
+      true,
+      expect.objectContaining({ resolution: { width: 640, height: 360, frameRate: 20 } }),
+      { videoEncoding: { maxBitrate: 450_000, maxFramerate: 20 } }
+    );
+  });
+
+  it('joining with the camera on uses the same quality', async () => {
+    await svc.connectToRoom('t', 'wss://lk', { video: true });
+    expect(rooms[0].localParticipant.setCameraEnabled).toHaveBeenCalledWith(
+      true,
+      expect.objectContaining({ resolution: { width: 960, height: 540, frameRate: 25 } }),
+      { videoEncoding: { maxBitrate: 800_000, maxFramerate: 25 } }
+    );
+  });
+
+  it('a quality change with the camera off is only remembered', async () => {
+    await svc.connectToRoom('t', 'wss://lk');
+    await svc.setCameraQuality('720p');
+    expect(prefs.getCameraQuality()).toBe('720p');
+    expect(rooms[0].localParticipant.unpublishTrack).not.toHaveBeenCalled();
+    expect(rooms[0].localParticipant.setCameraEnabled).not.toHaveBeenCalled();
+    expect(svc.getLiveKitState().cameraQuality).toBe('720p');
+  });
+
+  // An encoding is fixed when a track is published, so a new quality needs
+  // a fresh camera track.
+  it('a quality change with the camera on republishes the camera', async () => {
+    await svc.connectToRoom('t', 'wss://lk');
+    const room = rooms[0];
+    await svc.toggleCamera();
+    const track = { kind: 'video' };
+    room.localParticipant.getTrackPublication.mockImplementation((source) =>
+      source === 'camera' ? { track } : undefined
+    );
+    room.localParticipant.setCameraEnabled.mockClear();
+    await svc.setCameraQuality('720p');
+    expect(room.localParticipant.unpublishTrack).toHaveBeenCalledWith(track, true);
+    expect(room.localParticipant.setCameraEnabled).toHaveBeenCalledWith(
+      true,
+      expect.objectContaining({ resolution: { width: 1280, height: 720, frameRate: 30 } }),
+      { videoEncoding: { maxBitrate: 1_700_000, maxFramerate: 30 } }
+    );
+    expect(svc.getLiveKitState().isCameraOff).toBe(false);
+  });
+
+  it('a camera that fails to restart after a quality change is reported off', async () => {
+    await svc.connectToRoom('t', 'wss://lk');
+    const room = rooms[0];
+    await svc.toggleCamera();
+    room.localParticipant.getTrackPublication.mockImplementation((source) =>
+      source === 'camera' ? { track: { kind: 'video' } } : undefined
+    );
+    const busy = Object.assign(new Error('busy'), { name: 'NotReadableError' });
+    room.localParticipant.setCameraEnabled.mockRejectedValueOnce(busy);
+    await expect(svc.setCameraQuality('360p')).rejects.toBe(busy);
     expect(svc.getLiveKitState().isCameraOff).toBe(true);
   });
 
