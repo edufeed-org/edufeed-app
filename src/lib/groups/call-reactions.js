@@ -1,8 +1,8 @@
-// Call reactions on the wire (LiveKit data, topic "edufeed.call"):
-//   { t: 'react', e: <emoji>, n: <nonce> }                       unicode
-//   { t: 'react', e: ':code:', n, custom: { shortcode, url } }   NIP-30 custom
-// Older clients only accept `e` from their fixed quick list, so they simply
-// skip anything else (a custom `:code:` included) — nothing breaks.
+// Call reactions on the wire: one reliable LiveKit data message on the topic
+// "nostr.reaction" (NIP-29 "Reactions in AV spaces", nostr-protocol/nips#2583).
+// The payload is plain UTF-8 text and nothing else: one unicode emoji, or the
+// https URL of a custom emoji image. The NIP leaves "an emoji" to the
+// receiver; the emoji rule below is ours.
 
 const MAX_EMOJI_LENGTH = 32; // UTF-16 units: long ZWJ sequences + tag flags fit
 const MAX_URL_LENGTH = 1024;
@@ -27,6 +27,20 @@ export function isReactionEmoji(e) {
 }
 
 /**
+ * One https URL of bounded length and nothing else.
+ * @param {unknown} url
+ * @returns {url is string}
+ */
+function isHttpsUrl(url) {
+  if (typeof url !== 'string' || url.length > MAX_URL_LENGTH || /\s/.test(url)) return false;
+  try {
+    return new URL(url).protocol === 'https:';
+  } catch {
+    return false;
+  }
+}
+
+/**
  * A NIP-30 custom emoji fit to render for everyone: shortcode of letters,
  * digits, `_` and `-`; an https image URL of bounded length.
  * @param {unknown} c
@@ -36,42 +50,24 @@ export function normalizeCustomEmoji(c) {
   if (!c || typeof c !== 'object') return null;
   const { shortcode, url } = /** @type {{ shortcode?: unknown, url?: unknown }} */ (c);
   if (typeof shortcode !== 'string' || !SHORTCODE.test(shortcode)) return null;
-  if (typeof url !== 'string' || url.length > MAX_URL_LENGTH) return null;
-  try {
-    if (new URL(url).protocol !== 'https:') return null;
-  } catch {
-    return null;
-  }
-  return { shortcode, url };
-}
-
-/** @param {unknown} n */
-const isNonce = (n) => typeof n === 'string' && n.length > 0 && n.length <= 32;
-
-/**
- * The data message for a reaction, or null when it is not one we send.
- * @param {string | { shortcode: string, url: string }} emoji
- * @param {string} nonce
- */
-export function reactionPayload(emoji, nonce) {
-  if (typeof emoji === 'string') {
-    return isReactionEmoji(emoji) ? { t: 'react', e: emoji, n: nonce } : null;
-  }
-  const custom = normalizeCustomEmoji(emoji);
-  return custom ? { t: 'react', e: `:${custom.shortcode}:`, n: nonce, custom } : null;
+  return isHttpsUrl(url) ? { shortcode, url } : null;
 }
 
 /**
- * A received reaction, validated; unknown extra fields are ignored.
- * @param {any} msg
- * @returns {{ emoji: string, url?: string, nonce: string } | null}
+ * The text of a reaction, or null when it is not one we send.
+ * @param {string | { url: string }} emoji a unicode emoji, or a custom one
  */
-export function parseReactionPayload(msg) {
-  if (msg?.t !== 'react' || !isNonce(msg.n)) return null;
-  if (msg.custom !== undefined) {
-    const custom = normalizeCustomEmoji(msg.custom);
-    if (!custom || msg.e !== `:${custom.shortcode}:`) return null;
-    return { emoji: msg.e, url: custom.url, nonce: msg.n };
-  }
-  return isReactionEmoji(msg.e) ? { emoji: msg.e, nonce: msg.n } : null;
+export function reactionText(emoji) {
+  const text = typeof emoji === 'string' ? emoji : emoji?.url;
+  return parseReaction(text) ? text : null;
+}
+
+/**
+ * A received reaction: an emoji, or the image of a custom one.
+ * @param {unknown} text
+ * @returns {{ emoji: string } | { url: string } | null}
+ */
+export function parseReaction(text) {
+  if (isReactionEmoji(text)) return { emoji: /** @type {string} */ (text) };
+  return isHttpsUrl(text) ? { url: text } : null;
 }
