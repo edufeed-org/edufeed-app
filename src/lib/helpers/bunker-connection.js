@@ -87,10 +87,11 @@ export function useNostrConnectPool(pool) {
 /**
  * Connect to a remote signer via bunker:// URI (signer-initiated flow)
  * @param {string} url - bunker:// URI
- * @param {{ pool: any, onAuth?: (url: string) => Promise<void> }} options
+ * @param {{ pool: any, onAuth?: (url: string) => Promise<void>, timeout?: number }} options
+ *   timeout: give up after this many ms (for signers that answer without a human)
  * @returns {Promise<{ signer: NostrConnectSigner, pubkey: string }>}
  */
-export async function connectWithBunkerUrl(url, { pool, onAuth }) {
+export async function connectWithBunkerUrl(url, { pool, onAuth, timeout }) {
   const clientSecretKey = generateSecretKey();
   const clientSigner = new PrivateKeySigner(clientSecretKey);
 
@@ -102,16 +103,37 @@ export async function connectWithBunkerUrl(url, { pool, onAuth }) {
   // .open()/.connect() again re-sends a Connect RPC without the bunker's
   // secret, which strict bunkers (nsec.app, recent Amber) reject — and
   // connect()'s error path calls close(), destroying the subscription.
-  const signer = await NostrConnectSigner.fromBunkerURI(url, {
+  const connecting = NostrConnectSigner.fromBunkerURI(url, {
     signer: clientSigner,
     onAuth,
     timeout: BUNKER_REQUEST_TIMEOUT,
     permissions: CONNECT_PERMISSIONS
-  });
+  }).then(async (signer) => ({ signer, pubkey: await signer.getPublicKey() }));
+  if (!timeout) return connecting;
 
-  const pubkey = await signer.getPublicKey();
-
-  return { signer, pubkey };
+  // Raced here, not via the signer's own timeout: that one does not cover a
+  // relay that never accepts the request.
+  /** @type {ReturnType<typeof setTimeout> | undefined} */
+  let timer;
+  let timedOut = false;
+  connecting
+    .then(({ signer }) => {
+      if (timedOut) signer.close?.();
+    })
+    .catch(() => {});
+  return Promise.race([
+    connecting,
+    /** @type {Promise<never>} */ (
+      new Promise((_, reject) => {
+        timer = setTimeout(() => {
+          timedOut = true;
+          const error = new Error('The signer did not answer in time.');
+          error.name = 'BunkerConnectTimeoutError';
+          reject(error);
+        }, timeout);
+      })
+    )
+  ]).finally(() => clearTimeout(timer));
 }
 
 /**

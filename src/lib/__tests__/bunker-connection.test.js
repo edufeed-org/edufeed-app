@@ -149,6 +149,26 @@ describe('connectWithBunkerUrl', () => {
   });
 });
 
+describe('connectWithBunkerUrl timeout', () => {
+  it('rejects when the signer does not answer in time, and closes a late one', async () => {
+    vi.useFakeTimers();
+    let answer;
+    NostrConnectSigner.fromBunkerURI.mockReturnValueOnce(new Promise((res) => (answer = res)));
+    const result = connectWithBunkerUrl('bunker://abc123?relay=wss://relay.example.com', {
+      pool: {},
+      timeout: 1000
+    });
+    const rejected = expect(result).rejects.toMatchObject({ name: 'BunkerConnectTimeoutError' });
+    await vi.advanceTimersByTimeAsync(1000);
+    await rejected;
+    mockSignerInstance.close.mockClear();
+    answer(mockSignerInstance);
+    await vi.runAllTimersAsync();
+    expect(mockSignerInstance.close).toHaveBeenCalled();
+    vi.useRealTimers();
+  });
+});
+
 describe('createClientConnection', () => {
   const mockPool = { request: vi.fn() };
   const mockOnAuth = vi.fn();
