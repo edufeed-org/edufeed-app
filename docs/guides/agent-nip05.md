@@ -64,16 +64,15 @@ const plaintext = JSON.stringify(responseTags);
 
 for (const admin of adminPubkeys) {
   const content = nip44.v2.encrypt(plaintext, getConversationKey(sk, admin));
-  const event = finalizeEvent({
-    kind: 1069,
-    created_at: Math.floor(Date.now() / 1000),
-    tags: [
-      ['a', formAddress],
-      ['p', admin],
-      ['encrypted']
-    ],
-    content
-  }, sk);
+  const event = finalizeEvent(
+    {
+      kind: 1069,
+      created_at: Math.floor(Date.now() / 1000),
+      tags: [['a', formAddress], ['p', admin], ['encrypted']],
+      content
+    },
+    sk
+  );
   // publish `event` to membership.relays
 }
 ```
