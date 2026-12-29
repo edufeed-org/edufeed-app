@@ -76,7 +76,7 @@ export function buildReplyTags(replyTo) {
 
 /**
  * @typedef {Object} ThreadIndex
- * @property {any[]} timeline messages that belong in the main timeline
+ * @property {any[]} timeline every message, replies included
  * @property {(rootId: string) => any[]} repliesFor replies to a thread, oldest first
  * @property {(rootId: string) => number} replyCount
  */
@@ -123,16 +123,16 @@ function resolveThreadRoot(event, byId) {
 }
 
 /**
- * Split a message list into the main timeline and per-thread reply lists.
+ * Index the threads of a message list.
  *
- * A reply is lifted out of the timeline only when the root it resolves to is
- * present in the same list. The relay window is capped (limit 100), so a reply
- * whose root scrolled out would otherwise vanish entirely — an orphan stays in
- * the timeline, where it is at least readable.
+ * Every message stays in the timeline, replies included (Flotilla-style:
+ * a reply reads inline with a quote of its parent — laoc, 2026-12-15). The
+ * index only adds which replies hang off which thread root, for the reply
+ * count and the thread panel.
  *
- * Because every reply resolves to the END of its chain, and the end of a chain
- * is by construction a message that starts a thread, nothing is ever filed
- * under a message that is not itself in the timeline.
+ * Because every reply resolves to the END of its chain, replies are only ever
+ * counted on a message that starts a thread. A reply whose root is outside
+ * the loaded window (the relay caps at 100) is counted nowhere.
  * @param {any[]} messages in timeline order (oldest first)
  * @returns {ThreadIndex}
  */
@@ -141,18 +141,13 @@ export function buildThreadIndex(messages) {
   const byId = new Map(messages.filter((event) => event?.id).map((event) => [event.id, event]));
   /** @type {Map<string, any[]>} */
   const replies = new Map();
-  /** @type {any[]} */
-  const timeline = [];
 
   for (const event of messages) {
     // The END of the chain, not the id this message names — see
     // resolveThreadRoot. Null for anything that starts a thread, including a
     // self-reference or a cycle.
     const root = resolveThreadRoot(event, byId);
-    if (!root || !byId.has(root)) {
-      timeline.push(event);
-      continue;
-    }
+    if (!root || !byId.has(root)) continue;
     const bucket = replies.get(root);
     if (bucket) bucket.push(event);
     else replies.set(root, [event]);
@@ -166,7 +161,7 @@ export function buildThreadIndex(messages) {
   }
 
   return {
-    timeline,
+    timeline: messages,
     repliesFor: (rootId) => replies.get(rootId) ?? [],
     replyCount: (rootId) => replies.get(rootId)?.length ?? 0
   };
