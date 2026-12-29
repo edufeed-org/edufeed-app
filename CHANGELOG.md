@@ -7,6 +7,66 @@ merge commits of the nostr PRs that landed since the previous tag.
 
 ## [Unreleased]
 
+## [0.21.0] - 2026-12-29
+
+### Added
+
+- Meine Inhalte has a third tab, Aktivität: the content you reacted to
+  or commented on, newest first, each with a preview of what it was.
+- Groups: a NIP-29 host relay (for example Spatia-Arcana) shows its
+  threads, articles and calendar beside its channels, on the host's page
+  and in the phone tabs. Read-only.
+- Calls: a camera quality setting (Low 360p, Standard 540p, High 720p),
+  remembered per device. Standard is the new default, so a weak upload
+  line no longer makes the own picture lag. Screen shares are encoded at
+  the chosen quality, with a new 720p/5 fps data-saving step.
+- Scheduled meetings and timed calendar events have a time zone: a
+  searchable zone picker, the zone name on the meeting card, invitations
+  printed in the meeting's zone. A meeting can be announced in its channel
+  as a chat message, so other NIP-29 clients show it too.
+- The post composer has the emoji picker of the chat, with custom emojis.
+- Pomegranate login can point at any provider of a self-hosted central
+  server (`oidc` for Keycloak) under its own name, and an existing key can
+  be brought into a Pomegranate account (settings card, or "I already have
+  a key" at the first sign-in).
+- `/llms.txt` and `docs/guides/agent-nip05.md`: how an agent applies for a
+  NIP-05 handle without the web UI.
+
+### Changed
+
+- Message requests from accounts nobody in your network knows fold into
+  one line ("N weitere von unbekannten Konten") and open on click. Until
+  your contact list has loaded, a sender that cannot be judged yet shows up
+  in the Messages view only, not on the dashboard, bell, badge or as a
+  toast.
+- Channel replies stay in the timeline, with the quote of the message they
+  answer, as other NIP-29 clients show them.
+- Profile and community banners keep a 3:1 shape instead of a fixed thin
+  strip, so faces and pictures are no longer cut off on wide screens.
+- Tags the app writes follow the specs: reposts carry relay hints, custom
+  emoji urls are trimmed, calendar events get one `h` tag per community.
+
+### Fixed
+
+- `/c/messages` became unresponsive with many direct messages. With 1500
+  messages and a long conversation open it blocked the browser for over two
+  minutes and used 2.2 GB; it now loads in the time decryption takes, and
+  typing stays smooth. A file you sent to a stranger now counts as an
+  answer that moves the conversation out of the requests.
+- A mention in a foreign NIP-29 group links to the relay it was seen on
+  instead of the deployment's groups relay.
+
+### Deploy notes
+
+- New, optional: `POMEGRANATE_PROVIDER` (default `google`) and
+  `POMEGRANATE_LABEL` (default `Google`). Leave both unset on prod for
+  now: **how Pomegranate is deployed with our Keycloak setup has to be
+  decided before it goes live** (laoc, 2026-12-29). `oidc` needs a
+  self-hosted Pomegranate central in front of Keycloak and operators that
+  speak generic OIDC, which upstream does not have yet.
+- CI now runs `pnpm check`, lint and the full test suite before building
+  an image; no image is published for a red commit.
+
 ## [0.20.3] - 2026-12-14
 
 ### Fixed
