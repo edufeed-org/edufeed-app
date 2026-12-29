@@ -17,6 +17,28 @@ export function groupIdOf(event) {
   return event?.tags?.find((t) => t[0] === 'h')?.[1] ?? null;
 }
 
+/**
+ * The host of a kind-9 channel message: the deployment's groups relay when the
+ * message was seen there, else the relay it was seen on. The inbox also asks
+ * the user's read relays, which carry messages of foreign groups (a mention in
+ * a spatia-arcana.com group linked to `#`, or to a group the groups relay lacks).
+ * @param {string[]} seenRelays
+ * @param {string[]} groupsRelays
+ * @returns {string | null}
+ */
+export function channelRelayOf(seenRelays, groupsRelays) {
+  const hostOf = (/** @type {string} */ url) => {
+    try {
+      return new URL(url).host;
+    } catch {
+      return null;
+    }
+  };
+  const seenHosts = new Set(seenRelays.map(hostOf));
+  const home = groupsRelays.find((r) => seenHosts.has(hostOf(r)));
+  return home ?? seenRelays[0] ?? groupsRelays[0] ?? null;
+}
+
 /** @param {{tags?: string[][]} | null | undefined} event */
 export function groupNameOf(event) {
   const name = event?.tags?.find((t) => t[0] === 'name')?.[1];

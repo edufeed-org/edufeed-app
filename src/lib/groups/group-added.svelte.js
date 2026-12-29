@@ -7,7 +7,13 @@ import { TimelineModel } from 'applesauce-core/models';
 import { getGroupsRelays } from '$lib/helpers/relay-helper.js';
 import { getProfilePointersFromList } from 'applesauce-common/helpers';
 import { useActiveUser } from '$lib/stores/accounts.svelte';
-import { groupIdOf, resolveGroupAdded, resolveChannelMention } from './group-added.js';
+import { getSeenRelays } from 'applesauce-core/helpers';
+import {
+  groupIdOf,
+  resolveGroupAdded,
+  resolveChannelMention,
+  channelRelayOf
+} from './group-added.js';
 
 /**
  * What the resolvers need from the store for one group: the known kind
@@ -84,9 +90,7 @@ export function useChannelMentionTarget(getEvent) {
     const event = getEvent();
     return resolveChannelMention({
       groupId: groupIdOf(event),
-      // Same assumption as the put-user above: the deployment's groups relay
-      // is where the inbox fetched the message from.
-      relay: getGroupsRelays()[0] ?? null,
+      relay: channelRelayOf([...((event && getSeenRelays(event)) || [])], getGroupsRelays()),
       messageId: event?.id ?? '',
       ...lookup()
     });
