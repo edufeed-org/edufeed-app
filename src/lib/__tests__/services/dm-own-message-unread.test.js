@@ -12,7 +12,10 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { of, BehaviorSubject } from 'rxjs';
 
 const conversations$ = vi.hoisted(() => ({ current: /** @type {any} */ (null) }));
-vi.mock('$lib/models/wrapped-dm.js', () => ({ DmConversationsModel: 'DmConversationsModel' }));
+vi.mock('$lib/models/wrapped-dm.js', () => ({
+  DmConversationsModel: 'DmConversationsModel',
+  DmRumorsModel: 'DmRumorsModel'
+}));
 vi.mock('$lib/services/live-subscription.js', () => import('../__mocks__/live-subscription.js'));
 vi.mock('$lib/stores/nostr-infrastructure.svelte', () => ({
   eventStore: {

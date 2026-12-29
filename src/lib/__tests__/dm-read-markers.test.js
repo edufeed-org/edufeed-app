@@ -16,7 +16,10 @@ import { NEVER, Subject } from 'rxjs';
 
 const conversations$ = vi.hoisted(() => ({ current: /** @type {any} */ (null) }));
 const DmConversationsModel = vi.hoisted(() => ({ __model: 'DmConversationsModel' }));
-vi.mock('$lib/models/wrapped-dm.js', () => ({ DmConversationsModel }));
+vi.mock('$lib/models/wrapped-dm.js', () => ({
+  DmConversationsModel,
+  DmRumorsModel: 'DmRumorsModel'
+}));
 
 vi.mock('$lib/stores/nostr-infrastructure.svelte', () => ({
   eventStore: {
