@@ -28,16 +28,14 @@ vi.mock('$lib/services/inbox-service.svelte.js', () => ({
   isNotificationUnread: () => false
 }));
 
-// The widget must render the KNOWN bucket, never the raw list: request
-// conversations (strangers — the botrift-style rotating-pubkey spam) stay
-// quiet everywhere outside the DM view's requests folder.
+// The widget renders the KNOWN bucket: request conversations (strangers —
+// the botrift-style rotating-pubkey spam) stay quiet everywhere outside the
+// DM view's requests folder. dm-service exports no raw list.
 const dmLists = vi.hoisted(() => ({
-  /** @type {any[]} */ raw: [],
   /** @type {any[]} */ known: []
 }));
 
 vi.mock('$lib/services/dm-service.svelte.js', () => ({
-  getDmConversations: () => dmLists.raw,
   getKnownDmConversations: () => dmLists.known,
   getUnreadDmCount: () => 0,
   isDmConversationUnread: () => true
@@ -127,7 +125,6 @@ describe('HomeInboxCard DM list', () => {
 
   beforeEach(() => {
     mockGetPendingInviteCount.mockReturnValue(0);
-    dmLists.raw = [conv('spam-from-stranger'), conv('friend-chat')];
     dmLists.known = [conv('friend-chat')];
   });
 
